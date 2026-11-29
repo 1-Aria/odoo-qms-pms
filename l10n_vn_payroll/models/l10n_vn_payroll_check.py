@@ -141,6 +141,28 @@ class L10nVnPayrollCheck(models.Model):
             return [(False, self.env._("Net pay is negative: %(net)s.", net=f"{net:,}"))]
         return []
 
+    def _l10n_vn_find_pit_not_withheld(self, payslip, context):
+        """A payment at or above the flat-rate threshold paid without withholding (D116)."""
+        pit = context.get("pit") or {}
+        if pit.get("method") != "none":
+            return []
+        gross = context.get("gross", 0)
+        threshold = self._param(payslip, "vn.pit.flat_short_threshold")
+        if gross < threshold:
+            return []
+        rate = self._param(payslip, "vn.pit.flat_short")
+        return [
+            (
+                False,
+                self.env._(
+                    "PIT not withheld on a payment of %(gross)s; the flat rate would withhold "
+                    "%(pit)s.",
+                    gross=f"{gross:,.0f}",
+                    pit=f"{round(rate * gross):,.0f}",
+                ),
+            )
+        ]
+
     def _l10n_vn_find_missing_ids(self, payslip, context):
         if context.get("to_pay", 0) <= 0:
             return []

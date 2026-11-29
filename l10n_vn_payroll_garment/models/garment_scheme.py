@@ -99,7 +99,6 @@ SCALES = [
         # grade keys of the other roles are added by HR (D16, D17)
         {
             DATE_FROM: {"WORKER": 3700000},
-            "2026-11-01": {"WORKER": 4500000},
         },
     ),
 ]
@@ -281,6 +280,12 @@ COMPONENTS = [
         ),
     ),
     ("EFF", ("Efficiency bonus", "Thưởng hiệu suất"), _entered()),
+    # pay wholly by pieces, entered each month (D30)
+    (
+        "PIECE",
+        ("Piece pay", "Lương sản phẩm"),
+        dict(_entered(nature="job_salary", section="salary"), in_ot_base=True),
+    ),
     ("ONE", ("One-time bonus", "Thưởng đột xuất"), _entered()),
     ("ANNUAL", ("Annual bonus", "Thưởng tháng 13"), _entered()),
     (
@@ -429,7 +434,7 @@ ACCOUNT_MAPPING = {
         "EE_UI": "33861",
         "ER_UI": "33861",
         "UNION_FEE": "33821",
-        "DUES": "338811",
+        "DUES": "338212",
         "PIT": "33351",
         "DAMAGE": "7110",
     },

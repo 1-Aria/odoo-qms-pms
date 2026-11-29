@@ -48,3 +48,14 @@ class TestPitMethod(PayrollCase):
         self.assertEqual(self._method(), "flat_short")
         self.employee.l10n_vn_pit_commitment_year = 2026
         self.assertEqual(self._method(), "progressive")
+
+    def test_no_withholding(self):
+        # the company's choice comes before the non-resident rate and the form (D115)
+        participant = self.contract.l10n_vn_participant_type_id.copy(
+            {"code": "TEST_NONE", "pit_method": "none"}
+        )
+        self.contract.l10n_vn_participant_type_id = participant
+        self.assertEqual(self._method(), "none")
+        self.employee.l10n_vn_resident = False
+        self.employee.l10n_vn_pit_commitment_year = 2026
+        self.assertEqual(self._method(), "none")

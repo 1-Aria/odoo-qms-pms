@@ -93,3 +93,25 @@ class TestPit(PayslipCase):
         self.assertEqual(self._totals(payslip, "UNIFORM"), [-100000])
         # 4,500,000 less 10.5% insurance, no PIT, less the 100,000
         self.assertEqual(self._totals(payslip, "NET"), [3927500])
+
+    def test_no_withholding(self):
+        # D115: no PIT; D116: the payment is reported at its check's level
+        employee, contract = self._salary(10000000)
+        participant = contract.l10n_vn_participant_type_id.copy(
+            {"code": "TEST_NONE", "pit_method": "flat_short"}
+        )
+        contract.l10n_vn_participant_type_id = participant
+        self._input(employee)
+        payslip = self._payslip(employee)
+        # positive control: the flat rate withholds 10% of the payment
+        self.assertEqual(self._pit(payslip)["pit"], 1000000)
+        participant.pit_method = "none"
+        payslip.compute_sheet()
+        self.assertEqual(self._pit(payslip)["method"], "none")
+        self.assertEqual(self._pit(payslip)["pit"], 0)
+        self.assertFalse([amount for amount in self._totals(payslip, "PIT") if amount])
+        result = payslip.l10n_vn_check_result_ids.filtered(
+            lambda r: r.check_id.code == "pit_not_withheld"
+        )
+        self.assertEqual(result.level, "note")
+        self.assertIn("1,000,000", result.message)

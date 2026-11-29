@@ -20,6 +20,7 @@ Design: `docs/HR-Contract-Payroll/Payroll Technical Design v0.4.md` §28 (PTD-xx
 | 7 | With `l10n_vn_payroll_payment` step 1: `vn.policy.advance_max_share` 0.5 (Pay Policy §11), version 18.0.1.3.0 | done | 2026-11-19, one run: `-u`, `exit=0`, 28 tests, 0 failures. On the test copy the parameter was created by hand |
 | 8 | With `l10n_vn_payroll_payment` step 1.1: `vn.policy.advance_pay_groups` `worker`, the pay groups eligible for advances; version 18.0.1.4.0 | done | 2026-11-19, one run: `-u`, `exit=0`, 28 tests, 0 failures. On the test copy the parameter was created by hand |
 | 9 | `vn.policy.probation_rate` 1.0: probation paid at the full salary for every pay group (D27). No version change: only the loader's constant and its test | done | 2026-11-21, with `l10n_vn_hr_contract_document` step 1: `-u l10n_vn_payroll_garment --test-enable`, 31 tests here, 0 failures; again in the full `-u l10n_vn_payroll` run (363 post-tests). The test copy keeps 0.85 until a version 1.0 is added by hand |
+| 10 | Go-live decisions of 2026-11-28 (D28–D30): `BASE` stays 3,700,000 (the 2026-11-01 version of 4,500,000 removed); union dues to 338212; the entered component `PIECE`; version 18.0.1.6.0 | done | 2026-11-29, with engine step 13: 408 post-tests, 0 failures (31 here) |
 
 ## Divergences from the design
 
@@ -63,6 +64,9 @@ Design: `docs/HR-Contract-Payroll/Payroll Technical Design v0.4.md` §28 (PTD-xx
 | D25 | **Posting stays off and departments stay unassigned:** which department belongs to which cost group, and when posting starts, are the accountant's (Technical Design §29 step 5); switching posting on makes every gap a review error (account module D8, D11), so it is the go-live act, not a load |
 | D26 | **The load reports what is missing:** the result gains `missing`, labels such as *account 338811 for DUES*; the settings notification shows it. Missing items are neither created nor kept, so the load totals of earlier steps hold |
 | D27 | **Probation at 100%** (step 9, Peter 2026-11-21): one rate for every pay group, as Pay Policy §14.2 sets for skilled workers; the legal floor stays `vn.probation.min_rate` 0.85, which the engine's `probation_length` check compares with. A company loaded before step 9 keeps 0.85 (D2) until a version 1.0 is added by hand. A rate per pay group or per contract was considered and not needed for now |
+| D28 | **The base stays 3,700,000** (step 10, Peter 2026-11-27): the scale `BASE` has one version, 2026-01-01 `WORKER` 3,700,000; the 2026-11-01 version of 4,500,000 (D17, Pay Policy OPEN-23) is no longer shipped. The level totals of `PROD` stay as they are, so a worker's productivity pay is the total − 3,700,000. A company loaded before step 10 keeps any 4,500,000 version it has (D2) |
+| D29 | **Union dues on 338212** (step 10, Peter 2026-11-28): `ACCOUNT_MAPPING["DUES"]` `338212`, a new account *Đoàn phí công đoàn – ngắn hạn* beside 33821 *Kinh phí công đoàn – ngắn hạn* (the union fee, unchanged); 33822 is the chart's long-term union fee, so it is not used. Nothing in the chart is created (D22): 338212 is listed as missing until the accountant creates it |
+| D30 | **`PIECE`, piece pay** (step 10): an entered earning, *Piece pay* / *Lương sản phẩm*, nature `job_salary`, in the OT base, outside the SI base, PIT `taxable`, section `salary`, after `EFF`; for work paid wholly by pieces, entered each month. Output above a target is `EFF`, the efficiency bonus (Pay Policy §3.7) |
 | D21 | **Existing companies** keep their records (D2): a company loaded before step 6 keeps its `BASE` (parameter) and `PROD` (scale of variable amounts); changing them is a hand step or a fresh load in a new company. Production has not loaded the scheme, so it gets step 6 on its first load |
 
 ## Folder structure
@@ -383,3 +387,13 @@ expected figures come from the engine's `tests/data/acceptance_cases.json`.
 | `test_training_allowance` (step 6) | a `TRAINING` contract with `TRAIN` 4,500,000 for a full month: a `TRAIN` line of 4,500,000, no insurance lines, `PIT` 0 (under the threshold) |
 
 **Expected count (step 6):** 28 tests from step 6 (25 before). The load totals become 8 parameters, 3 scales, 4 categories, 36 components, 4 contract types, 1 structure, 36 rules = 92. `TestGarmentAcceptance` overrides `_worker` and `_staff` so `BASE` lines carry the key `WORKER` (staff: the amount 3,700,000), and its own tests do the same. `TestLoad` renames contract types with the `VN_*` codes in its fixture, so a database that already loaded the scheme still sees them created (rolled back after the tests).
+
+### Step 10: go-live decisions
+
+| File | Change |
+|---|---|
+| `models/garment_scheme.py` | the `BASE` scale versions lose `"2026-11-01": {"WORKER": 4500000}`; `ACCOUNT_MAPPING` `"DUES": "338212"`; `COMPONENTS` gains, after `EFF`, `("PIECE", ("Piece pay", "Lương sản phẩm"), _entered(nature="job_salary", section="salary") with in_ot_base True)` |
+| `__manifest__.py` | `version` `18.0.1.6.0` |
+| `tests/test_load.py` | 37 components and 37 rules; `TOTAL` + 2; `BASE` reads 3,700,000 on 2026-11-30 |
+| `tests/test_acceptance.py` | `test_base_scale`: on 2026-11-30 `BASE` reads 3,700,000 and `PROD` 2,800,000, as in October |
+| `tests/common.py`, `tests/test_load_accounts.py` | the dues account 338212 in place of 338811, also in the missing message (*account 338212 for DUES*) |

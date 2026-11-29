@@ -14,7 +14,7 @@ MAPPED_ACCOUNTS = {
     "33841": ("liability_payable", True),
     "33861": ("liability_payable", True),
     "33821": ("liability_payable", True),
-    "338811": ("liability_payable", True),
+    "338212": ("liability_payable", True),
     "33351": ("liability_current", False),
     "7110": ("income_other", False),
     "3341": ("liability_payable", True),

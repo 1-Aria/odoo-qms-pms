@@ -40,6 +40,7 @@ class L10nVnPayrollParticipantType(models.Model):
             ("progressive", "Progressive"),
             ("flat_short", "Flat 10%, short contracts"),
             ("flat_nonresident", "Flat 20%, non-residents"),
+            ("none", "No withholding"),
         ],
         string="PIT method",
         required=True,

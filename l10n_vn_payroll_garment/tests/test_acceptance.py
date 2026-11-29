@@ -48,9 +48,9 @@ class TestGarmentAcceptance(GarmentMixin, GroupGCases, PayslipCase):
         october, november = D(2026, 10, 31), D(2026, 11, 30)
         self.assertEqual(base._l10n_vn_amount_on(october), 3700000)
         self.assertEqual(prod._l10n_vn_amount_on(october), 2800000)
-        # the base rises, productivity pay falls, the total stays (D18)
-        self.assertEqual(base._l10n_vn_amount_on(november), 4500000)
-        self.assertEqual(prod._l10n_vn_amount_on(november), 2000000)
+        # the base stays 3,700,000 from November too (D28)
+        self.assertEqual(base._l10n_vn_amount_on(november), 3700000)
+        self.assertEqual(prod._l10n_vn_amount_on(november), 2800000)
 
     def test_training_allowance(self):
         training = self.env.ref("l10n_vn_payroll.participant_training")

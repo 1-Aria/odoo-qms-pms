@@ -147,6 +147,9 @@ class HrContract(models.Model):
         """PIT method of this contract for a payment on ``date`` (design §8.2)."""
         self.ensure_one()
         contract = self.sudo()
+        # the company's choice not to withhold comes first (D115)
+        if contract.l10n_vn_participant_type_id.pit_method == "none":
+            return "none"
         employee = contract.employee_id
         if not employee.l10n_vn_resident:
             return "flat_nonresident"

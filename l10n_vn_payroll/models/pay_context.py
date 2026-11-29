@@ -539,6 +539,8 @@ class PayContext:
         method = contract._l10n_vn_pit_method(month_end)
         result = {"method": method, "exempt": None, "ot_exempt": None, "taxable": None,
                   "dependents": None, "pit": 0}
+        if method == "none":
+            return result
         if method == "flat_short":
             threshold = _dec(self.param("vn.pit.flat_short_threshold", month_end, company))
             rate = _dec(self.param("vn.pit.flat_short", month_end, company))

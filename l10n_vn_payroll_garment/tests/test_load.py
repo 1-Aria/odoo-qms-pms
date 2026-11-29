@@ -10,7 +10,7 @@ from odoo.addons.l10n_vn_payroll.tests.common import D, PayrollCase
 from ..models.garment_scheme import CONTRACT_TYPES
 
 # parameters, scales, categories, components, contract types, structure, rules
-TOTAL = 10 + 3 + 4 + 36 + 4 + 1 + 36
+TOTAL = 10 + 3 + 4 + 37 + 4 + 1 + 37
 CATEGORY_OF_KIND = {
     "earning": "EARN",
     "deduction": "DED",
@@ -82,13 +82,13 @@ class TestLoad(PayrollCase):
         self.assertEqual(len(self._scale("PROD").version_ids.cell_ids), 5)
         base_scale = self._scale("BASE")
         self.assertEqual(base_scale._cell_amount("WORKER", D(2026, 10, 31)), 3700000)
-        self.assertEqual(base_scale._cell_amount("WORKER", D(2026, 11, 30)), 4500000)
+        self.assertEqual(base_scale._cell_amount("WORKER", D(2026, 11, 30)), 3700000)
         grade_cells = self._scale("GRADE").version_ids.cell_ids
         self.assertEqual(len(grade_cells), 15)
         g22 = grade_cells.filtered(lambda c: c.key == "G2-2")
         self.assertEqual((g22.amount, g22.grade, g22.step), (8000000, "G2", 2))
         components = self._components()
-        self.assertEqual(len(components), 36)
+        self.assertEqual(len(components), 37)
         self.assertEqual(
             set(components.filtered(lambda c: not c.active).mapped("code")),
             {"ATT", "DUTY", "PHONE"},
@@ -96,7 +96,7 @@ class TestLoad(PayrollCase):
         structure = self._structure()
         self.assertTrue(structure.l10n_vn_payroll)
         rules = self._rules()
-        self.assertEqual(len(rules), 36)
+        self.assertEqual(len(rules), 37)
         self.assertEqual(set(rules.mapped("code")), set(components.mapped("code")))
         for rule in rules:
             self.assertEqual(rule.l10n_vn_component_id.code, rule.code)
@@ -154,8 +154,8 @@ class TestLoad(PayrollCase):
         result = self.company._l10n_vn_garment_load()
         self.assertEqual(result["created"], [])
         self.assertEqual(len(result["kept"]), TOTAL)
-        self.assertEqual(len(self._components()), 36)
-        self.assertEqual(len(self._rules()), 36)
+        self.assertEqual(len(self._components()), 37)
+        self.assertEqual(len(self._rules()), 37)
 
     def test_existing_kept(self):
         base = self.env["l10n_vn.payroll.component"].create(

@@ -334,7 +334,12 @@ class L10nVnPayrollStatementLine(models.Model):
     pit = fields.Monetary(string="PIT")
     dependents = fields.Integer()
     pit_method = fields.Selection(
-        [("progressive", "Progressive"), ("flat_short", "Flat 10%"), ("flat_nonresident", "Flat 20%")]
+        [
+            ("progressive", "Progressive"),
+            ("flat_short", "Flat 10%"),
+            ("flat_nonresident", "Flat 20%"),
+            ("none", "Not withheld"),
+        ]
     )
     months = fields.Integer()
     ot_wd_hours = fields.Float(string="OT workday", digits=(16, 4))

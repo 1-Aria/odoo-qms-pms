@@ -15,7 +15,7 @@ class TestLoadAccounts(PayrollCase):
     def setUpClass(cls):
         super().setUpClass()
         # the dues sub-account is left out, as on the instance today
-        cls.accounts = prepare_chart(cls.env, cls.company, skip=("338811",))
+        cls.accounts = prepare_chart(cls.env, cls.company, skip=("338212",))
 
     def _groups(self):
         return self.env["l10n_vn.payroll.cost.group"].search(
@@ -49,7 +49,7 @@ class TestLoadAccounts(PayrollCase):
         self.assertEqual(company.l10n_vn_payroll_cash_journal_id.code, "CSH1")
         # switching posting on is the go-live act (D25)
         self.assertFalse(company.l10n_vn_payroll_post)
-        self.assertEqual(result["missing"], ["account 338811 for DUES"])
+        self.assertEqual(result["missing"], ["account 338212 for DUES"])
 
     def test_load_keeps_accounts(self):
         self.company._l10n_vn_garment_load()

@@ -184,4 +184,12 @@
         <field name="default_level">warning</field>
         <field name="per_component" eval="False" />
     </record>
+    <record id="check_pit_not_withheld" model="l10n_vn.payroll.check">
+        <field name="code">pit_not_withheld</field>
+        <field name="name">PIT not withheld on a large payment</field>
+        <field name="sequence">137</field>
+        <field name="kind">legal</field>
+        <field name="default_level">note</field>
+        <field name="per_component" eval="False" />
+    </record>
 </odoo>
