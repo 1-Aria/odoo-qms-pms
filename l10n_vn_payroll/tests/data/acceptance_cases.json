@@ -1463,7 +1463,7 @@
    ],
    [
     "Productivity pay, Entry",
-    800000
+    738462
    ],
    [
     "OT workday 20 h",
@@ -1486,14 +1486,14 @@
    "union_fee": 74000
   },
   "exempt": 649038,
-  "gross": 5449038,
-  "net": 5060538,
+  "gross": 5387500,
+  "net": 4999000,
   "pit": 0,
   "pit_method": "progressive",
   "settled": 0,
   "si_base": 3700000,
-  "taxable": -11088500,
-  "to_pay": 5060538
+  "taxable": -11150038,
+  "to_pay": 4999000
  },
  "G06": {
   "damage": 0,

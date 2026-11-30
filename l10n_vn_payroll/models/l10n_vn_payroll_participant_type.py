@@ -48,6 +48,11 @@ class L10nVnPayrollParticipantType(models.Model):
     )
     paid_by_transfer = fields.Boolean(string="Paid by Bank Transfer", default=True)
     posted = fields.Boolean(string="Posted in Accounting", default=True)
+    paid_leave = fields.Boolean(
+        string="Paid Leave and Holidays",
+        default=True,
+        help="Company-paid leave and public holidays count as paid days.",
+    )
     note = fields.Text()
 
     _sql_constraints = [

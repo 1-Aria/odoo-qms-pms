@@ -126,6 +126,11 @@ class TestLoad(PayrollCase):
             (perf.amount_source, perf.scale_id, perf.attainment_source),
             ("scale_remainder", self._scale("GRADE"), "manager"),
         )
+        # a leave day pays BASE only (D31, D33)
+        self.assertEqual(base.proration, "paid_days")
+        self.assertEqual(
+            {prod.proration, perf.proration, self._component("TRAIN").proration}, {"days_worked"}
+        )
         self.assertEqual(self._component("LEAVE").pit_treatment, "exempt")
         att = self._component("ATT")
         self.assertFalse(att.active)

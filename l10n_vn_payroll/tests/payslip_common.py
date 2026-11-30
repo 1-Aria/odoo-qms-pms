@@ -70,8 +70,9 @@ class PayslipCase(PayrollCase):
             "GRADE", "grade_step", {D(2026, 1, 1): {"G2-2": 8000000, "G3-2": 10000000}}
         )
         C = cls._component
+        # a leave day pays the base salary only (l10n_vn_payroll_garment D31)
         variable = {"legal_nature": "variable_salary", "variable": True, "in_ot_base": True,
-                    "probation_applies": True}
+                    "probation_applies": True, "proration": "days_worked"}
         ot = {"amount_source": "ot", "legal_nature": "overtime", "pit_treatment": "ot",
               "proration": False}
         entered = {"amount_source": "entered", "legal_nature": "bonus", "proration": False}

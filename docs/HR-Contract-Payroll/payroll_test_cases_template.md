@@ -1,6 +1,6 @@
 # Payroll Acceptance Test Cases
 
-v0.8 · Nov 20, 2026 · @Peter
+v0.9 · Nov 30, 2026 · @Peter
 
 These cases define the payroll module's expected results to the dong. The module is accepted when it reproduces every unblocked case exactly (Payroll Requirements Specification §10). Each case also becomes an automated test.
 
@@ -424,7 +424,7 @@ The go-live configuration. G01–G08 are workers: base 3,700,000 + productivity 
 
 **Given:** As TC-G01, with 2 days of unexcused absence: 24 paid days. Attainment on the 24 days worked: 100%.
 
-**Proves:** FR-12, FR-61 (both lines by paid days), FR-15 (the OT base is not prorated)
+**Proves:** FR-12, FR-61 (each line on its own basis: unpaid days lower both), FR-15 (the OT base is not prorated)
 
 {{CASE:G04}}
 
@@ -432,7 +432,7 @@ The go-live configuration. G01–G08 are workers: base 3,700,000 + productivity 
 
 **Given:** As TC-G01, with 2 days of annual leave: 24 days worked, 26 paid days. Attainment on the days worked: 100%.
 
-**Proves:** FR-61 (leave days are paid days for productivity pay too)
+**Proves:** FR-61 (leave days are paid days for the base salary; productivity pay is prorated by days worked)
 
 {{CASE:G05}}
 
@@ -572,3 +572,4 @@ Writing the expected values surfaced these decisions. Each blocked case must be 
 | 0.6 | 2026-11-03 | The employer's SI is shown as its three funds (pension 14%, sickness 3%, accident 0.5%), each rounded on its own, as the module posts them (FR-22, Technical Design §32). No total changes. `payroll_reference_calc.py --json` also writes each case's insurance, PIT, net pay and employer funds for the module's tests. |
 | 0.7 | 2026-11-19 | TC-F16 on the advance limit of Pay Policy v0.7: a share of the pay earned to date, and eligibility by pay group (Requirements v0.8 FR-71). No figure changes. |
 | 0.8 | 2026-11-20 | Group P: TC-P01, the journal entry of a run of G01, G10 and G13 on the garment mapping (Requirements v0.8 FR-44, Technical Design v0.7 §32). Groups A–G unchanged. |
+| 0.9 | 2026-11-30 | Paid leave on the base salary only (Peter, 2026-11-30): TC-G05's productivity pay is prorated by the 24 days worked. TC-G04's wording follows; no other figure changes. |

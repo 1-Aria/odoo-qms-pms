@@ -168,7 +168,8 @@ COMPONENTS = [
             amount_source="scale_remainder",
             scale="PROD",
             in_ot_base=True,
-            proration="paid_days",
+            # leave days pay BASE only (D31)
+            proration="days_worked",
             variable=True,
             attainment_source="supervisor",
             **_SALARY,
@@ -182,7 +183,8 @@ COMPONENTS = [
             amount_source="scale_remainder",
             scale="GRADE",
             in_ot_base=True,
-            proration="paid_days",
+            # leave days pay BASE only (D31)
+            proration="days_worked",
             variable=True,
             attainment_source="manager",
             **_SALARY,
@@ -207,7 +209,7 @@ COMPONENTS = [
             legal_nature="job_salary",
             amount_source="line",
             in_ot_base=True,
-            proration="paid_days",
+            proration="days_worked",
             pit_treatment="taxable",
             section="salary",
         ),

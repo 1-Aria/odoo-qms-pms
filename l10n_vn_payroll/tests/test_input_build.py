@@ -73,6 +73,75 @@ class TestInputBuild(InputCase):
         self.assertAlmostEqual(inp.company_leave_days, 3)
         self.assertAlmostEqual(inp.paid_days, 27)
 
+    def _no_paid_leave(self):
+        return self.env["l10n_vn.payroll.participant.type"].create(
+            {"code": "TEST_NO_LEAVE", "name": "Test no paid leave", "paid_leave": False}
+        )
+
+    def test_no_paid_leave(self):
+        participant = self._no_paid_leave()
+        self.contract.l10n_vn_participant_type_id = participant
+        days = (D(2026, 10, 12), D(2026, 10, 13))
+        self._attend_month(skip=days)
+        self._leave(self._leave_type("Payroll Test Annual"), days[0], days[1])
+        inp = self._build()
+        # the two leave days and the public holiday
+        self.assertAlmostEqual(inp.company_leave_days, 0)
+        self.assertAlmostEqual(inp.unpaid_leave_days, 3)
+        self.assertAlmostEqual(inp.days_worked, 24)
+        self.assertAlmostEqual(inp.paid_days, 24)
+        self.assertAlmostEqual(inp.unpaid_days, 3)
+        self.assertEqual(inp.unexcused_absences, 0)
+        participant.paid_leave = True
+        inp = self._build()
+        self.assertAlmostEqual(inp.company_leave_days, 3)
+        self.assertAlmostEqual(inp.paid_days, 27)
+
+    def test_no_paid_leave_si(self):
+        self.contract.l10n_vn_participant_type_id = self._no_paid_leave()
+        sick = self._october_workdays()[:15]
+        self._attend_month(skip=tuple(sick))
+        self._leave(self._leave_type("Payroll Test Sick", l10n_vn_si_paid=True), sick[0], sick[-1])
+        inp = self._build()
+        self.assertAlmostEqual(inp.si_leave_days, 15)
+        self.assertAlmostEqual(inp.unpaid_leave_days, 1)
+        self.assertAlmostEqual(inp.company_leave_days, 0)
+
+    def test_paid_leave_by_contract(self):
+        self.contract.write(
+            {
+                "date_end": D(2026, 10, 14),
+                "l10n_vn_participant_type_id": self._no_paid_leave().id,
+            }
+        )
+        self.env["hr.contract"].create(
+            {
+                "name": "Payroll Test Contract 2",
+                "employee_id": self.employee.id,
+                "company_id": self.company.id,
+                "date_start": D(2026, 10, 15),
+                "wage": 1,
+                "resource_calendar_id": self.cal.id,
+                "state": "open",
+            }
+        )
+        days = (D(2026, 10, 12), D(2026, 10, 13))
+        self._attend_month(skip=days)
+        self._leave(self._leave_type("Payroll Test Annual"), days[0], days[1])
+        inp = self._build()
+        self.assertAlmostEqual(inp.company_leave_days, 1)
+        self.assertAlmostEqual(inp.unpaid_leave_days, 2)
+        first, second = inp.segment_ids.sorted("date_from")
+        self.assertAlmostEqual(first.paid_days - first.days_worked, 0)
+        self.assertAlmostEqual(second.paid_days - second.days_worked, 1)
+
+    def test_paid_leave_no_type(self):
+        self.contract.l10n_vn_participant_type_id = False
+        self._attend_month()
+        inp = self._build()
+        self.assertAlmostEqual(inp.company_leave_days, 1)
+        self.assertAlmostEqual(inp.paid_days, 27)
+
     def _child(self, born):
         self.env["hr.employee.relative"].create(
             {

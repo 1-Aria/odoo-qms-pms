@@ -318,12 +318,12 @@ BASE = 3_700_000
 LEVEL = {"Entry": 800_000, "S1": 1_300_000, "S2": 1_800_000, "S3": 2_300_000, "S4": 2_800_000}
 
 
-def prod(level, paid_days=26, att=1):
-    """Productivity pay line: level amount × paid days / 26 × attainment."""
+def prod(level, days=26, att=1):
+    """Productivity pay line: level amount × days worked / 26 × attainment."""
     amt = LEVEL[level]
     pct = f"{D(str(att)) * 100:.0f}%"
-    calc = f"{f(amt)} × {paid_days}/26 × {pct}" if paid_days != 26 else f"{f(amt)} × {pct}"
-    return (f"Productivity pay, {level}", calc, rnd(D(amt) * D(paid_days) / 26 * D(str(att))))
+    calc = f"{f(amt)} × {days}/26 × {pct}" if days != 26 else f"{f(amt)} × {pct}"
+    return (f"Productivity pay, {level}", calc, rnd(D(amt) * D(days) / 26 * D(str(att))))
 
 
 def otbase(level, att=1):
@@ -353,10 +353,10 @@ o = ot_line("Entry", 20)
 case("G04", [("Base salary", "3,700,000 × 24/26", prorate(BASE, 24)), prod("Entry", 24), o,
              ("Efficiency bonus", "Entered (shadow mode)", 300_000)],
      exempt=o[2], si_base=BASE, si_note=SI_NOTE, notes=["The OT base is not prorated by paid days"])
-case("G05", [("Base salary", "26 paid days, full month", BASE), prod("Entry"), o,
+case("G05", [("Base salary", "26 paid days, full month", BASE), prod("Entry", 24), o,
              ("Efficiency bonus", "Entered (shadow mode)", 300_000)],
      exempt=o[2], si_base=BASE, si_note=SI_NOTE,
-     notes=["Same payslip as TC-G01: annual leave days are paid days for both lines"])
+     notes=["Annual leave days are paid days for the base salary only"])
 case("G06", [("Base salary", "Full month", BASE),
              ("Productivity pay, S2", "1,800,000 × 100% (16 measured days; 10 training days excluded)", LEVEL["S2"])],
      si_base=BASE, si_note=SI_NOTE)
@@ -375,11 +375,11 @@ case("G08", g08, si_base=BASE, si_note="SI base 3,700,000 (20 working days, so t
      notes=["The deduction is within the cap, so nothing carries forward"])
 
 # ---------------------------------------------------------------- current scheme, staff (group G)
-def perf(cell, score=1, paid_days=26):
+def perf(cell, score=1, days=26):
     amt = cell - BASE
     pct = f"{D(str(score)) * 100:.0f}%"
-    calc = f"({f(cell)} − {f(BASE)}) × {pct}" if paid_days == 26 else f"({f(cell)} − {f(BASE)}) × {paid_days}/26 × {pct}"
-    return ("Performance pay", calc, rnd(D(amt) * D(paid_days) / 26 * D(str(score))))
+    calc = f"({f(cell)} − {f(BASE)}) × {pct}" if days == 26 else f"({f(cell)} − {f(BASE)}) × {days}/26 × {pct}"
+    return ("Performance pay", calc, rnd(D(amt) * D(days) / 26 * D(str(score))))
 
 
 def staff_ot(cell, hours, score=1):
@@ -417,7 +417,7 @@ case("G15", [("Base salary", "3,700,000 × 10/26", prorate(BASE, 10)), prod("Ent
 CREDIT_ACCOUNT = {
     "ee_si": "33831", "pension": "33831", "sickness": "33831", "accident": "33831",
     "ee_hi": "33841", "hi": "33841", "ee_ui": "33861", "ui": "33861",
-    "union_fee": "33821", "dues": "338811", "pit": "33351", "damage": "7110",
+    "union_fee": "33821", "dues": "338212", "pit": "33351", "damage": "7110",
 }
 DEDUCTIONS = [("ee_si", "social insurance"), ("ee_hi", "health insurance"),
               ("ee_ui", "unemployment insurance"), ("dues", "union dues"), ("pit", "PIT"),

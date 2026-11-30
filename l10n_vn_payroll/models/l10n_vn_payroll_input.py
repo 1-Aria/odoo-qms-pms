@@ -235,6 +235,11 @@ class L10nVnPayrollInput(models.Model):
             start = max(contract.date_start, period.date_from)
             end = min(contract.date_end or period.date_to, period.date_to)
             calendar = contract.resource_calendar_id
+            # company-paid leave and holidays may be unpaid for the contract's type (D117)
+            participant = contract.sudo().l10n_vn_participant_type_id
+            company_key = (
+                "leave_company" if not participant or participant.paid_leave else "leave_unpaid"
+            )
             tz = pytz.timezone(calendar.tz or employee.tz or "UTC")
             start_dt = tz.localize(datetime.datetime.combine(start, datetime.time.min))
             end_dt = tz.localize(
@@ -258,7 +263,7 @@ class L10nVnPayrollInput(models.Model):
                 info = days[local_day]
                 leave_type = leave.holiday_id.holiday_status_id
                 if not leave.holiday_id:
-                    info["leave_company"] += hours
+                    info[company_key] += hours
                     name = self.env._("Public holiday")
                 elif leave_type.unpaid:
                     info["leave_unpaid"] += hours
@@ -267,7 +272,7 @@ class L10nVnPayrollInput(models.Model):
                     info["leave_si"] += hours
                     name = leave_type.name
                 else:
-                    info["leave_company"] += hours
+                    info[company_key] += hours
                     name = leave_type.name
                 info["leave_types"][name] += hours
         return days

@@ -28,6 +28,7 @@ on `Payroll Requirements Specification v0.6.md` (FR-xx) and `Pay Policy v0.5.md`
 | 12 | The pay group on the contract (D110–D113): `hr.contract.l10n_vn_pay_group`; the employee's a stored copy of the current contract's; `ie_scope` reads the payslip's contract; migration 18.0.1.2.0 copies each employee's value to their contracts; version 18.0.1.2.0 | done | 2026-11-19, one run: `-u l10n_vn_payroll`, `exit=0`, 308 post-tests (245 here, 28 garment, 35 payment), 0 failures. On the test copy the migration put the trial employees' pay groups on their contracts; a contract's change reaches the employee and the attendance mode and is logged in the contract's chatter |
 | 12.1 | The end of a probation clause on the contract form (D114): core's `trial_date_end`, which `_check_l10n_vn_profile` requires for a clause, shown after *Probation* on the *Pay Lines* tab when the probation is a clause, and required there; view only, no version change | done | 2026-11-21: `-u l10n_vn_payroll`, 363 post-tests (245 here, 31 garment, 47 payment, 14 account, 26 contract document), 0 failures; UI checked by Peter. No view on the instance showed `trial_date_end`, so a clause could not be saved from the form (found in the contract-document UI check) |
 | 13 | A PIT method *No withholding* on participant types (D115): the payslip's PIT is 0 whatever the payment, for work the company pays without withholding (casual work, Peter 2026-11-28); the legal check `pit_not_withheld` at level *note* (D116); version 18.0.1.3.0 | done | 2026-11-29: `-u l10n_vn_payroll --test-enable`, 408 post-tests (247 here, 31 garment, 47 payment, 14 account, 69 contract documents), 0 failures on the second run; the first errored once, in contract documents (its step 3.2) |
+| 14 | Paid leave and public holidays by participant type (D117–D118, divergence 44): `paid_leave` on the participant type, read when the monthly summary is built; version 18.0.1.4.0 | done | 2026-11-30, both steps in one run: `-u l10n_vn_payroll --test-enable`, 413 post-tests (251 engine, 32 garment, 47 payment, 14 account, 69 contract documents), 0 failures |
 
 ## Divergences from the design
 
@@ -76,6 +77,7 @@ on `Payroll Requirements Specification v0.6.md` (FR-xx) and `Pay Policy v0.5.md`
 | 41 | §19.2: `ot_limit` against the monthly and yearly limits | also the daily limit: 50% of the day's scheduled hours on a workday and 12 hours of work in the day (step 10, D95) | Labor Code Art. 107 and the rest-day limit of 12 h (Peter, 2026-11-08). The daily limit is a labour rule only: the PIT exemption keeps the monthly and yearly limits (Peter, 2026-11-08) |
 | 42 | §19.2: the catalogue | adds `long_days` (legal): days with more than 12 hours of work (step 10, D97) | Quilting's double shifts (design note §8, AD-10; Peter, 2026-11-08): reported, never enforced |
 | 43 | §8.3: `l10n_vn_pay_group` on `hr.employee` | on `hr.contract`; the employee's field a stored read-only copy of the current contract's (step 12, D110–D111) | The pay group goes with the pay terms the contract already holds (pay lines, participant type, structure) and changes with them; on the employee a past month would be read with today's group (Peter, 2026-11-19) |
+| 44 | §8.1: a participant type sets funds, SI base, floor, PIT method, transfer and posting; §10: company-paid leave counts as paid days for everyone | a participant type may also exclude paid leave and public holidays (step 14, D117) | Casual work is not paid leave (Peter, 2026-11-30); casual and contract employees share their working calendars, so neither the calendar nor the leave type can tell them apart |
 
 ## Decisions
 
@@ -197,6 +199,8 @@ on `Payroll Requirements Specification v0.6.md` (FR-xx) and `Pay Policy v0.5.md`
 | D114 | **The end of a probation clause is entered on the contract** (step 12.1): core's `trial_date_end` has no view in core or OCA 18, and the clause needs it (step 2, `_check_l10n_vn_profile`; D33 cuts the month at it), so the payroll profile shows it beside *Probation*, for clauses only |
 | D115 | **No withholding** (step 13): `l10n_vn.payroll.participant.type.pit_method` gains `none` *No withholding*; `hr.contract._l10n_vn_pit_method(date)` returns `none` first, before the non-resident rate and the commitment form, when the main contract's participant type has it; the pay context's `_pit` then returns the method with `pit` 0 and no exempt or taxable figures. `l10n_vn.payroll.statement.line.pit_method` gains `none` *Not withheld*. The engine's data keep `CASUAL` at `flat_short`: choosing `none` is the company's, set in its configuration |
 | D116 | **`pit_not_withheld`** (step 13, Peter 2026-11-29): a legal check, default level *note*, sequence 137: on a payslip whose PIT method is `none` and whose gross reaches `vn.pit.flat_short_threshold`, one finding *PIT not withheld on a payment of %(gross)s; the flat rate would withhold %(pit)s.* with `vn.pit.flat_short` × gross. At *note* it is reported without blocking review; its level is the parameter `vn.check.pit_not_withheld` |
+| D117 | **Paid leave by participant type** (step 14, Peter 2026-11-30): `l10n_vn.payroll.participant.type.paid_leave`, default True. On the dates of a contract whose type has it False, `_l10n_vn_days()` counts the hours it would put in `leave_company` — public holidays and leave types neither `unpaid` nor `l10n_vn_si_paid` — in `leave_unpaid`. Unpaid and SI-paid leave types are classified as before. The date's own contract decides, so a month split between two contracts follows each; a contract without a participant type keeps paid leave. Such a day is unpaid leave, not an absence (an absence needs expected hours, D90), `leave_days_json` still names the leave, and overtime on a public holiday stays `HOL`. `scheduled_days` is unchanged, so the day counts in `unpaid_days` and `si_absence_days`; the 14-day rule (D46) is affected only for a type that has funds and excludes paid leave, which no shipped type does |
+| D118 | **Off is the company's choice** (step 14, as D115): every shipped participant type keeps `paid_leave` True; existing rows get True with the new column, so no migration and no change in any summary. The flag is read when a summary is built: after a change, the open period's summaries are built again |
 
 ## Folder structure
 
@@ -2177,3 +2181,22 @@ A September 2026 period and run beside October's where a test needs two months.
 |---|---|
 | `tests/test_pit_method.py` `test_no_withholding` | a participant type with `none`: the method is `none`, also for a non-resident and with a commitment form for the year |
 | `tests/test_pit.py` `test_no_withholding` | a contract paid 10,000,000 on a copy of its participant type: on `flat_short` PIT 1,000,000 (positive control); on `none` the method is `none`, PIT 0, no non-zero `PIT` line, and a `pit_not_withheld` result at *note* naming 1,000,000 |
+
+### Step 14: paid leave by participant type
+
+| File | Change |
+|---|---|
+| `models/l10n_vn_payroll_participant_type.py` | after `posted`: `paid_leave` Boolean, string *Paid Leave and Holidays*, default True, help *Company-paid leave and public holidays count as paid days.* |
+| `models/l10n_vn_payroll_input.py` | `_l10n_vn_days()`: per contract, `participant = contract.sudo().l10n_vn_participant_type_id` and `company_key = "leave_company" if not participant or participant.paid_leave else "leave_unpaid"`, the key both company-paid branches add their hours to (D117) |
+| `views/l10n_vn_payroll_participant_type_views.xml` | list and form: `paid_leave` after `posted` |
+| `__manifest__.py` | `version` `18.0.1.4.0` |
+
+| Test | Asserts |
+|---|---|
+| `tests/test_participant_type.py` `test_flags_default` (extended) | a new participant type has `paid_leave` |
+| `tests/test_input_build.py` `test_no_paid_leave` | the month attended except 12–13 October on a company-paid leave type, the contract on a participant type without `paid_leave`: `company_leave_days` 0, `unpaid_leave_days` 3 (the holiday included), `days_worked` and `paid_days` 24, `unpaid_days` 3, `unexcused_absences` 0. Positive control: `paid_leave` set and the summary built again, `company_leave_days` 3, `paid_days` 27 |
+| `test_no_paid_leave_si` | the same contract with 15 days on an SI-paid leave type: `si_leave_days` 15, `unpaid_leave_days` 1 (the holiday) |
+| `test_paid_leave_by_contract` | a contract without paid leave to 14 October, then one with it; leave on 12–13 October and the holiday on 20 October: `company_leave_days` 1, `unpaid_leave_days` 2, and the two segments' `paid_days` differ from their `days_worked` by 0 and 1 |
+| `test_paid_leave_no_type` | the contract without a participant type: `company_leave_days` 1, as today |
+
+**Expected count after step 14:** 247 + 4 = 251.

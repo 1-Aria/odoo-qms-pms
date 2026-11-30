@@ -1,10 +1,10 @@
 # Pay Policy
 
-v0.8 · Nov 29, 2026 · @Peter
+v0.8 · Nov 30, 2026 · @Peter
 
 This policy sets the company's pay rules: what each employee group is paid, how each component is calculated, and how it is treated for social insurance (SI), overtime (OT) and personal income tax (PIT). It is the business input for the payroll module; the legal limits it works within are in the Vietnam Payroll Regulation Reference.
 
-> **v0.8 (Nov 29, 2026):** the go-live decisions of Nov 27–28. The base salary stays 3,700,000 for everyone (OPEN-23 decided). Attainment is entered as 100% until IE is live. The pay groups are workers, production support and office; there are no daily-paid workers. Production support and office are paid on step ladders. Probation is paid at 100%. The contract names productivity and performance pay without a level or an amount. The employees who sign in November get a labour contract from 1 November 2026, and everyone else is casual work: no SI, no PIT withheld, not posted in the accounts. Piece pay is added for work paid wholly by output. The rehearsal before go-live is a full dry run of November.
+> **v0.8 (Nov 30, 2026):** the go-live decisions of Nov 27–30. The base salary stays 3,700,000 for everyone (OPEN-23 decided). Attainment is entered as 100% until IE is live. The pay groups are workers, production support and office; there are no daily-paid workers. Production support and office are paid on step ladders. Probation is paid at 100%. The contract names productivity and performance pay without a level or an amount. The employees who sign in November get a labour contract from 1 November 2026, and everyone else is casual work: no SI, no PIT withheld, not posted in the accounts. Paid leave and public holidays pay the base salary only, and casual work has neither. Piece pay is added, alone or beside a monthly amount. The rehearsal before go-live is a full dry run of November.
 >
 > **v0.7 (Nov 19, 2026):** salary advances are limited to a share of the pay earned so far in the month and offered to the pay groups the company names, workers for now; they are paid through the same payment list as payday (§11, OPEN-22 decided). The rest is v0.6.
 >
@@ -26,7 +26,7 @@ The policy covers the garment company's employees in three pay groups, plus owne
 
 | Group | Who | Pay structure |
 | --- | --- | --- |
-| Workers | Production: sewing, cutting, ironing, finishing and helper roles | Base salary, productivity pay, efficiency bonus (§3); piece pay for work paid wholly by output |
+| Workers | Production: sewing, cutting, ironing, finishing and helper roles | Base salary, productivity pay, efficiency bonus (§3); piece pay for work paid by output |
 | Production support | Line leaders, line QC in quality management, facility staff (outside the IE incentive) | Base salary + performance pay, by step (§4) |
 | Office and management | HR, warehouse, administration, managers | Base salary + performance pay, by step (§4) |
 | Owners and managers without a labour contract | Paid a salary, contributing as managers | Salary set by the owners; own contribution profile (§6) |
@@ -64,21 +64,21 @@ Decided by Peter on 2026-10-30: option A of v0.2 (variable skill pay, SI base 3,
 | Component | Amount `[P]` | SI base | OT base | PIT | Paid by |
 | --- | --- | --- | --- | --- | --- |
 | Base salary | 3,700,000 | Yes | Yes | Taxable | Paid days |
-| Productivity pay | Level amount (§3.2) × attainment | No | Yes, at the amount earned | Taxable | Paid days and attainment |
+| Productivity pay | Level amount (§3.2) × attainment | No | Yes, at the amount earned | Taxable | Days worked and attainment |
 | Efficiency bonus | Output above the target: IE units × rate; an entered amount until IE is live | No | No | Taxable | Monthly result |
-| Piece pay | Output × piece rates, entered monthly; only for work paid wholly by output, with no monthly amount | No | Yes | Taxable | Monthly output |
+| Piece pay | Output × piece rates, entered monthly; alone or beside a monthly amount | No | No | Taxable | Monthly output |
 | One-time bonus | Entered, approved by the director | No | No | Taxable | Per decision |
 | Annual (13th-month) bonus | §9 | No | No | Taxable | Once a year |
 
 - **Base salary** equals the Region IV minimum. When the minimum rises (proposed about 3.99M from 1 Jan 2027), the base rises with it, and the level amounts are reviewed then, by decision, not by formula.
 - **The base stays 3,700,000** for every group at go-live (Peter, 2026-11-27). The rise to 4,500,000 planned in v0.6 is not made (OPEN-23 decided). A later rise is a new dated version of the base scale (§14.5); each level's total stays, so productivity pay falls by the same amount.
-- **Piece pay** is for workers paid only by what they produce, without a level (casual output work, §14.1). It is in the OT base at the amount earned, like productivity pay. Output above a target, for workers on a level, is the efficiency bonus, never piece pay.
+- **Piece pay** pays for output by piece rates: for workers paid only by what they produce (casual output work, §14.1), or beside a monthly amount (Peter, 2026-11-30). It is not in the OT base. Output above a target, for workers on a level, is the efficiency bonus, never piece pay.
 - No travel or housing support, no OT supplement and no attendance bonus in the current scheme: none is part of today's pay. Each stays available as configuration (Requirements FR-63; target policy §12).
 
 ### 3.2 Productivity pay
 
 ```latex
-\text{Productivity pay} = (\text{level total} - \text{base}) \times \frac{\text{paid days}}{\text{standard days}} \times a
+\text{Productivity pay} = (\text{level total} - \text{base}) \times \frac{\text{days worked}}{\text{standard days}} \times a
 \qquad a = \min\!\left(1,\ \frac{\text{output}}{\text{target}}\right)
 ```
 
@@ -91,7 +91,7 @@ Decided by Peter on 2026-10-30: option A of v0.2 (variable skill pay, SI base 3,
 | S4 | 6,500,000 | 2,800,000 |
 
 - **Level:** HR certifies each worker's level and reviews it every `[P 6 months]`. IE skill data is a suggestion; the decision is HR's. New workers start at Entry. A worker whose agreed pay is not a level total keeps it exactly (§2).
-- **Attainment a:** the month's output against target over the worker's **measured work**, capped at 100% `[P cap]`. Days on unmeasured work (training others, samples, off-site work, maintenance stops) are left out of both output and target, so they neither raise nor lower *a*. Absence does not lower *a* either; paid days handle it.
+- **Attainment a:** the month's output against target over the worker's **measured work**, capped at 100% `[P cap]`. Days on unmeasured work (training others, samples, off-site work, maintenance stops) are left out of both output and target, so they neither raise nor lower *a*. Absence does not lower *a* either; the days worked handle it.
 - **Until IE is live, attainment is entered as 100% for every worker** (Peter, 2026-11-28). The piece counts kept by hand pay the efficiency bonus above the target, not attainment. **Once IE is live:** IE's monthly figures over net available minutes (IE spec §11), so off-standard time is already excluded `[OPEN-18]`. Until then productivity pay does not vary, which is the risk §3.4 describes; the 6-month check (below) reports it from the sixth month.
 - **Target:** set where an experienced worker at her certified level normally arrives, and **at or below the IE incentive threshold**, so that productivity pay covers output up to target and the efficiency bonus covers output above it, with no overlap `[OPEN-18]`.
 - **Overrides:** HR may correct a month's attainment with a recorded reason (for example a machine breakdown not booked as off-standard). Overrides are visible in the run review.
@@ -113,7 +113,7 @@ From the acceptance test cases (group G), full month unless stated.
 | Net pay | 5,060,538 | 8,517,750 | 6,836,596 | 4,714,385 |
 | Employer cost | 6,318,538 | 9,775,750 | 8,094,596 | 5,972,385 |
 
-At target, pay and OT match today's to the dong (4,500,000 ÷ 208 × 150% × 20 = 649,038). Annual leave and public holidays are paid days, so they cost the worker nothing (TC-G05).
+At target, pay and OT match today's to the dong (4,500,000 ÷ 208 × 150% × 20 = 649,038). Annual leave and public holidays pay the base salary only: two leave days cost an Entry worker 61,538 of productivity pay (TC-G05).
 
 ### 3.4 Assessment
 
@@ -122,6 +122,7 @@ At target, pay and OT match today's to the dong (4,500,000 ÷ 208 × 150% × 20 
 | Base at the minimum wage | Lawful | No headroom: it must follow each minimum-wage rise |
 | Productivity pay | The law's own category for pay that counts for OT but not SI; one component instead of three | Holds only if it varies. If the target is never missed, it is a fixed amount and the SI base should include it, with back-payment and fines (Decree 274/2025) if an inspector finds so |
 | Efficiency bonus | Art. 104 bonus above target | The bonus regulation must be written and published |
+| Leave and holidays at the base salary | As today; the contract states only the base as an amount | Leave and holiday pay follows the contract salary at the time (Decree 145 Art. 67.2). While productivity pay is always 100% it looks like fixed contract salary, and leave should then include it |
 | SI base at 3,700,000 | Lawful for this structure | Workers' sickness, maternity and pension benefits follow 3,700,000, not their full pay |
 
 This is an analysis of the rules for system design, not legal advice. The accountant or a labour lawyer reviews the pay regulation before workers sign.
@@ -131,7 +132,7 @@ This is an analysis of the rules for system design, not legal advice. The accoun
 - **At normal output, nothing:** the same monthly pay and the same OT pay.
 - **Until IE is live, nothing at any output:** attainment is entered as 100% (§3.2).
 - **Below target, once attainment is measured, pay is lower**, down to the 3,700,000 base at zero attainment. This is the change the contract and the pay regulation must explain: today's 4,500,000 is in practice guaranteed; under the scheme, the part above 3,700,000 is earned by output.
-- **Leave and holidays** are paid in full, as today.
+- **Leave and holidays** pay the base salary only, as today: 3,700,000 ÷ 26 = 142,308 a day (142,000 until now; Peter, 2026-11-30). Which components a leave day pays is configuration (§7).
 
 ### 3.6 Putting it in place
 
@@ -176,11 +177,11 @@ The ladders are today's pay (Peter, 2026-11-28); they replace v0.7's grade table
 | Component | Amount `[P]` | SI base | OT base | PIT | Paid by |
 | --- | --- | --- | --- | --- | --- |
 | Base salary | 3,700,000 | Yes | Yes | Taxable | Paid days |
-| Performance pay | (step amount − 3,700,000) × score | No | Yes, at the amount earned | Taxable | Paid days and the month's score |
+| Performance pay | (step amount − 3,700,000) × score | No | Yes, at the amount earned | Taxable | Days worked and the month's score |
 | One-time bonus, annual bonus | As for workers (§3.1, §9) | No | No | Taxable | Per decision |
 
 ```latex
-\text{Performance pay} = (\text{step amount} - \text{base}) \times \frac{\text{paid days}}{\text{standard days}} \times s
+\text{Performance pay} = (\text{step amount} - \text{base}) \times \frac{\text{days worked}}{\text{standard days}} \times s
 ```
 
 - **Score s:** the month's performance score, capped at 100% `[P cap]`, entered by the employee's manager; the director scores managers. Until written KPIs exist per role, the manager enters the score directly, which in practice will usually be 100% `[OPEN-21]`.
@@ -235,9 +236,10 @@ Everyone is paid by the same formula; only the source of days differs between gr
 ```
 
 - **Standard days:** `[P 26]`, fixed, as in today's contracts. The module can instead use each month's scheduled working days; changing it needs the employees' consent, because it changes pay.
+- **Each component has its own days:** the base salary is paid by paid days; productivity pay, performance pay and the training allowance by days worked. Paid leave, public holidays and paid breaks therefore pay the base salary only. Who has paid leave and holidays is set per participant type; casual work has none (§14.1).
 - **Paid days** = days worked (including registered off-site work) + paid leave days + public holidays on working days + statutory paid break minutes, less late minutes beyond the grace period (Attendance §9).
 - **Unpaid days** (unpaid leave, unexcused absence) and SI-paid leave (sickness, sick child, maternity) reduce paid days; the SI fund pays the SI-paid leave.
-- Sources of days: scans for workers and production support; calendar and registered leave for office and management.
+- Sources of days: scans. Employees the company names are paid for every scheduled day except registered leave, without scanning; until they are named, office and management are paid by scans too (Peter, 2026-11-30).
 - **Attendance corrections:** a forgotten check-in or check-out, off-site work or other time added by hand is entered as an attendance with its reason. The payroll review lists each employee's corrected days, and the reviewer's note is their approval. This replaces the *bonus hours* of the previous payroll.
 
 ## 8. Overtime and night work
@@ -257,7 +259,7 @@ OT is paid on the OT base at the statutory rates, for hours approved in advance 
 | Night OT, workday | 200%; 210% after daytime OT that day |
 | Night OT, rest day / holiday | 270% / 390% |
 
-- **OT base** = the components flagged *in OT base*: base salary + productivity pay earned for workers (§3.2), or the piece pay earned for work paid only by output (§3.1); base salary + performance pay earned for other roles (§4.2). Bonuses and welfare items are excluded. The OT base is not prorated by paid days.
+- **OT base** = the components flagged *in OT base*: base salary + productivity pay earned for workers (§3.2); base salary + performance pay earned for other roles (§4.2). Piece pay, bonuses and welfare items are excluded. The OT base is not prorated by paid days.
 - **Paid OT hours** = the lower of approved and attended OT hours. Approval records the employee's agreement.
 - **Hour limits:** 40 hours a month and 300 hours a year (textile and garment); the attendance system blocks requests beyond them by default. Notify the provincial labour authority within 15 days of passing 200 hours a year.
 - OT worked beyond the limits is still paid; the excess is taxable.
@@ -313,7 +315,7 @@ Each month's pay is calculated from closed attendance and IE figures, approved, 
   - **An advance larger than the month's net pay** is settled up to the net pay; the rest is settled first in the next month. For a leaver, an unsettled remainder is agreed with the employee in writing.
 - **Corrections:** an error found after payment is corrected in the next month's payroll as a separate line, with the period it belongs to. Closed months are not recalculated.
 - **Leavers:** final pay, including the partial month's productivity pay and efficiency bonus and pay for untaken annual leave (contract salary of the previous month ÷ standard days, per day), within 14 working days of the last day. Unreturned uniforms per §10.
-- **Go-live:** November 2026 is the first month calculated and paid in the module (OPEN-16, decided 2026-11-11); October 2026 was paid by the previous method and is not recalculated. Before go-live, the whole November cycle is rehearsed on a fresh copy of the production database: the go-live data, the new contracts, and November's payroll calculated, reviewed, approved, paid and posted (Peter, 2026-11-28). Year-to-date figures from before November are loaded as opening data.
+- **Go-live:** November 2026 is the first month calculated and paid in the module (OPEN-16, decided 2026-11-11); October 2026 was paid by the previous method. Before go-live, October is calculated on a copy of the production database as a trial, with the same go-live data, and compared with the previous payroll per employee; its pay stays as paid (Peter, 2026-11-29). Then the whole November cycle is rehearsed on a fresh copy taken once November's attendance, corrections, deductions and bonuses are complete: the go-live data, the new contracts, and November's payroll calculated, reviewed, approved, paid and posted (Peter, 2026-11-28). Year-to-date figures from before November are loaded as opening data.
 - **Changes to this policy** follow the same consultation and publication as the original. Parameter values change by effective date and are kept in the module's history.
 
 ## 12. Target policy (undecided)
@@ -348,7 +350,7 @@ The decision weighs the SI cost, the legal position, what employees expect and w
 | OPEN-13 | Travel and housing support basis | **Withdrawn**: no support in the current scheme |
 | OPEN-14 | How production support, office and management are paid and declared for SI today | **Decided**: as workers, base and SI base 3,700,000 and the rest variable (§4; Peter, 2026-10-30) |
 | OPEN-15 | Whether daily-paid workers get productivity pay | No: daily rate and statutory OT only. No daily-paid workers at go-live (§5) |
-| OPEN-16 | First month calculated in the module | **Decided:** November 2026 (Peter, 2026-11-11); rehearsed as a full dry run of November on a copy, not by recalculating October (Peter, 2026-11-28) |
+| OPEN-16 | First month calculated in the module | **Decided:** November 2026 (Peter, 2026-11-11); rehearsed as a full dry run of November on a copy (Peter, 2026-11-28), after a trial of October on a copy compared with the previous payroll (Peter, 2026-11-29) |
 | OPEN-17 | Worker scheme: option A or option B | **Decided: option A, as productivity pay** (Peter, 2026-10-30) |
 | OPEN-18 | Targets per operation or line, the attainment measure after IE, and the full-pay point against the IE incentive threshold | Until IE: attainment 100% for every worker (decided, Peter 2026-11-28); then IE's monthly figures; target at or below the IE threshold |
 | OPEN-19 | Level totals and the uniform value per set | Level totals Entry 4,500,000 to S4 6,500,000 in 500,000 steps; uniform value from purchase cost |
@@ -357,6 +359,7 @@ The decision weighs the SI cost, the legal position, what employees expect and w
 | OPEN-22 | Advance limit, approver and payment dates | **Decided:** 50% of the pay earned to date, for workers; HR manager approves; the 15th or on request (Peter, 2026-11-19) |
 | OPEN-23 | Workers' base salary at 4,500,000 and the re-based level amounts | **Decided: the base stays 3,700,000** for every group at go-live (Peter, 2026-11-27) |
 | OPEN-24 | Base salaries for production support, office and management by ladder, to raise their SI base | Later; per ladder, set by HR; performance pay remains the rest of the step amount |
+| OPEN-26 | A probation clause in the labour contracts signed at go-live | No clause for employees already working for the company; the clause stays for new hires (§14.3) |
 | OPEN-25 | PIT on casual work | **Decided: not withheld** (Peter, 2026-11-28); each casual payment of 5,000,000 or more is reported in the payroll review (§14.1) |
 
 ## 14. Contracts and hiring (from November 2026)
@@ -373,22 +376,22 @@ Decided by Peter on 2026-11-11. The legal rules for each type are in the Regulat
 | Casual | Work without a written contract: calculated like the others, not posted in the accounts | No | Not withheld | Cash allowed |
 
 - An employee who files the commitment form 08/CK-TNCN for the year is not withheld at the flat rate; the company does not plan to use it, but the module honours it.
-- **Casual work** (Peter, 2026-11-28): no SI, no PIT withheld and no posting in the accounts are the company's decisions. The law would withhold 10% on a payment of 5,000,000 or more; the payroll review reports each such payment, with the amount that would have been withheld, without blocking the run.
+- **Casual work** (Peter, 2026-11-28 and 2026-11-30): no SI, no PIT withheld, no paid leave or public holidays and no posting in the accounts are the company's decisions. The law would withhold 10% on a payment of 5,000,000 or more; the payroll review reports each such payment, with the amount that would have been withheld, without blocking the run.
 
 ### 14.2 Contracts at go-live
 
 Decided by Peter on 2026-11-27 and 2026-11-28.
 
-- **Employees who sign in November** (marked by HR) get a new labour contract from 1 November 2026, with a probation clause (§14.3). Their previous contract ends on 31 October 2026. The contract is printed from the payroll module (§14.6).
+- **Employees who sign in November** (marked by HR) get a new labour contract from 1 November 2026. Whether it carries a probation clause is not decided `[OPEN-26]`. Their previous contract ends on 31 October 2026. The contract is printed from the payroll module (§14.6).
 - **Everyone else is casual work** from November (§14.1): temporary and seasonal staff, and employees on an official contract today who do not sign in November. They are paid monthly, in cash (§11).
 - **Pay groups** are set on every contract: workers in production, production support, office (§1).
 - **Pay at go-live** is each person's current agreed pay, read from their current contract: base salary 3,700,000, and the rest as productivity or performance pay at the level or step it matches, or as the exact amount when it matches none (§2). Workers paid only by output get piece pay instead.
 
 ### 14.3 Hiring paths
 
-- **Office and management:** a separate probation contract, then a fixed-term labour contract, at most one renewal, then an indefinite contract, or an indefinite one earlier when the company decides to commit. At go-live, office staff who sign get the labour contract with a probation clause instead (§14.2).
+- **Office and management:** a separate probation contract, then a fixed-term labour contract, at most one renewal, then an indefinite contract, or an indefinite one earlier when the company decides to commit. At go-live, office staff who sign get the labour contract instead (§14.2).
 - **Skilled workers:** after screening, a 12-month labour contract with a probation clause of 6 working days. The probation rate is `[P 100%]` of the salary (at least 85%). The company may end the contract within those 6 days without consequence; after them the worker continues on the labour contract. SI follows the labour contract from its first day under the 14-day rule, so a contract ended within its first days incurs none.
-- **Learners and unskilled workers:** a training contract of 2–3 months, with a training allowance of about `[P 4,500,000]` a month prorated by paid days, and output pay as for workers (efficiency bonus, later IE). The company may end it during or at the end of the training when the trainee does not reach the standard. With allowance and output pay under 5,000,000 a month, no PIT is withheld; at 5,000,000 or more, 10% of the whole payment is.
+- **Learners and unskilled workers:** a training contract of 2–3 months, with pay of about `[P 4,500,000]` a month, as the base salary 3,700,000 by paid days and a training allowance for the rest by days worked, so a leave day pays the base salary as for workers (both lines are always entered), and output pay as for workers (efficiency bonus, later IE). The company may end it during or at the end of the training when the trainee does not reach the standard. With allowance and output pay under 5,000,000 a month, no PIT is withheld; at 5,000,000 or more, 10% of the whole payment is.
 - **Training cost** recovered from a trainee who leaves early is claimed outside payroll, not deducted from pay.
 
 ### 14.4 Leaving
@@ -414,4 +417,4 @@ Labour, probation and training contracts, and their annexes, are printed from th
 | 0.5 | 2026-10-31 | Salary advances replace "no mid-month advance": limit, approval, payment, settlement on the month's payslip, carry-forward (§1, §11). OPEN-22 added. |
 | 0.6 | 2026-11-12 | November 2026 as the first cycle in the module (OPEN-16 decided); contract types and hiring paths (§14: labour contract with one fixed-term renewal and a probation clause, separate probation contract, training contract, casual); payment by bank transfer and the CCCD for every official contract (§11); attendance corrections reviewed with the payroll (§7); planned base salary of 4,500,000 for workers and raised bases by grade (§3.1, §14.4, OPEN-23, OPEN-24) (Peter, 2026-11-11 and 2026-11-12). |
 | 0.7 | 2026-11-19 | Salary advances (§11, OPEN-22 decided): the limit on pay earned to date, the pay groups that may take an advance (workers), paid through the same payment list as payday, in cash for casual work (Peter, 2026-11-19). |
-| 0.8 | 2026-11-29 | Go-live decisions (Peter, 2026-11-21, 11-27 and 11-28). Base salary stays 3,700,000 for every group (§3.1, §14.5; OPEN-23 decided). Productivity pay as the level total less the base; attainment entered as 100% until IE is live (§3.2, §3.5; OPEN-18). Piece pay for work paid wholly by output; the efficiency bonus is output above the target (§3.1, §3.7, §8). Pay groups workers, production support and office; no daily-paid workers (§1, §5). Step ladders for line leaders and office, replacing the placeholder grades; pay that is not on a level or step kept exactly (§2, §4.1, §4.3; OPEN-20). The contract names productivity and performance pay without a level or amount (§3.6, §4.2). Probation at 100% (§11). Contracts at go-live: a labour contract with a probation clause from 1 November 2026 for those who sign, casual work for everyone else (§14.2); casual work without SI, PIT withholding or posting (§14.1; OPEN-25); the written contract printed from the module (§14.6); §14.2–§14.4 renumbered. The rehearsal is a full dry run of November on a copy (§11; OPEN-16). |
+| 0.8 | 2026-11-29 | Go-live decisions (Peter, 2026-11-21, 11-27 and 11-28). Base salary stays 3,700,000 for every group (§3.1, §14.5; OPEN-23 decided). Productivity pay as the level total less the base; attainment entered as 100% until IE is live (§3.2, §3.5; OPEN-18). Piece pay, alone or beside a monthly amount, outside the OT base; the efficiency bonus is output above the target (§3.1, §3.7, §8). Paid leave and public holidays pay the base salary only, productivity and performance pay and the training allowance being by days worked (§3.1–§3.5, §4.2, §7, §14.3; Peter, 2026-11-30); casual work has no paid leave (§14.1). Attendance by scans except for employees the company names (§7). Pay groups workers, production support and office; no daily-paid workers (§1, §5). Step ladders for line leaders and office, replacing the placeholder grades; pay that is not on a level or step kept exactly (§2, §4.1, §4.3; OPEN-20). The contract names productivity and performance pay without a level or amount (§3.6, §4.2). Probation at 100% (§11). Contracts at go-live: a labour contract from 1 November 2026 for those who sign, its probation clause undecided (OPEN-26), casual work for everyone else (§14.2); casual work without SI, PIT withholding or posting (§14.1; OPEN-25); the written contract printed from the module (§14.6); §14.2–§14.4 renumbered. A trial of October on a copy, compared with the previous payroll, then the rehearsal as a full dry run of November on a copy (§11; OPEN-16). |

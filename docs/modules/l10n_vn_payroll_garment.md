@@ -21,6 +21,7 @@ Design: `docs/HR-Contract-Payroll/Payroll Technical Design v0.4.md` §28 (PTD-xx
 | 8 | With `l10n_vn_payroll_payment` step 1.1: `vn.policy.advance_pay_groups` `worker`, the pay groups eligible for advances; version 18.0.1.4.0 | done | 2026-11-19, one run: `-u`, `exit=0`, 28 tests, 0 failures. On the test copy the parameter was created by hand |
 | 9 | `vn.policy.probation_rate` 1.0: probation paid at the full salary for every pay group (D27). No version change: only the loader's constant and its test | done | 2026-11-21, with `l10n_vn_hr_contract_document` step 1: `-u l10n_vn_payroll_garment --test-enable`, 31 tests here, 0 failures; again in the full `-u l10n_vn_payroll` run (363 post-tests). The test copy keeps 0.85 until a version 1.0 is added by hand |
 | 10 | Go-live decisions of 2026-11-28 (D28–D30): `BASE` stays 3,700,000 (the 2026-11-01 version of 4,500,000 removed); union dues to 338212; the entered component `PIECE`; version 18.0.1.6.0 | done | 2026-11-29, with engine step 13: 408 post-tests, 0 failures (31 here) |
+| 11 | Paid leave on the base salary only (D31–D33, Peter 2026-11-30): `PROD`, `PERF` and `TRAIN` prorated by days worked, `BASE` by paid days as before; TC-G05 and the engine's group G fixture with it; version 18.0.1.7.0 | done | 2026-11-30, both steps in one run: `-u l10n_vn_payroll --test-enable`, 413 post-tests (251 engine, 32 garment, 47 payment, 14 account, 69 contract documents), 0 failures |
 
 ## Divergences from the design
 
@@ -66,7 +67,10 @@ Design: `docs/HR-Contract-Payroll/Payroll Technical Design v0.4.md` §28 (PTD-xx
 | D27 | **Probation at 100%** (step 9, Peter 2026-11-21): one rate for every pay group, as Pay Policy §14.2 sets for skilled workers; the legal floor stays `vn.probation.min_rate` 0.85, which the engine's `probation_length` check compares with. A company loaded before step 9 keeps 0.85 (D2) until a version 1.0 is added by hand. A rate per pay group or per contract was considered and not needed for now |
 | D28 | **The base stays 3,700,000** (step 10, Peter 2026-11-27): the scale `BASE` has one version, 2026-01-01 `WORKER` 3,700,000; the 2026-11-01 version of 4,500,000 (D17, Pay Policy OPEN-23) is no longer shipped. The level totals of `PROD` stay as they are, so a worker's productivity pay is the total − 3,700,000. A company loaded before step 10 keeps any 4,500,000 version it has (D2) |
 | D29 | **Union dues on 338212** (step 10, Peter 2026-11-28): `ACCOUNT_MAPPING["DUES"]` `338212`, a new account *Đoàn phí công đoàn – ngắn hạn* beside 33821 *Kinh phí công đoàn – ngắn hạn* (the union fee, unchanged); 33822 is the chart's long-term union fee, so it is not used. Nothing in the chart is created (D22): 338212 is listed as missing until the accountant creates it |
-| D30 | **`PIECE`, piece pay** (step 10): an entered earning, *Piece pay* / *Lương sản phẩm*, nature `job_salary`, in the OT base, outside the SI base, PIT `taxable`, section `salary`, after `EFF`; for work paid wholly by pieces, entered each month. Output above a target is `EFF`, the efficiency bonus (Pay Policy §3.7) |
+| D30 | **`PIECE`, piece pay** (step 10): an entered earning, *Piece pay* / *Lương sản phẩm*, nature `job_salary`, outside the SI base, PIT `taxable`, section `salary`, after `EFF`; entered each month, alone or beside a monthly amount. It is not in the OT base: the component carries `in_ot_base`, but the engine's OT base reads pay lines only (engine D40), so the flag has no effect on an entered component (corrected 2026-11-30). Output above a target is `EFF`, the efficiency bonus (Pay Policy §3.7) |
+| D31 | **What a paid day pays is each component's proration** (step 11, Peter 2026-11-30): `BASE` stays on `paid_days`, `PROD` and `PERF` go to `days_worked` (engine D36; both existed since step 4), so a paid leave day or public holiday pays `BASE` ÷ standard days only, 142,308, as the previous payroll's 142,000. Nothing names `BASE` in code: a component joins paid leave by its proration, changed on its form. The setting has no date; approved payslips keep their snapshot. Paid break credit (engine D92) is in `paid_days` only, so it too pays `BASE` only. `DUTY` (inactive) and `DAILY` are unchanged |
+| D32 | **Who gets paid leave is the participant type's** (engine D117): the scheme ships no value for it; casual work without paid leave is set at go-live, as its PIT method is. Existing companies keep their components (D2): on a company loaded before step 11, `PROD`, `PERF` and `TRAIN` are changed by hand |
+| D33 | **A trainee's pay is split like a worker's** (step 11, Peter 2026-11-30, amends D19): `TRAIN` is prorated by days worked, and a trainee's pay lines are `BASE` and `TRAIN` for the rest of the allowance (3,700,000 + 800,000 = 4,500,000), so a leave day pays `BASE` only. The OT base is the whole allowance as before, and `BASE` brings no SI: `TRAINING` has no funds. A contract with a `TRAIN` line alone is paid nothing for leave days. The training contract prints both amounts |
 | D21 | **Existing companies** keep their records (D2): a company loaded before step 6 keeps its `BASE` (parameter) and `PROD` (scale of variable amounts); changing them is a hand step or a fresh load in a new company. Production has not loaded the scheme, so it gets step 6 on its first load |
 
 ## Folder structure
@@ -397,3 +401,29 @@ expected figures come from the engine's `tests/data/acceptance_cases.json`.
 | `tests/test_load.py` | 37 components and 37 rules; `TOTAL` + 2; `BASE` reads 3,700,000 on 2026-11-30 |
 | `tests/test_acceptance.py` | `test_base_scale`: on 2026-11-30 `BASE` reads 3,700,000 and `PROD` 2,800,000, as in October |
 | `tests/common.py`, `tests/test_load_accounts.py` | the dues account 338212 in place of 338811, also in the missing message (*account 338212 for DUES*) |
+
+### Step 11: paid leave on the base salary only
+
+| File | Change |
+|---|---|
+| `models/garment_scheme.py` | `PROD`, `PERF` and `TRAIN`: `proration="days_worked"` |
+| `__manifest__.py` | `version` `18.0.1.7.0` |
+| `l10n_vn_payroll/tests/payslip_common.py` | `cls.prod` and `cls.perf` with `proration="days_worked"`, so group G runs on the same scheme in both modules |
+| `l10n_vn_payroll/tests/data/acceptance_cases.json` | regenerated; only G05 differs |
+
+| Test | Asserts |
+|---|---|
+| `tests/test_load.py` `test_component_settings` (extended) | `BASE` `paid_days`; `PROD`, `PERF` and `TRAIN` `days_worked` |
+| `tests/test_acceptance.py` `test_g05` (from `GroupGCases`; also in the engine) | the new G05: `BASE` 3,700,000, `PROD` 738,462, `OT_WD` 649,038, `EFF` 300,000; gross 5,387,500, net 4,999,000 |
+| `test_leave_days` (new) | staff on `PERF` amount 8,000,000, 26 paid days of which 24 worked, score 1: `BASE` 3,700,000, `PERF` round(4,300,000 × 24 ÷ 26) = 3,969,231; the component's proration set back to `paid_days` and the payslip computed again, `PERF` 4,300,000 (the positive control, and the configuration at work) |
+| `test_training_allowance` (rewritten) | a `TRAINING` contract with `BASE` key `WORKER` and `TRAIN` 800,000: full month 3,700,000 and 800,000, no `EE_SI` line, `PIT` 0; with 24 of 26 paid days worked, `BASE` 3,700,000 and `TRAIN` 738,462 |
+
+**Expected count after step 11:** 31 + 1 = 32.
+
+#### Change to the acceptance cases (with step 11)
+
+| Where | Change |
+|---|---|
+| `payroll_test_cases_template.md` | TC-G05 *Proves*: FR-61 (leave days are paid days for the base salary; productivity pay is prorated by days worked); TC-G04's *Proves* names each line's own basis; header v0.9 and a change-log row |
+| `payroll_reference_calc.py` | `prod()` and `perf()`: the argument `paid_days` renamed `days`; G05 `prod("Entry", 24)`, with the note *Annual leave days are paid days for the base salary only*. `CREDIT_ACCOUNT["dues"]` 338212 in place of 338811, left over from step 10; no case has dues, so no figure changes |
+| `Payroll Acceptance Test Cases v0.9.md` | generated; only TC-G05's figures differ |

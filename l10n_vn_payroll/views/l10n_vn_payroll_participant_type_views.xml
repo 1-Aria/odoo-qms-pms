@@ -19,6 +19,7 @@
                 <field name="pit_method" />
                 <field name="paid_by_transfer" />
                 <field name="posted" />
+                <field name="paid_leave" />
                 <field name="active" column_invisible="True" />
             </list>
         </field>
@@ -64,6 +65,7 @@
                             <field name="pit_method" />
                             <field name="paid_by_transfer" />
                             <field name="posted" />
+                            <field name="paid_leave" />
                         </group>
                     </group>
                     <field name="note" placeholder="Notes" />
