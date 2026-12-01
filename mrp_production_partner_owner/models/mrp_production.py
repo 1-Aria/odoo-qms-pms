@@ -118,3 +118,29 @@ class MrpProduction(models.Model):
         values["owner_id"] = self.owner_id.id
         values["production_owned"] = self.production_owned
         return values
+
+    def _post_inventory(self, cancel_backorder=False):
+        # The consumption is final here, and the backorder exists.
+        for production in self.filtered("owner_id"):
+            moves = production.move_raw_ids.filtered(
+                lambda m: m.picked
+                and m.state not in ("done", "cancel")
+                and m.product_id.is_storable
+                and not m._should_bypass_reservation()
+            )
+            for move in moves:
+                move._settle_component_owner()
+        return super()._post_inventory(cancel_backorder=cancel_backorder)
+
+    def _get_owner_supply_moves(self, component_move):
+        """The moves that bring the component to its location for the order and its
+        backorders. Through the procurement group too: core clears the link between
+        a component move and its transfer when it frees a reservation."""
+        self.ensure_one()
+        moves = self.procurement_group_id.stock_move_ids | component_move.move_orig_ids
+        return moves.filtered(
+            lambda m: m.state not in ("draft", "cancel")
+            and m.product_id == component_move.product_id
+            and m.location_dest_id == component_move.location_id
+            and not m.raw_material_production_id
+        )

@@ -131,6 +131,57 @@ class TestProductionOwner(TransactionCase):
         lines = moves.move_line_ids.filtered(lambda l: l.owner_id == owner)
         return sum(lines.mapped("quantity"))
 
+    def _reserve_elsewhere(self, qty):
+        """Another move reserves the stock at Pre-Production, whoever owns it."""
+        move = self.env["stock.move"].create(
+            {
+                "name": "Elsewhere",
+                "product_id": self.component.id,
+                "product_uom": self.component.uom_id.id,
+                "product_uom_qty": qty,
+                "location_id": self.warehouse.pbm_loc_id.id,
+                "location_dest_id": self.stock.id,
+                "company_id": self.company.id,
+            }
+        )
+        move._action_confirm(merge=False)
+        move._action_assign()
+        self.assertEqual(move.quantity, qty)
+        return move
+
+    def _brought_unreserved(self, qty=10):
+        """A processing order whose company stock was picked and is not reserved."""
+        self._stock(qty)
+        production = self._order(qty, self.processing_type)
+        self._validate_pick(production)
+        production.move_raw_ids._do_unreserve()
+        self.assertFalse(production.move_raw_ids.move_line_ids)
+        return production
+
+    def _at_pre(self, owner=None):
+        quants = self.env["stock.quant"].search(
+            [
+                ("product_id", "=", self.component.id),
+                ("location_id", "=", self.warehouse.pbm_loc_id.id),
+                ("owner_id", "=", owner.id if owner else False),
+            ]
+        )
+        return sum(quants.mapped("quantity"))
+
+    def _assert_consumed(self, production, owned, company):
+        moves = production.move_raw_ids
+        self.assertEqual(production.state, "done")
+        self.assertEqual(self._reserved(moves, self.owner), owned)
+        self.assertEqual(self._reserved(moves, self.env["res.partner"]), company)
+        layers = moves.stock_valuation_layer_ids
+        self.assertAlmostEqual(sum(layers.mapped("quantity")), -company)
+        self.assertAlmostEqual(sum(layers.mapped("value")), -company * 10)
+        lines = layers.account_move_id.line_ids
+        self.assertAlmostEqual(
+            sum(lines.filtered(lambda l: l.account_id == self.acc_expense).mapped("balance")),
+            company * 10,
+        )
+
     # Tests --------------------------------------------------------------------------------------
 
     def test_owner_from_type(self):
@@ -366,3 +417,90 @@ class TestProductionOwner(TransactionCase):
         )
         self.assertEqual(quant.owner_id, self.owner)
         self.assertFalse(finished.stock_valuation_layer_ids.filtered(lambda v: v.value))
+
+    # Step 1.1.2 ---------------------------------------------------------------------------------
+
+    def test_filled_before_pick(self):
+        self._stock(10)
+        production = self._order(10, self.processing_type)
+        pick = self._pick(production)
+        self.assertEqual(self._reserved(pick.move_ids, self.env["res.partner"]), 10)
+        production.qty_producing = 10
+        production._set_qty_producing()
+        self.assertEqual(self._reserved(production.move_raw_ids, self.owner), 10)
+        self._validate_pick(production)
+        self._produce(production)
+        self._assert_consumed(production, owned=0, company=10)
+        self.assertEqual(self._at_pre(self.owner), 0)
+        self.assertEqual(self._at_pre(), 0)
+
+    def test_done_before_pick(self):
+        self._stock(6, owner=self.owner)
+        self._stock(4)
+        production = self._order(10, self.processing_type)
+        pick = self._pick(production)
+        self._produce(production)
+        self._assert_consumed(production, owned=6, company=4)
+        pick.move_ids.picked = True
+        pick.button_validate()
+        self.assertEqual(pick.state, "done")
+        self.assertEqual(self._at_pre(self.owner), 0)
+        self.assertEqual(self._at_pre(), 0)
+
+    def test_supply_reserved_elsewhere(self):
+        production = self._brought_unreserved()
+        self._reserve_elsewhere(10)
+        self._produce(production)
+        self._assert_consumed(production, owned=0, company=10)
+        self.assertEqual(self._at_pre(self.owner), 0)
+
+    def test_supply_link_cleared(self):
+        production = self._brought_unreserved()
+        self._reserve_elsewhere(10)
+        production.move_raw_ids.write(
+            {"procure_method": "make_to_stock", "move_orig_ids": [Command.clear()]}
+        )
+        self._produce(production)
+        self._assert_consumed(production, owned=0, company=10)
+        self.assertEqual(self._at_pre(self.owner), 0)
+
+    def test_backorder_follows_supply(self):
+        self._stock(10)
+        production = self._order(10, self.processing_type)
+        self._validate_pick(production)
+        self._produce(production, qty=8)
+        self._assert_consumed(production, owned=0, company=8)
+        backorder = production.procurement_group_id.mrp_production_ids - production
+        self.assertEqual(len(backorder), 1)
+        backorder.move_raw_ids._do_unreserve()
+        self._reserve_elsewhere(2)
+        self._produce(backorder)
+        self._assert_consumed(backorder, owned=0, company=2)
+        self.assertEqual(self._at_pre(self.owner), 0)
+
+    def test_goods_changed_owner(self):
+        production = self._brought_unreserved()
+        pre = self.warehouse.pbm_loc_id
+        Quant = self.env["stock.quant"]
+        Quant._update_available_quantity(self.component, pre, -10)
+        Quant._update_available_quantity(self.component, pre, 10, owner_id=self.owner)
+        self._reserve_elsewhere(10)
+        self._produce(production)
+        self._assert_consumed(production, owned=10, company=0)
+        self.assertEqual(self._at_pre(self.owner), 0)
+        self.assertEqual(self._at_pre(), 0)
+
+    def test_owner_stock_first(self):
+        production = self._brought_unreserved()
+        self._reserve_elsewhere(10)
+        self.env["stock.quant"]._update_available_quantity(
+            self.component, self.warehouse.pbm_loc_id, 10, owner_id=self.owner
+        )
+        self._produce(production)
+        self._assert_consumed(production, owned=10, company=0)
+        self.assertEqual(self._at_pre(), 10)
+
+    def test_no_supply_keeps_owner(self):
+        production = self._order(10, self.processing_type)
+        self._produce(production)
+        self._assert_consumed(production, owned=10, company=0)
