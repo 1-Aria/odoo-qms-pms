@@ -20,6 +20,7 @@
                 <field name="paid_by_transfer" />
                 <field name="posted" />
                 <field name="paid_leave" />
+                <field name="personal_id_required" />
                 <field name="active" column_invisible="True" />
             </list>
         </field>
@@ -66,6 +67,7 @@
                             <field name="paid_by_transfer" />
                             <field name="posted" />
                             <field name="paid_leave" />
+                            <field name="personal_id_required" />
                         </group>
                     </group>
                     <field name="note" placeholder="Notes" />

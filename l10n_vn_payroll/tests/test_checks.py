@@ -154,6 +154,31 @@ class TestChecks(PayslipCase):
         payslip.compute_sheet()
         self.assertFalse(self._results(payslip, "missing_ids"))
 
+    def test_personal_id_not_required(self):
+        participant = self.env["l10n_vn.payroll.participant.type"].create(
+            {
+                "code": "TEST_NO_ID",
+                "name": "Test no personal ID",
+                "personal_id_required": False,
+                "paid_by_transfer": False,
+                "floor": "none",
+            }
+        )
+        employee, _c = self._hire(
+            lines=[(self.sal, {"amount": 4500000})], l10n_vn_participant_type_id=participant.id
+        )
+        self._input(employee)
+        payslip = self._payslip(employee)
+        self.assertFalse(self._results(payslip, "missing_ids"))
+        result = self._results(payslip, "personal_id")
+        self.assertEqual(result.level, "note")
+        self.assertIn(employee.name, result.message)
+        # positive control: required again, the missing CCCD blocks (D119)
+        participant.personal_id_required = True
+        payslip.compute_sheet()
+        self.assertIn("personal ID number", self._results(payslip, "missing_ids").message)
+        self.assertFalse(self._results(payslip, "personal_id"))
+
     def test_contract_term(self):
         employee, _c = self._salaried(date_start=D(2026, 1, 1), date_end=D(2026, 4, 30),
                                       state="close")

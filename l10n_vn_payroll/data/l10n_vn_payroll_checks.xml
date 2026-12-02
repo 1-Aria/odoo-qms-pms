@@ -40,6 +40,14 @@
         <field name="default_level">error</field>
         <field name="per_component" eval="False" />
     </record>
+    <record id="check_personal_id" model="l10n_vn.payroll.check">
+        <field name="code">personal_id</field>
+        <field name="name">Personal ID missing</field>
+        <field name="sequence">72</field>
+        <field name="kind">legal</field>
+        <field name="default_level">note</field>
+        <field name="per_component" eval="False" />
+    </record>
     <record id="check_negative_net" model="l10n_vn.payroll.check">
         <field name="code">negative_net</field>
         <field name="name">Negative net pay</field>

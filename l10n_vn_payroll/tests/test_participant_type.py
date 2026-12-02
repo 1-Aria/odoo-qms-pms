@@ -45,6 +45,7 @@ class TestParticipantType(PayrollCase):
         )
         self.assertTrue(participant.paid_by_transfer and participant.posted)
         self.assertTrue(participant.paid_leave)
+        self.assertTrue(participant.personal_id_required)
 
     def test_labour(self):
         labour = self._type("labour")

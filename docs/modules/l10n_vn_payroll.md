@@ -29,6 +29,7 @@ on `Payroll Requirements Specification v0.6.md` (FR-xx) and `Pay Policy v0.5.md`
 | 12.1 | The end of a probation clause on the contract form (D114): core's `trial_date_end`, which `_check_l10n_vn_profile` requires for a clause, shown after *Probation* on the *Pay Lines* tab when the probation is a clause, and required there; view only, no version change | done | 2026-11-21: `-u l10n_vn_payroll`, 363 post-tests (245 here, 31 garment, 47 payment, 14 account, 26 contract document), 0 failures; UI checked by Peter. No view on the instance showed `trial_date_end`, so a clause could not be saved from the form (found in the contract-document UI check) |
 | 13 | A PIT method *No withholding* on participant types (D115): the payslip's PIT is 0 whatever the payment, for work the company pays without withholding (casual work, Peter 2026-11-28); the legal check `pit_not_withheld` at level *note* (D116); version 18.0.1.3.0 | done | 2026-11-29: `-u l10n_vn_payroll --test-enable`, 408 post-tests (247 here, 31 garment, 47 payment, 14 account, 69 contract documents), 0 failures on the second run; the first errored once, in contract documents (its step 3.2) |
 | 14 | Paid leave and public holidays by participant type (D117–D118, divergence 44): `paid_leave` on the participant type, read when the monthly summary is built; version 18.0.1.4.0 | done | 2026-11-30, both steps in one run: `-u l10n_vn_payroll --test-enable`, 413 post-tests (251 engine, 32 garment, 47 payment, 14 account, 69 contract documents), 0 failures |
+| 15 | The personal ID required per participant type (D119–D120, divergence 45): *Personal ID Required* on the participant type; where it is off, a missing CCCD is the legal check `personal_id` at *note* instead of part of `missing_ids`; version 18.0.1.5.0 | done | 2026-12-02, one run: `-u l10n_vn_payroll --test-enable`, 414 post-tests (252 engine, 32 garment, 47 payment, 14 account, 69 contract documents), 0 failures |
 
 ## Divergences from the design
 
@@ -78,6 +79,7 @@ on `Payroll Requirements Specification v0.6.md` (FR-xx) and `Pay Policy v0.5.md`
 | 42 | §19.2: the catalogue | adds `long_days` (legal): days with more than 12 hours of work (step 10, D97) | Quilting's double shifts (design note §8, AD-10; Peter, 2026-11-08): reported, never enforced |
 | 43 | §8.3: `l10n_vn_pay_group` on `hr.employee` | on `hr.contract`; the employee's field a stored read-only copy of the current contract's (step 12, D110–D111) | The pay group goes with the pay terms the contract already holds (pay lines, participant type, structure) and changes with them; on the employee a past month would be read with today's group (Peter, 2026-11-19) |
 | 44 | §8.1: a participant type sets funds, SI base, floor, PIT method, transfer and posting; §10: company-paid leave counts as paid days for everyone | a participant type may also exclude paid leave and public holidays (step 14, D117) | Casual work is not paid leave (Peter, 2026-11-30); casual and contract employees share their working calendars, so neither the calendar nor the leave type can tell them apart |
+| 45 | PTD-21: `missing_ids` asks for the CCCD from everyone paid | only where the participant type requires it; elsewhere the legal check `personal_id`, default *note* (step 15, D119–D120) | Some casual workers cannot give a CCCD (Peter, 2026-12-02); blocking their pay is worse than reporting it. The CCCD stays the tax code for reporting their income, so it is still reported |
 
 ## Decisions
 
@@ -201,6 +203,8 @@ on `Payroll Requirements Specification v0.6.md` (FR-xx) and `Pay Policy v0.5.md`
 | D116 | **`pit_not_withheld`** (step 13, Peter 2026-11-29): a legal check, default level *note*, sequence 137: on a payslip whose PIT method is `none` and whose gross reaches `vn.pit.flat_short_threshold`, one finding *PIT not withheld on a payment of %(gross)s; the flat rate would withhold %(pit)s.* with `vn.pit.flat_short` × gross. At *note* it is reported without blocking review; its level is the parameter `vn.check.pit_not_withheld` |
 | D117 | **Paid leave by participant type** (step 14, Peter 2026-11-30): `l10n_vn.payroll.participant.type.paid_leave`, default True. On the dates of a contract whose type has it False, `_l10n_vn_days()` counts the hours it would put in `leave_company` — public holidays and leave types neither `unpaid` nor `l10n_vn_si_paid` — in `leave_unpaid`. Unpaid and SI-paid leave types are classified as before. The date's own contract decides, so a month split between two contracts follows each; a contract without a participant type keeps paid leave. Such a day is unpaid leave, not an absence (an absence needs expected hours, D90), `leave_days_json` still names the leave, and overtime on a public holiday stays `HOL`. `scheduled_days` is unchanged, so the day counts in `unpaid_days` and `si_absence_days`; the 14-day rule (D46) is affected only for a type that has funds and excludes paid leave, which no shipped type does |
 | D118 | **Off is the company's choice** (step 14, as D115): every shipped participant type keeps `paid_leave` True; existing rows get True with the new column, so no migration and no change in any summary. The flag is read when a summary is built: after a change, the open period's summaries are built again |
+| D119 | **Personal ID per participant type** (step 15, Peter 2026-12-02): `l10n_vn.payroll.participant.type.personal_id_required`, default True. `missing_ids` (D106) names the personal ID number only when the main contract's participant type requires it, or the contract has none; the bank account rule is unchanged. Every shipped type keeps True; switching it off is the company's, as D115 and D118 |
+| D120 | **`personal_id`** (step 15): a legal check, default level *note*, sequence 72: when to pay > 0, the employee has no `l10n_vn_personal_id` and the main contract's participant type does not require it, one finding *%(employee)s has no personal ID number (CCCD), the tax code for reporting the income paid.* Its level is the parameter `vn.check.personal_id`, so a company can raise it to *warning* |
 
 ## Folder structure
 
@@ -2200,3 +2204,20 @@ A September 2026 period and run beside October's where a test needs two months.
 | `test_paid_leave_no_type` | the contract without a participant type: `company_leave_days` 1, as today |
 
 **Expected count after step 14:** 247 + 4 = 251.
+
+### Step 15: personal ID per participant type
+
+| File | Change |
+|---|---|
+| `models/l10n_vn_payroll_participant_type.py` | after `paid_leave`: `personal_id_required` Boolean, string *Personal ID Required*, default True, help *A missing personal ID number (CCCD) blocks the payslip; when off, it is reported by the check Personal ID missing.* |
+| `models/l10n_vn_payroll_check.py` | `_l10n_vn_find_missing_ids`: the personal ID number only when `not participant or participant.personal_id_required`; new finder `_l10n_vn_find_personal_id` (D120) |
+| `data/l10n_vn_payroll_checks.xml` | `check_personal_id`: `personal_id`, *Personal ID missing*, legal, `note`, sequence 72 |
+| `views/l10n_vn_payroll_participant_type_views.xml` | list and form: `personal_id_required` after `paid_leave` |
+| `__manifest__.py` | `version` `18.0.1.5.0` |
+
+| Test | Asserts |
+|---|---|
+| `tests/test_participant_type.py` `test_flags_default` (extended) | a new participant type has `personal_id_required` |
+| `tests/test_checks.py` `test_personal_id_not_required` | a contract on a participant type created without `personal_id_required` nor `paid_by_transfer`, the employee without CCCD: no `missing_ids`, one `personal_id` result at *note* naming the employee. Positive control: the flag set and the payslip computed again, `missing_ids` names the personal ID number and `personal_id` is gone |
+
+**Expected count after step 15:** 251 + 1 = 252.

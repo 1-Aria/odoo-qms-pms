@@ -168,10 +168,13 @@ class L10nVnPayrollCheck(models.Model):
             return []
         employee = payslip.employee_id.sudo()
         missing = []
-        # the CCCD is also the SI number and tax code; the bank only where pay is by transfer (D106)
-        if not employee.l10n_vn_personal_id:
-            missing.append(self.env._("personal ID number"))
         participant = payslip.contract_id.sudo().l10n_vn_participant_type_id
+        # the CCCD is also the SI number and tax code, where the participant type requires it (D106,
+        # D119); the bank only where pay is by transfer
+        if not employee.l10n_vn_personal_id and (
+            not participant or participant.personal_id_required
+        ):
+            missing.append(self.env._("personal ID number"))
         if participant.paid_by_transfer and not employee.bank_account_id:
             missing.append(self.env._("bank account"))
         if not missing:
@@ -183,6 +186,25 @@ class L10nVnPayrollCheck(models.Model):
                     "%(employee)s has no %(missing)s.",
                     employee=employee.name,
                     missing=", ".join(missing),
+                ),
+            )
+        ]
+
+    def _l10n_vn_find_personal_id(self, payslip, context):
+        """A missing CCCD where the participant type does not require one (D120)."""
+        if context.get("to_pay", 0) <= 0:
+            return []
+        employee = payslip.employee_id.sudo()
+        participant = payslip.contract_id.sudo().l10n_vn_participant_type_id
+        if employee.l10n_vn_personal_id or not participant or participant.personal_id_required:
+            return []
+        return [
+            (
+                False,
+                self.env._(
+                    "%(employee)s has no personal ID number (CCCD), the tax code for reporting the "
+                    "income paid.",
+                    employee=employee.name,
                 ),
             )
         ]

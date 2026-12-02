@@ -53,6 +53,12 @@ class L10nVnPayrollParticipantType(models.Model):
         default=True,
         help="Company-paid leave and public holidays count as paid days.",
     )
+    personal_id_required = fields.Boolean(
+        string="Personal ID Required",
+        default=True,
+        help="A missing personal ID number (CCCD) blocks the payslip; when off, it is reported by the "
+        "check Personal ID missing.",
+    )
     note = fields.Text()
 
     _sql_constraints = [
