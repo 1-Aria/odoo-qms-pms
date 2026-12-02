@@ -155,6 +155,17 @@ class TestOwnerInvoice(TransactionCase):
         self.assertEqual(wizard.line_ids.price_unit, 500)
         self.assertTrue(wizard.line_ids.has_rule)
 
+    def test_scrap_not_counted(self):
+        production = self._processing_done()
+        scrap = self.env["stock.scrap"].with_context(default_production_id=production.id).create(
+            {"product_id": self.finished.id, "scrap_qty": 1, "location_id": self.stock.id,
+             "company_id": self.company.id}
+        )
+        scrap.do_scrap()
+        self.assertEqual(scrap.move_ids.production_id, production)
+        self.assertEqual(scrap.move_ids.state, "done")
+        self.assertEqual(self._wizard().line_ids.quantity, 10)
+
     def test_style_without_rule(self):
         self._processing_done()
         self.pricelist.item_ids.unlink()

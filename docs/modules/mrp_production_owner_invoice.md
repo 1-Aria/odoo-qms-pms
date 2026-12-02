@@ -12,6 +12,7 @@ Design: `docs/Accounting/Processing Invoice and Own Subcontracting — Design.md
 | # | Scope | Status | Result |
 |---|---|---|---|
 | 1 | Settings (fee product, material product, fee pricelist); the wizard with its fee lines, material value, late-attribution suggestions and duplicate warning; the draft invoice | done | 2026-11-27: `-i`, 7 post-tests passed (Peter's run). UI check: the first *Create Draft Invoice* failed (lines sent without their read-only style); fixed with `force_save`, then a draft invoice for the trading company was created |
+| 1.1 | Scraps and downgrades made from an order are not counted as processed | code delivered 2026-12-01, not yet installed | Found on production before the first invoice: November would have counted 19,267.70 pieces for 19,262.70 produced (five pieces downgraded from their orders, 124,894 of fees) |
 
 ## Divergences from the design
 
@@ -22,7 +23,7 @@ None.
 | # | Decision |
 |---|---|
 | D1 | **Orders counted** are those with `owner_id` = the wizard's owner and `production_owned` (contract processing), of the wizard's company, subcontracted orders included. Order processing (`production_owned` False) is invoiced on its sales orders |
-| D2 | **Quantities:** done finished moves of those orders whose product is the order's product (by-products left out), with `date` in the period, the period's days read in the user's time zone; summed per product template in the product's unit |
+| D2 | **Quantities:** done finished moves of those orders whose product is the order's product (by-products left out) and which come out of production (`location_id.usage = 'production'`, step 1.1: a scrap or downgrade made from an order carries its `production_id`), with `date` in the period, the period's days read in the user's time zone; summed per product template in the product's unit |
 | D3 | **The fee:** the pricelist's rule for the template, `pricelist._get_product_rule(template, quantity)` (`product/models/product_pricelist.py:142-159`), and its price, `pricelist._get_product_price(template, quantity)`. Without a rule the line gets price 0 and the style is listed in the warning: a pricelist without a rule falls back to the sales price, which for finished goods is the selling price, not a fee |
 | D4 | **Our material:** minus the sum of `value` of the valuation layers of those orders' component moves created in the period, read as superuser (layers are readable by stock managers only, `stock_account/security/ir.model.access.csv:8`), rounded to the company currency. At cost (Peter, 2026-11-27) |
 | D5 | **Late attributions are suggested, not added:** posted journal items of the company in the period on the late-attribution account (default: the material product's expense account) whose label contains the marker text (default "đã dùng cho đơn"), shown in the wizard with their amounts |
@@ -59,7 +60,7 @@ mrp_production_owner_invoice/
 |---|---|
 | `name` | `MRP Production Owner Invoice` |
 | `summary` | `Propose the periodic invoice of processing done for an owner` |
-| `version` | `18.0.1.0.0` |
+| `version` | `18.0.1.0.1` (step 1.1) |
 | `author` | `1-Aria` |
 | `website` | `https://github.com/1-Aria/odoo-qms-pms` |
 | `license` | `AGPL-3` |
@@ -177,6 +178,7 @@ processing order of 10 done from 6 owned + 4 unowned A.
 | Test | Asserts |
 |---|---|
 | `test_fee_lines` | after the helper, a wizard for *Owner* over the current month: one line F, quantity 10, price 500, `has_rule` True |
+| `test_scrap_not_counted` | step 1.1. After the helper, 1 F scrapped from the order (its move carrying the order): the line's quantity stays 10 |
 | `test_style_without_rule` | the pricelist rule removed: the line's price 0, `has_rule` False, `warning` names F |
 | `test_material_amount` | `material_amount` 40 (the 4 unowned A at 10) |
 | `test_order_processing_left_out` | an order on *Order Processing* done for *Owner*: no line, `material_amount` 0 |

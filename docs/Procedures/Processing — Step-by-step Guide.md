@@ -86,9 +86,17 @@ company only when it does not.
    owner (ours) only for what it lacks.
 4. **Validate**. Print **Phiếu xuất kho** if needed.
 
+**Pick first, produce after: validate *Pick Components* before entering any quantity on the MO or pressing
+*Produce All*.** Only the validated transfer puts the material at *Pre-Production*, with its owner. An MO filled
+before it takes what is there for other orders, and theirs loses its reservation.
+
+If it happened anyway: **validate the *Pick Components* at once; do not cancel it.** When the MO is done, the system
+takes the owner from that transfer where the order's owner has no stock. Orders that lost their reservation need
+**Check Availability** again.
+
 ### 1.4 Produce
 
-1. Back on the MO: **Check availability**.
+1. Back on the MO: *Pick Components* must be **Done** (1.3). Then **Check availability**.
 2. Set the quantity produced, or press **Produce All** to produce everything.
 3. Open the *Store Finished Product* transfer (WH/SFP/…) that follows → **Validate**.
 
@@ -259,14 +267,33 @@ hammocks remain the trading company's; the fee is our cost, recovered in our pro
 2. Nhà Bàng's fiscal position sends its bills to 6277 instead of 3399: the receipt of goods that are not ours books
    nothing to 3399 for the bill to clear.
 
-**For now, all subcontracting is for the trading company.** Subcontracting our own goods (our material, goods valued
-at our material plus the fee) needs the purchase order to say whose goods are processed; that change is planned
-(subcontracting by purchase-order owner). Ask before placing the first such order.
+**For now, all subcontracting is for the trading company.** The two settings apply to every subcontracting order, so
+the trading company's goods and ours cannot be subcontracted at the same time. Before the first order of our own
+goods, make the switch below. Ask the administrator.
+
+**Switching to subcontracting our own goods**
+
+Only when every subcontracting order of the trading company is **received and billed**. A bill of an earlier receipt
+still needs the old setting; a bill of a later one must not have it.
+
+1. *Inventory → Configuration → Operations Types* → filter **Archived** → *Subcontracting* → clear **Goods Owner** →
+   save. Leave it archived.
+2. *Accounting → Configuration → Fiscal Positions* → the subcontractor's (Nhà Bàng: *Hộ cá nhân – không hóa đơn*) →
+   tab *Account Mapping* → delete the line **3399 → 6277** → save.
+3. **Do not run the go-live setup script after the switch**: it puts both settings back.
+
+After the switch, 3.1 to 3.4 stay the same, with these differences:
+- *Resupply Subcontractor* (3.2) takes only our material: ≡ details, **Owner** empty.
+- The goods received (3.3) are ours: **Owner** empty, and *Valuation* shows our material plus the fee.
+- The bill (3.4) books **Dr 3399 / Cr 331** for the fee, clearing what the receipt booked to 3399. Not 6277.
+
+Subcontracted MOs that were still open keep the owner they had. Switching back is the same two settings, filled in
+again.
 
 **Adding another subcontractor**
 1. The partner: if it is a household business without VAT invoices, the same fiscal position as Nhà Bàng. If it
    works on the trading company's goods, its fiscal position needs **3399 → 6277**: run the go-live setup script
-   again, which adds it for every subcontractor named on a subcontracting BoM.
+   again (never after the switch above), which adds it for every subcontractor named on a subcontracting BoM.
 2. Its own location: on the partner, tab *Inventory* → **Subcontracting Location** → a location of its own (e.g.
    *Subcontracting / Xưởng X*). Without it all subcontractors share one location and you cannot see what each holds.
 3. The BoM: **BoM Type** *Subcontracting*, the partner in **Subcontractors** → **Activate**.
@@ -331,7 +358,7 @@ Entries: receipt **Dr 1520 / Cr 3399**; bill **Dr 3399, Dr 1331 / Cr 331**.
 
 1. *Manufacturing → Operations → Manufacturing Orders* → **New**, product, quantity.
 2. Tab *Miscellaneous*: **Operation Type** *Manufacturing*; **Goods Owner** empty.
-3. **Confirm** → *Pick Components* as in 1.3 → produce as in 1.4.
+3. **Confirm** → *Pick Components* as in 1.3, validated first → produce as in 1.4.
 
 You should see: *Pick Components* takes only our stock (line details: **Owner** empty). If our stock is short, the
 order waits; it never takes the trading company's or a customer's material. To decide between own production and

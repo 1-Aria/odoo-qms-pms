@@ -90,9 +90,17 @@ tình trạng còn hàng**.
    công ty) chỉ cho phần Công ty TM thiếu.
 4. **Xác nhận**. In **Phiếu xuất kho** nếu cần.
 
+**Cấp liệu trước, sản xuất sau: xác nhận *Pick Components* trước khi nhập số lượng trên lệnh sản xuất hoặc bấm
+*Sản xuất tất cả*.** Chỉ khi phiếu đã xác nhận thì nguyên phụ liệu mới có ở *Pre-Production*, đúng chủ hàng. Lệnh nhập
+số lượng trước sẽ lấy nguyên phụ liệu đang để đó cho lệnh khác, và lệnh kia mất phần đã giữ.
+
+Nếu lỡ làm ngược: **xác nhận ngay phiếu *Pick Components*, không hủy phiếu.** Khi lệnh hoàn thành, phần nào chủ hàng của
+lệnh không có hàng thì hệ thống lấy chủ hàng theo phiếu đó. Lệnh bị mất phần đã giữ phải bấm lại **Kiểm tra tình trạng
+còn hàng**.
+
 ### 1.4 Sản xuất
 
-1. Quay lại lệnh sản xuất: **Kiểm tra tình trạng còn hàng**.
+1. Quay lại lệnh sản xuất: *Pick Components* phải **Hoàn tất** (1.3). Rồi **Kiểm tra tình trạng còn hàng**.
 2. Nhập số lượng sản xuất, hoặc bấm **Sản xuất tất cả**.
 3. Mở phiếu *Store Finished Product* (WH/SFP/…) sinh ra sau đó → **Xác nhận**.
 
@@ -260,14 +268,32 @@ của Công ty TM; phí là chi phí của công ty, thu lại trong phí gia c�
 2. Vị trí tài chính của Nhà Bàng đưa hóa đơn vào 6277 thay vì 3399: phiếu nhận hàng không phải của công ty không ghi gì
    vào 3399 để hóa đơn đối trừ.
 
-**Hiện nay mọi việc thuê gia công ngoài đều là cho Công ty TM.** Thuê gia công hàng **của công ty** (vật tư công ty,
-thành phẩm có giá trị = vật tư + phí) cần đơn mua ghi rõ hàng của ai; phần này đang lên kế hoạch. Hỏi trước khi đặt đơn
-đầu tiên loại này.
+**Hiện nay mọi việc thuê gia công ngoài đều là cho Công ty TM.** Hai thiết lập trên áp dụng cho mọi đơn gia công ngoài,
+nên không thể cùng lúc thuê gia công hàng Công ty TM và hàng của công ty. Trước đơn đầu tiên cho hàng của công ty phải
+chuyển đổi như dưới đây. Hỏi người quản trị.
+
+**Chuyển sang thuê gia công hàng của công ty**
+
+Chỉ làm khi mọi đơn gia công ngoài cho Công ty TM đã **nhận hàng và đã ghi hóa đơn**. Hóa đơn của phiếu nhận trước đó vẫn
+cần thiết lập cũ; hóa đơn của phiếu nhận sau đó thì không được có.
+
+1. *Tồn kho → Cấu hình → Hoạt động Kho* → bộ lọc **Đã lưu trữ** → *Subcontracting* → xóa **Goods Owner** → lưu. Vẫn để ở
+   trạng thái lưu trữ.
+2. *Kế toán → Cấu hình → Vị trí tài chính* → vị trí của đơn vị gia công (Nhà Bàng: *Hộ cá nhân – không hóa đơn*) → thẻ
+   *Mapping tài khoản* → xóa dòng **3399 → 6277** → lưu.
+3. **Không chạy lại script thiết lập go-live sau khi chuyển đổi**: script sẽ đặt lại cả hai thiết lập.
+
+Sau khi chuyển đổi, các bước 3.1 đến 3.4 vẫn như cũ, chỉ khác:
+- *Resupply Subcontractor* (3.2) chỉ lấy vật tư của công ty: chi tiết ≡, **Người phụ trách** trống.
+- Hàng nhận về (3.3) là của công ty: **Người phụ trách** trống, *Định giá* có giá trị = vật tư công ty + phí.
+- Hóa đơn (3.4) ghi **Nợ 3399 / Có 331** cho phí, đối trừ phần phiếu nhận đã ghi vào 3399. Không ghi 6277.
+
+Lệnh gia công ngoài còn mở khi chuyển đổi vẫn giữ chủ hàng cũ. Chuyển ngược lại: điền lại hai thiết lập trên.
 
 **Thêm một đơn vị gia công mới**
 1. Đối tác: nếu là hộ kinh doanh không có hóa đơn VAT, dùng cùng vị trí tài chính với Nhà Bàng. Nếu làm hàng Công ty TM,
-   vị trí tài chính cần **3399 → 6277**: chạy lại script thiết lập go-live, script tự thêm cho mọi đơn vị gia công có
-   trên định mức gia công.
+   vị trí tài chính cần **3399 → 6277**: chạy lại script thiết lập go-live (không chạy sau khi đã chuyển đổi như trên),
+   script tự thêm cho mọi đơn vị gia công có trên định mức gia công.
 2. Vị trí riêng: trên đối tác, thẻ *Tồn kho* → **Vị trí gia công** → một vị trí riêng (vd. *Subcontracting / Xưởng X*).
    Không có thì mọi đơn vị dùng chung một vị trí và không biết mỗi nơi đang giữ gì.
 3. Định mức: **Loại BoM** *Gia công*, đối tác trong **Đơn vị gia công** → **Activate**.
@@ -332,7 +358,7 @@ Bút toán: nhập kho **Nợ 1520 / Có 3399**; hóa đơn **Nợ 3399, Nợ 13
 
 1. *Sản xuất → Hoạt động → Lệnh sản xuất* → **Mới**, sản phẩm, số lượng.
 2. Thẻ *Thông tin khác*: **Loại hoạt động** *Manufacturing*; **Goods Owner** để trống.
-3. **Xác nhận** → *Pick Components* như 1.3 → sản xuất như 1.4.
+3. **Xác nhận** → *Pick Components* như 1.3, xác nhận phiếu trước → sản xuất như 1.4.
 
 Phải thấy: *Pick Components* chỉ lấy hàng công ty (chi tiết dòng: **Người phụ trách** trống). Hàng công ty thiếu thì
 lệnh chờ; không bao giờ lấy hàng Công ty TM hay hàng của khách. Chọn tự sản xuất hay gia công: xem 1.2a.

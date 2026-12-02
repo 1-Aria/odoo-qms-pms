@@ -3,7 +3,7 @@
 {
     "name": "MRP Production Owner Invoice",
     "summary": "Propose the periodic invoice of processing done for an owner",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.0.1",
     "author": "1-Aria",
     "website": "https://github.com/1-Aria/odoo-qms-pms",
     "license": "AGPL-3",

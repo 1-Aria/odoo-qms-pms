@@ -16,8 +16,9 @@ Goods*, step 1).
 |---|---|---|---|
 | 1 | The owner on the order; reservation by owner for components and *Pick Components*; finished goods owned; own components to the expense account; the two report menus | done | 2026-11-24: `-i` then `-u`, 9 post-tests passed (Peter's run). The first run failed 3: chained component moves reserved the owner's quants twice (fixed, D3a), and a test helper asked for a 0-unit backorder. UI check pending |
 | 1.1 | Order processing and the owner's sources: *Products Belong to the Owner* on manufacturing types and orders; the owner from the sales order's customer; child orders take the parent's owner; scraps from an order take the owner of the goods; reports limited to owned production | done | 2026-11-25: `-u`, 15 post-tests passed (Peter's run). The owner from the sales order moved from `_post_run_manufacture` to the rule's `_prepare_mo_vals` before the code was delivered (D12). UI check (Tester, test database with the sandbox setup) passed: S00332 → WH/MOGC/00001 owned by Che Thơm, products ours; WH/SBC/00057 12 owned, no layer; WH/PC/01607 customer's 10 owned + Gòn 10 unowned; Áo gia công test +33,655 (Dr 1550 / Cr 1541); WH/OUT/00082 Dr 1599; INV/2026/00052 revenue 200,000, cost of sales Dr 6320 / Cr 1599 33,655; WH/RTGC/00001 the 2 owned leftover. The owner on transfer lines shows only in *Detailed Operations* (`stock/views/stock_move_views.xml:211, 254`) |
-| 1.1.1 | An owner change reaches the order's existing open finished lines | installed on production (18.0.1.1.1 in the backup of 2026-12-01) | The 16 tests' run is not reported. Found on production: WH/MO/05665, confirmed before go-live, produced unowned, valued goods because its finished line (created 14 Nov) kept no owner |
-| 1.1.2 | When an order is done, a component quantity its owner has no stock for is taken from the company's material its own transfers brought | code delivered 2026-12-01, not yet installed | Found on production: WH/MOTM/00037 (FAB00615, 944.81), WH/MO/05669 (MAT01911, 14), WH/MO/05243 (MAT01911, 1), WH/MO/05588-002 (MAT01779, 2) consumed the owner's stock where there was none (negative owned stock at Pre-Production, nothing charged to the owner), while their *Pick Components* had brought or reserved the company's |
+| 1.1.1 | An owner change reaches the order's existing open finished lines | done | On production since 2026-11-27. Its tests passed with step 1.1.2's run. Found on production: WH/MO/05665, confirmed before go-live, produced unowned, valued goods because its finished line (created 14 Nov) kept no owner |
+| 1.1.2 | When an order is done, a component quantity its owner has no stock for is taken from the company's material its own transfers brought | done | 2026-12-01: `-u`, 31 post-tests passed (Peter's run: 24 here, 7 of `mrp_production_owner_invoice`). Checked as Tester through the order and transfer forms, in a rolled-back shell on the test database: filled before the pick, done before it, pick first, and a backorder whose supply another move reserved, each 12.88 FAB00599 consumed without owner, Dr 6320 / Cr 1520 75,594, no negative owned stock. On production the same day. Found on production: WH/MOTM/00037 (FAB00615, 944.81), WH/MO/05669 (MAT01911, 14), WH/MO/05243 (MAT01911, 1), WH/MO/05588-002 (MAT01779, 2) consumed the owner's stock where there was none (negative owned stock at Pre-Production, nothing charged to the owner), while their *Pick Components* had brought or reserved the company's |
+| 1.1.3 | *Processed Goods* leaves out scraps and downgrades made from an order | code delivered 2026-12-01, not yet installed | Found on production: five finished pieces downgraded from their orders in November (SP of WH/MO/05588-002, 05592, 05596, 05313, 05314) were listed as processed, and so were the seconds received |
 | 2 | The periodic invoice of contract processing: a fee per product and a draft invoice to the owner per period (goods processed × fee, plus the company's components consumed) | planned, specified after step 1.1 | |
 
 ## Divergences from the design
@@ -57,6 +58,8 @@ Goods*, step 1).
 | D21 | **Transfers done before the stock changed owner need no date or setting.** They name the company while the goods at the location are the owner's: *Company stock* is then nil and the line stays the owner's. Of 1,824 open component moves fed by such a transfer, 1,804 have no company stock at the location; of the other 20, the 18 with no owner stock to cover them consume company stock already reserved for them or brought for them, and the two of MAT01412 have the owner's stock for all but 150 units each |
 | D22 | **Without a transfer, or with one that neither brought nor reserved company stock**, the line keeps the order's owner, as before |
 
+| D23 | ***Processed Goods* counts moves out of production only** (step 1.1.3): a scrap of a finished good made from its order carries the order's `production_id` (`mrp/models/stock_scrap.py:41-49`), and so does a downgrade's receipt, through the *Scrap* button's `default_production_id` (`mrp/models/mrp_production.py:2309`). `location_id.usage = 'production'` leaves both out, as core does in its own counts (`mrp/models/mrp_production.py:2740`) |
+
 ## Folder structure
 
 ```
@@ -85,7 +88,7 @@ mrp_production_partner_owner/
 |---|---|
 | `name` | `MRP Production Partner Owner` |
 | `summary` | `Manufacturing orders that process another owner's goods` |
-| `version` | `18.0.1.1.2` (step 1.1.2) |
+| `version` | `18.0.1.1.3` (step 1.1.3) |
 | `author` | `1-Aria` |
 | `website` | `https://github.com/1-Aria/odoo-qms-pms` |
 | `license` | `AGPL-3` |
@@ -185,7 +188,7 @@ No access rules: the module adds fields to existing models.
 | Record | Content |
 |---|---|
 | `action_processing_material` | *Company Material in Processing*: `ir.actions.act_window` on `stock.valuation.layer`, `view_mode` `list,pivot`, domain `[('stock_move_id.raw_material_production_id.owner_id', '!=', False)]`, step 1.1 plus `('stock_move_id.raw_material_production_id.production_owned', '=', True)` (D16), context grouping by product |
-| `action_processed_goods` | *Processed Goods*: on `stock.move`, `view_mode` `pivot,list`, domain `[('production_id.owner_id', '!=', False), ('state', '=', 'done')]`, step 1.1 plus `('production_id.production_owned', '=', True)` (D16), pivot rows by product, columns by date (month), measure `quantity` |
+| `action_processed_goods` | *Processed Goods*: on `stock.move`, `view_mode` `pivot,list`, domain `[('production_id.owner_id', '!=', False), ('state', '=', 'done')]`, step 1.1 plus `('production_id.production_owned', '=', True)` (D16), step 1.1.3 plus `('location_id.usage', '=', 'production')` (D23), pivot rows by product, columns by date (month), measure `quantity` |
 | `view_processed_goods_pivot` | `stock.move` pivot, priority 99: rows product, columns date by month, measure `quantity` |
 | menus | under *Manufacturing → Reporting*: *Company Material in Processing* for `stock.group_stock_manager`, since valuation layers are readable by stock managers only (`stock_account/security/ir.model.access.csv:8`); *Processed Goods* for `mrp.group_mrp_manager` |
 
@@ -245,6 +248,7 @@ the warehouse type with `owner_from_partner` True and `production_owned` False.
 | `test_goods_changed_owner` | step 1.1.2. 10 A unowned brought, then the 10 at Pre-Production become *Owner*'s, reserved by another move: the order filled and done keeps its line owned, no layer (D21) |
 | `test_owner_stock_first` | step 1.1.2. 10 A unowned brought, the component unreserved, 10 of *Owner* free at Pre-Production and the component lines typed on them: done, the lines stay *Owner*'s (D18) |
 | `test_no_supply_keeps_owner` | step 1.1.2. A *Processing* order with no A anywhere, filled and done: the line stays *Owner*'s (D22) |
+| `test_reports_scrap_left_out` | step 1.1.3. After `test_finished_owned_not_valued`'s flow, 1 F scrapped from the order (`default_production_id` in context, its move carrying the order): `action_processed_goods`'s domain finds the finished move, not the scrap's |
 | `test_reports_owned_only` | after `test_order_processing_goods_ours`'s flow, neither report's domain finds its layer or its finished move |
 
 ## Readme

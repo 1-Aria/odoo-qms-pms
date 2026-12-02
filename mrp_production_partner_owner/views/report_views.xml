@@ -27,12 +27,14 @@
         </field>
     </record>
 
-    <!-- Goods produced by orders with an owner: the quantities of the processing fees. -->
+    <!-- Goods produced by orders with an owner: the quantities of the processing fees.
+         Scraps and downgrades made from an order carry its production_id too: only what
+         comes out of production counts. -->
     <record id="action_processed_goods" model="ir.actions.act_window">
         <field name="name">Processed Goods</field>
         <field name="res_model">stock.move</field>
         <field name="view_mode">pivot,list</field>
-        <field name="domain">[('production_id.owner_id', '!=', False), ('production_id.production_owned', '=', True), ('state', '=', 'done')]</field>
+        <field name="domain">[('production_id.owner_id', '!=', False), ('production_id.production_owned', '=', True), ('state', '=', 'done'), ('location_id.usage', '=', 'production')]</field>
         <field name="view_ids" eval="[(5, 0, 0),
             (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_processed_goods_pivot')}),
             (0, 0, {'view_mode': 'list', 'view_id': ref('stock.view_move_tree')})]"/>

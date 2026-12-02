@@ -418,6 +418,25 @@ class TestProductionOwner(TransactionCase):
         self.assertEqual(quant.owner_id, self.owner)
         self.assertFalse(finished.stock_valuation_layer_ids.filtered(lambda v: v.value))
 
+    # Step 1.1.3 ---------------------------------------------------------------------------------
+
+    def test_reports_scrap_left_out(self):
+        production = self._processing_done()
+        finished = production.move_finished_ids
+        scrap = self.env["stock.scrap"].with_context(default_production_id=production.id).create(
+            {"product_id": self.finished.id, "scrap_qty": 1, "location_id": self.stock.id,
+             "company_id": self.company.id}
+        )
+        scrap.do_scrap()
+        self.assertEqual(scrap.move_ids.production_id, production)
+        self.assertEqual(scrap.move_ids.state, "done")
+        goods = self.env["ir.actions.act_window"]._for_xml_id(
+            "mrp_production_partner_owner.action_processed_goods"
+        )
+        moves = self.env["stock.move"].search(safe_eval(goods["domain"]))
+        self.assertIn(finished, moves)
+        self.assertNotIn(scrap.move_ids, moves)
+
     # Step 1.1.2 ---------------------------------------------------------------------------------
 
     def test_filled_before_pick(self):

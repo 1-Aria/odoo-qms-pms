@@ -120,7 +120,14 @@ class OwnerInvoiceWizard(models.TransientModel):
                 start, end = wizard._period_bounds()
                 moves = self.env["stock.move"].search(
                     wizard._production_domain("production_id")
-                    + [("state", "=", "done"), ("date", ">=", start), ("date", "<", end)]
+                    + [
+                        ("state", "=", "done"),
+                        ("date", ">=", start),
+                        ("date", "<", end),
+                        # Scraps and downgrades made from an order carry its
+                        # production_id too: only what comes out of production counts.
+                        ("location_id.usage", "=", "production"),
+                    ]
                 )
                 quantities = defaultdict(float)
                 for move in moves.filtered(lambda m: m.product_id == m.production_id.product_id):
