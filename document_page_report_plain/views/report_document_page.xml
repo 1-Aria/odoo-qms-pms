@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <template
+        id="report_documentpage_doc"
+        inherit_id="document_page.report_documentpage_doc"
+    >
+        <xpath expr="//t[@t-call='web.external_layout']" position="attributes">
+            <attribute name="t-call">web.basic_layout</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('page')]" position="attributes">
+            <attribute name="class" add="o_document_page_plain" separator=" " />
+        </xpath>
+        <xpath expr="//div[hasclass('page')]" position="before">
+            <div class="footer o_document_page_plain">
+                <div class="row small text-muted">
+                    <div class="col-9">
+                        <span t-out="doc.name" />
+                    </div>
+                    <div class="col-3 text-end">
+                        <span class="page" /> / <span class="topage" />
+                    </div>
+                </div>
+            </div>
+        </xpath>
+    </template>
+</odoo>

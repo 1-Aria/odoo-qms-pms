@@ -287,8 +287,8 @@ The company's current pay scheme and its target policy are both configurations (
 
 - Statutory parameters (`vn.*`) are created per Vietnamese company by `l10n_vn_payroll` at every install
   and upgrade, never overwriting edited values: OCA's company rule hides parameters without a company.
-- **Go-live plan (Peter, 2026-11-11, 2026-11-12 and 2026-11-20):** November 2026 is the first cycle, run on the new policy, not modelled on the old payroll's figures. Built: `l10n_vn_payroll_payment`, `l10n_vn_payroll_account`, garment step 4 (2026-11-20, 337 tests); contract documents step 1 (2026-11-21, 363 tests). Done since: `l10n_vn_hr_contract_document` (2026-11-26), the technical review (`docs/HR-Contract-Payroll/Payroll and Contract Documents — Technical Review 2026-11-26.md`), engine step 13 and garment step 10 (2026-11-29, 408 tests). No garment wording module: HR keeps the wording in the *Contract Wording* record, and the go-live script copies it (Peter, 2026-11-27). Next: Pay Policy v0.8 → the go-live script (outside `addons/`; new labour contracts from 1 November 2026 for the employees marked to sign, everyone else casual) → a full go-live rehearsal on a freshly restored `prod_copy` (script, contracts, November payroll: calculate, review, approve, pay, post) → production (payday 10 December). Payroll does not wait on the contract documents: if they slip, November's contracts come from Word. Technical Design v0.7 §29 holds the checklist.
-- The old payroll rules on the instance (`MINW`, `PALV` …) are archived at go-live (Technical Design §29).
+- **Live since November 2026 (paid 2026-12-03 on production):** go-live done with `Odoo-Build/payroll-golive/` (corrections, setup, month inputs; runbook and results there). Since go-live: engine steps 14 (paid leave per participant type) and 15 (personal ID required per participant type), garment step 11 (variable pay and training allowance by days worked: leave pays the base only); full `-u l10n_vn_payroll` = 414 post-tests. Pay Policy v0.8 is current. Staff guides: `docs/Procedures/HR-Payroll/` (English drafts; Vietnamese in progress). Open: contracts approval and wording, SI/PIT statements and workflows, the December cycle; details in the payroll memory's latest handoff.
+- The old payroll rules on the instance (`MINW`, `PALV` …) and the old October batch are still to be archived and cancelled on production (Technical Design §29).
 
 ---
 
@@ -449,6 +449,11 @@ the module doc named.
   their count alone looks green: check the post-install count too. Core runs from the image's
   `/opt/odoo`, so `../odoo` still holds the deleted files. Put route logic in a model method tested by a
   `TransactionCase`, keep the route thin, and check its HTTP wiring with `curl`. (`zalo_oa`, step 4)
+- A test that renders a report (`_render_qweb_html`, `_render_qweb_pdf`) must be `post_install`. Rendering loads
+  `web.report_assets_common`, which includes `web._assets_primary_variables`, where `website` adds its snippet
+  variables (`website/__manifest__.py:238`). At install time `website` is not loaded yet and the bundle refuses its
+  files (*Unallowed to fetch files from addon website … Addon website is not installed*). (`document_page_report_plain`,
+  step 1)
 - Never import from a core module's `tests` package (`odoo.addons.account.tests.common` and its
   `AccountTestInvoicingCommon`, and the like). On this image that package's `__init__` reaches
   `mail/tests/__init__.py`, which imports its `discuss` subfolder, deleted by the same build step, and the

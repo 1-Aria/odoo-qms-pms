@@ -1,0 +1,5 @@
+// The report font (Lato) lacks most Vietnamese letters (đ, ă, ơ, ư, U+1EA0–U+1EF9);
+// DejaVu Sans is installed in the image and covers them, in regular and bold.
+.o_document_page_plain {
+    font-family: "DejaVu Sans", sans-serif;
+}

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form.inherit.hr_attendance_normalize</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="hr_attendance.res_config_settings_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//block[@name='overtime_settings']" position="after">
+                <block title="Normalize Attendance Times" name="attendance_normalize_settings">
+                    <setting
+                        company_dependent="1"
+                        string="Shift Start and End"
+                        help="Move a scanned time to the start or end of its shift in the working schedule when it falls within these windows, once the attendance has both times. 0 turns a window off."
+                    >
+                        <div class="mt16">
+                            <label for="attendance_normalize_in_before" class="o_form_label" />
+                            <field
+                                name="attendance_normalize_in_before"
+                                class="text-center"
+                                style="width: 5ch;"
+                            />
+                            <span class="ms-2">Minutes</span>
+                            <br />
+                            <label for="attendance_normalize_in_after" class="o_form_label" />
+                            <field
+                                name="attendance_normalize_in_after"
+                                class="text-center"
+                                style="width: 5ch;"
+                            />
+                            <span class="ms-2">Minutes</span>
+                            <br />
+                            <label for="attendance_normalize_out_before" class="o_form_label" />
+                            <field
+                                name="attendance_normalize_out_before"
+                                class="text-center"
+                                style="width: 5ch;"
+                            />
+                            <span class="ms-2">Minutes</span>
+                            <br />
+                            <label for="attendance_normalize_out_after" class="o_form_label" />
+                            <field
+                                name="attendance_normalize_out_after"
+                                class="text-center"
+                                style="width: 5ch;"
+                            />
+                            <span class="ms-2">Minutes</span>
+                        </div>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>
