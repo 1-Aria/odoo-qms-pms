@@ -108,11 +108,8 @@ class L10nVnPayrollPayment(models.Model):
                     "advance_id": line.get("advance_id"),
                     "amount": line["amount"],
                     "method": line["method"],
-                    "bank_account_id": (
-                        line["employee"].bank_account_id.id
-                        if line["method"] == "transfer"
-                        else False
-                    ),
+                    # every line, cash included, so the cash list shows the account (D28)
+                    "bank_account_id": line["employee"].bank_account_id.id,
                 }
             )
             for sequence, line in enumerate(lines, start=1)

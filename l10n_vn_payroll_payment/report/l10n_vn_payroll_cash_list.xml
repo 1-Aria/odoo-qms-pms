@@ -35,6 +35,7 @@
                         <th>Mã NV <br /><small class="text-muted">Employee no.</small></th>
                         <th>Họ tên <br /><small class="text-muted">Name</small></th>
                         <th>Bộ phận <br /><small class="text-muted">Department</small></th>
+                        <th>Tài khoản <br /><small class="text-muted">Account</small></th>
                         <th class="text-end">Số tiền <br /><small class="text-muted">Amount</small></th>
                         <th style="width: 22%;">Ký nhận <br /><small class="text-muted">Signature</small></th>
                     </tr>
@@ -45,11 +46,17 @@
                         <td t-out="line.employee_id.sudo().identification_id or ''" />
                         <td t-out="line.employee_id.name" />
                         <td t-out="line.employee_id.department_id.name or ''" />
+                        <td>
+                            <t t-if="line.bank_account_id">
+                                <span t-out="line.bank_account_id.acc_number" />
+                                <t t-if="line.bank_account_id.bank_id"> - <span t-out="line.bank_account_id.bank_id.name" /></t>
+                            </t>
+                        </td>
                         <td class="text-end" t-out="line.amount" t-options="money" />
                         <td />
                     </tr>
                     <tr>
-                        <td colspan="4" class="text-end">
+                        <td colspan="5" class="text-end">
                             <strong>Tổng cộng <small class="text-muted">Total</small></strong>
                         </td>
                         <td class="text-end">

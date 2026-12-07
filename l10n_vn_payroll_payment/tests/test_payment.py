@@ -66,7 +66,8 @@ class TestPayment(AdvanceCase):
         payment = run.l10n_vn_payment_ids
         self.assertEqual(payment.line_ids.employee_id, self.bao)
         self.assertEqual(payment.line_ids.method, "cash")
-        self.assertFalse(payment.line_ids.bank_account_id)
+        # the cash line keeps the account, for the cash list (D28)
+        self.assertEqual(payment.line_ids.bank_account_id, self.bao.bank_account_id)
 
     # ------------------------------------------------------------------ the transfer file (D23)
     def test_transfer_file(self):
@@ -82,18 +83,23 @@ class TestPayment(AdvanceCase):
             [("res_model", "=", payment._name), ("res_id", "=", payment.id)]
         )
         self.assertEqual(len(attachment), 1)
-        sheet = load_workbook(io.BytesIO(base64.b64decode(attachment.datas))).active
+        # the layout is the database's template (D29): check the content, not the cells
+        workbook = load_workbook(io.BytesIO(base64.b64decode(attachment.datas)))
+        values = {
+            str(cell.value)
+            for sheet in workbook.worksheets
+            for row in sheet.iter_rows()
+            for cell in row
+            if cell.value not in (None, "")
+        }
         alice_line = self._line_of(payment, self.alice)
-        self.assertEqual(sheet["A2"].value, 1)
-        self.assertEqual(sheet["B2"].value, self.alice.name)
-        self.assertEqual(sheet["E2"].value, "TEST-COMPANY-PAYING")
-        self.assertEqual(sheet["F2"].value, self.alice.bank_account_id.acc_number)
-        self.assertEqual(sheet["H2"].value, alice_line.amount)
-        self.assertEqual(sheet["L2"].value, "OUR")
-        value_date = sheet["M2"].value
-        self.assertEqual(getattr(value_date, "date", lambda: value_date)(), D(2026, 11, 10))
+        self.assertIn(self.alice.bank_account_id.acc_number, values)
+        self.assertTrue(
+            {str(alice_line.amount), str(int(alice_line.amount))} & values,
+            "Alice's amount is in the file",
+        )
         # Bao is paid in cash: not in the file
-        self.assertFalse(sheet["B3"].value)
+        self.assertNotIn(self.bao.bank_account_id.acc_number, values)
 
     def test_transfer_file_needs_bank(self):
         run = self._approved_run()
@@ -157,6 +163,7 @@ class TestPayment(AdvanceCase):
         bao_line = self._line_of(payment, self.bao)
         self.assertIn("DANH SÁCH CHI LƯƠNG BẰNG TIỀN MẶT", html)
         self.assertIn(self.bao.name, html)
+        self.assertIn(self.bao.bank_account_id.acc_number, html)
         self.assertIn(lang.format("%.0f", bao_line.amount, grouping=True), html)
         self.assertNotIn(self.alice.name, html)
 

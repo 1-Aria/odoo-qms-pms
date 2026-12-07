@@ -15,6 +15,7 @@ Design: `docs/HR-Contract-Payroll/Payroll Technical Design v0.6.md` §23, PTD-16
 | 1.1 | The limit on pay earned to date (attendance from `hr_attendance_day`), the limit kept at approval; eligibility by pay group, a hard refusal; share batches on earned pay; `vn.policy.advance_pay_groups` in the garment loader (its step 8) | done | 2026-11-19: `-u l10n_vn_payroll_payment` 34 tests, `-u l10n_vn_payroll_garment` 28 tests, each `exit=0`, 0 failures. UI on the trial employees dated 16 May: days worked and earned from May attendance, limit kept at approval, an employee without pay group refused even with a note and left out by *Generate* |
 | 1.2 | With `l10n_vn_payroll` step 12: eligibility and the batch's pay group filter read the pay group of the main contract for the advance's month (D18) | done | 2026-11-19, with engine step 12: one `-u l10n_vn_payroll`, `exit=0`, 35 tests here, 0 failures; UI as expected |
 | 2 | Payment lists (D19–D27): `l10n_vn.payroll.payment` and its lines, one mechanism for payday and advances; a run's list made at approval, an advance list from approved advances or a batch; the transfer file (the module's copy of the *Export Payslip Batch* layout, paying the amount to pay) and the cash list; *Mark as Paid* per method or per line with the payment date, which pays the advances and, once every line is paid, the run; step 1's advance payment wizard replaced | done | 2026-11-19, one run: `-u l10n_vn_payroll`, `exit=0`, 320 post-tests (245 engine, 28 garment, 47 here), 0 failures. UI on the test copy: advance lists from a batch and from selected advances, the transfer file against Peter's layout, transfers marked paid and the advances paid with that date, the approver read-only. Changed from the spec while coding: the run's own *Mark as Paid* pays a listed run's remaining lines instead of refusing (D25) |
+| 3 | The bank account on every line, cash lines included, and on the cash list (D28); unpaid lines filled at upgrade; the transfer file test independent of the template's layout (D29) | done | 2026-12-07: `-u l10n_vn_payroll_payment` with tests, 97 post-tests (this module and its dependents), 0 failed. Agribank's template loaded by `bank-templates/agribank_template.py` (12 lines); a rolled-back export of 16 lines across 14 banks: INHOUSE for Agribank, DOMESTIC with the right code for the other 13, accounts as text, leading zeros kept; the cash list shows every cash line's account |
 
 ## Divergences from the design
 
@@ -63,6 +64,8 @@ Design: `docs/HR-Contract-Payroll/Payroll Technical Design v0.6.md` §23, PTD-16
 | D26 | **Deleting and cancelling:** an advance list without a paid line can be deleted, its advances going back to approved and off any list; a run's list cannot. Cancelling an approved advance removes its unpaid line |
 | D27 | **No accounting here:** paying a line is the step `l10n_vn_payroll_account` extends to post the payment |
 | D13 | **No change to the engine's code:** the module extends `_l10n_vn_advances`, `_l10n_vn_prepare_one`, `_l10n_vn_record_stop` and `action_l10n_vn_approve`. The check's level is read with the engine's `_l10n_vn_level`, given an object holding the advance's `date` as `date_to` and its `company_id` |
+| D28 | **The bank account on every line** (step 3, replacing D20's *on transfer lines*): every line takes the employee's `bank_account_id` when the list is made, cash lines included, so the cash list shows who can be paid by transfer outside the file. The method still comes from the participant type alone (D20, D21) |
+| D29 | **The transfer file's layout is data** (step 3): the template `xlsx_bank_transfer` is `noupdate`, so its file and cell lines are set on each database, not by the module; Agribank's bulk transfer form is loaded by a script outside the repo (`Odoo-Build/bank-templates/`). A template for another bank is another `xlsx.template` on `l10n_vn.payroll.payment`, used through *Export Excel*. The module's tests therefore check the file's content, not its cells |
 
 ## Folder structure
 
@@ -488,6 +491,31 @@ Wizard form: `method` (readonly), `line_ids` as a list (`employee_id`, `bank_acc
 `test_advance.test_mark_paid` and `test_batch.test_approve_and_pay_together` pay through a payment list instead of the removed wizard.
 
 **Expected count from step 2:** 35 + 12 = 47 tests in this module.
+
+## Step 3: the bank account on every line
+
+### Changes to the module
+
+| Where | Change |
+|---|---|
+| `__manifest__.py` | version `18.0.1.2.0` |
+| folders | new `migrations/18.0.1.2.0/post-migrate.py` |
+| `_l10n_vn_create_list` | `bank_account_id` the employee's on every line (D28) |
+| `report/l10n_vn_payroll_cash_list.xml` | a column *Tài khoản / Account* after *Bộ phận*: the line's `acc_number`, then ` - ` and its bank's name when it has one; empty without account. The total row's label spans 5 columns |
+
+### Migration — `migrations/18.0.1.2.0/post-migrate.py`
+
+In SQL: lines `to_pay` without `bank_account_id` take their employee's.
+
+### Step 3 tests — changes in `tests/test_payment.py`
+
+| Test | Change |
+|---|---|
+| `test_cash_and_nothing_to_pay` | Bao's cash line holds Bao's bank account |
+| `test_transfer_file` | the file attached to the list holds, in some cell, Alice's account number and her amount, and nowhere Bao's account (D29) |
+| `test_cash_list_report` | the HTML holds Bao's account number |
+
+**Expected count from step 3:** unchanged, 47 tests in this module.
 
 ## Readme
 
