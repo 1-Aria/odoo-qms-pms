@@ -16,6 +16,9 @@ forms' text: `docs/HR-Contract-Payroll/Contract Forms — Research and Drafts v0
 | 3 | Amendments and the annex form; *Annexes for a Date*; *Next Contract* (D38–D52) | done | 2026-11-26, one run: `-u l10n_vn_hr_contract_document --test-enable`, 68 post-tests, 0 failures (7 tracebacks are the filestore GC's INFO lines). UI checked by Peter on the test copy: amendment from 01/12/2026 (an end date cannot be amended, Art. 22.2), the lock during it, approval refused while nothing printed had changed (the test copy's `BASE` reads `vn.policy.base_salary`, so a line amount changes nothing), annex and contract prints, cancellation, *Next Contract*. *Annexes for a Date* not exercised: nothing changed on the date tried |
 | 3.1 | From the technical review of 2026-11-26: versions readable by payroll users only, and approving or amending needs contract administration and payroll rights (D53); *Annexes for a Date* considers only contracts in force on its date and says when nothing changes (D54); the form keys amendment visibility on the related date; version 18.0.1.2.1 | done | 2026-11-26, one run: `-u l10n_vn_hr_contract_document --test-enable`, 69 post-tests, 0 failures |
 | 3.2 | The pay-line helpers renamed `_l10n_vn_document_refuse` and `_l10n_vn_document_refuse_amendment`: step 2's `_l10n_vn_refuse(contract, component)` replaced the engine's own `_l10n_vn_refuse()` on the same model (engine D77), so the engine's lock on a paid pay line raised a `TypeError` instead of its message. Python only, no version change | done | 2026-11-29: the next full run passed, 408 post-tests. Found by the first full `-u l10n_vn_payroll` since step 2 (408 post-tests, engine `test_pay_line_locked` errored); no other method or field name of this module is also defined by the payroll modules, core `hr`/`hr_contract` or OCA `payroll` |
+| 4 | The new labour forms 01/02 (design note v0.3, CD-11 to CD-16): templates; the shared header and signature block; top-level department, fixed-term number, previous contract, notice; variable-pay sentence per component and piece pay; schedule from the calendar; insurance base and rates; termination and disputes articles; *Thỏa thuận khác* always; the `bonus` wording and new wording defaults (D55–D70) | done | 2026-12-07: full `-u l10n_vn_payroll --test-enable`: 427 post-tests, 1 failure (`test_insurance`: the `rate` template opened with a line break, so the HTML read *bảo hiểm xã hội \n 17,5%*; the template put on one line); rerun `-u l10n_vn_hr_contract_document`: passed, 82 post-tests (69 + 13; the spec counted 81 from 68). A contract approved on the test copy before step 4 printed blanks for the new values, as D70 says. Differences from the spec are corrected in this section (Next Contract in the model, the fields' place on the form, the bonus text numbered, the batch wizard's label, `_l10n_vn_terms_defaults`) |
+| 5 | The separate probation contract (form 05) and the apprenticeship contract (form 06) in place of the probation and training forms; the instructor; the training allowance as its own clause; no commitment or repayment; their wording (D71–D80) | done | 2026-12-07: `-u l10n_vn_hr_contract_document --test-enable`, `exit=0`, 89 post-tests passed (Peter) |
+| 6 | A legal-basis line on annexes, typed on *Amend* or *Annexes for a Date*, kept on the annex and printed among its *Căn cứ* lines: the decree on the minimum-wage annex (form 04) (D81–D82) | done | 2026-12-07: `-u l10n_vn_hr_contract_document --test-enable`, 91 post-tests passed (Peter) |
 
 ## Divergences from the design
 
@@ -89,6 +92,34 @@ forms' text: `docs/HR-Contract-Payroll/Contract Forms — Research and Drafts v0
 | D52 | **The version list** gains `reason` and a *Print* button on approved annexes |
 | D53 | **Pay stays with payroll** (step 3.1, technical review A1): `l10n_vn.contract.version` is readable by payroll users only (`payroll.group_payroll_user`), as are `l10n_vn_version_ids` and the *Versions* tab, since a version's terms hold the salary; *Approve*, *Amend*, *Approve Amendment*, *Cancel Amendment*, *Annexes for a Date* and *Next Contract* need contract administration **and** payroll rights (`_l10n_vn_check_manager`), so no one approves terms they cannot see. The contract form keys amendment visibility on `l10n_vn_amendment_date`, a related field read as superuser, not on the version record |
 | D54 | ***Annexes for a Date* in force only** (step 3.1, technical review A2): *Find Changes* skips contracts not in force on its date (starting after it, or ended before it), and refuses with *No approved contract's printed terms change on %(date)s.* when it finds none |
+| D55 | **The new labour forms** (step 4, design v0.3 CD-11): forms 01 and 02 replace the labour template; one template prints both, form 02 when the contract has no end date. The probation and training templates keep their articles until step 5, but share the new header (D56) and signature block (D57) |
+| D56 | **The header, every form** (step 4): the legal bases per form (labour: Labour Code 45/2019/QH14, Decree 145/2020/NĐ-CP, Circular 10/2020/TT-BLĐTBXH, then *Căn cứ nhu cầu và năng lực của hai bên,*); *Người giao kết hợp đồng: Ông/Bà … — Chức danh: …* for the legal representative, who signs every printed contract (design v0.3 CD-17); party B's ID labelled *Số thẻ Căn cước/Căn cước công dân*; *Nơi ở hiện tại* always printed, the current address or else the permanent one; *Điện thoại* always printed, dots when empty |
+| D57 | **The signature block, every form:** left *BÊN B — <party B>*, *(Ký, ghi rõ họ tên)*, the employee's name; right *BÊN A — NGƯỜI SỬ DỤNG LAO ĐỘNG*, the representative's title in capitals, *(Ký, ghi rõ họ tên, đóng dấu)*, the representative's name |
+| D58 | **Fixed-term number** (CD-11, design §2.1): the term part's `fixed_term_number` = 1 + the employee's other contracts in the same company, state `open` or `close`, starting before this one, with an end date and a contract type of document kind `labour`. Old types without a kind do not count (Peter, 2026-12-05). No field. Printed in 1.1 for a fixed term. An approval problem when it is 3 or more: *A third fixed-term labour contract must be indefinite (Labour Code Art. 20.2c).* |
+| D59 | **Previous contract** (form 02): `hr.contract.l10n_vn_previous_contract_id`, set by *Next Contract* to the contract it follows, editable before approval, locked after. Printed in article 1 of an indefinite contract only: *Hợp đồng này được giao kết tiếp theo Hợp đồng lao động số <its number> hết hạn ngày <its end>; thời gian làm việc của Bên B được tính liên tục.*, dots for a number not yet given |
+| D60 | **Notice** (13.2): the term part's `notice`: no end date *45 ngày*; a fixed term of 12 months or more *30 ngày*; shorter *03 ngày làm việc* (Labour Code Art. 35.1). Months as D11 counts them |
+| D61 | **Department** (design §2.7, Peter 2026-12-05): the work part's `department`, the name in Vietnamese of the root of the contract's `department_id`, read from `parent_path`; empty prints dots. A move inside the same root changes nothing printed |
+| D62 | **Variable pay** (CD-15, CD-16): the salary part keeps `variable` (names) and adds `variable_rows`, `{name, text}` per component printing as `reference`, `text` from the component's `l10n_vn_contract_text` or else *theo Quy chế trả lương của Công ty.*; and `piece_pay`, the contract's `l10n_vn_piece_pay` |
+| D63 | **Points of clause 3.3:** the amount supplements, then the variable rows, then piece pay, lettered a), b), c) …; the salary part's `variable_point` is the first variable row's letter, cited in 1.3b and 3.6. Without any, 3.3 reads *Không.* |
+| D64 | **The schedule** (CD-13, design §2.3): the hours part, `schedule` (the sentence of 6.1) and `rest` (6.2), built by `_l10n_vn_schedule_text(date)` from the contract's `resource_calendar_id`: the lines of each weekday as engine D5 of `hr_attendance_normalize` filters them (dates, two-week type of the date, the contract's resource), split into work lines and *lunch* lines. Weekdays with the same lines run together: *Từ thứ Hai đến thứ Bảy* (three or more in a row), *Thứ Hai và thứ Ba*, *Thứ Hai*; runs joined by *; *. A run's work lines print as periods, *sáng* for `morning`, *chiều* for `afternoon`, *từ 07 giờ 30 đến 11 giờ 30*; when they touch, as shifts: *làm việc theo ca: ca 1 từ … đến …, ca 2 từ … đến …, theo phân ca của Công ty*. Then the hours in brackets: one run *(08 giờ/ngày, 48 giờ/tuần)*, shifts *(08 giờ/ca, 48 giờ/tuần)*, several runs each *(N giờ/ngày)* and *; tổng cộng M giờ/tuần* at the end; then the *lunch* lines as *; nghỉ giữa giờ từ … đến …, không tính vào thời giờ làm việc*. Hours print with two digits and a decimal comma (*08*, *11,5*). `rest`: the weekdays without work lines, *Chủ nhật*, *Thứ Bảy và Chủ nhật*. A flexible calendar prints *theo thời gian làm việc linh hoạt, N giờ/ngày* and no rest. No calendar: both empty, dots. Hours are printed, never checked (Peter, 2026-12-05) |
+| D65 | **What locks and amends:** `resource_calendar_id`, `l10n_vn_piece_pay` and `l10n_vn_previous_contract_id` join `LOCKED_FIELDS`; the first two join `AMENDABLE_FIELDS` (a change of schedule or piece pay is an annex) |
+| D66 | **Insurance** (CD-14, design §2.4): the insurance part adds `si_base_text`, the sum of the pay lines in force whose component is `in_si_base`, read as D4 reads amounts (dots when one cannot be read); and the rates as printed percents with a decimal comma, read on the date with `_strict_get` for the funds of the contract's participant type: employer *bảo hiểm xã hội* = `vn.rate.er.pension` + `vn.rate.er.sickness` + `vn.rate.er.accident` for the funds it has, `vn.rate.er.hi`, `vn.rate.er.ui`; employee `vn.rate.ee.si` (pension), `vn.rate.ee.hi`, `vn.rate.ee.ui`. A fund the participant type lacks, or a parameter that cannot be read, prints dots |
+| D67 | **Numbering of the labour form** (replaces D17 for it): articles 1–11 fixed; the company's extra articles from 12; then *Chấm dứt hợp đồng lao động*; then *Thỏa thuận khác*, always, with the individual terms or *Không.*; then *Giải quyết tranh chấp và điều khoản thi hành*. `_l10n_vn_article_numbers()` returns a dict `{extra, termination, individual, closing}`; for the probation and training forms `termination` is None and `individual` None when empty, as before |
+| D68 | **Annex groups** (extends D43): labour adds `hours` (article 6, title *Thời giờ làm việc, thời giờ nghỉ ngơi*). Keys: `work` adds `department`; `salary` adds `variable_rows` and `piece_pay`; `insurance` adds `si_base_text` and the rates; `hours` is (`schedule`, `rest`). On the labour form *Thỏa thuận khác* always exists, so a change to the individual terms is `modify`. A base-salary change therefore prints articles 3 and 8 |
+| D69 | **Wording** (design §3): `l10n_vn.contract.wording.bonus`, Html, string *Bonuses (Art. 4.1)*, printed as clause 4.1. The defaults of `duties`, `payday`, `raises`, `equipment`, `employee_rights`, `employer_rights` and `bonus` become form 01's text, generic where it names the company's choices (payday, bonus); records already saved keep their text. `hours` is no longer printed by the labour form; the probation and training forms print it until step 5 |
+| D70 | **Versions approved before step 4** carry snapshots without the new keys: they print with dots where a new value is missing, and comparing one with new terms shows the new groups as changed. No contract is approved on production (2026-12-05); on the test copy this affects contracts approved in UI checks only |
+| D71 | **Forms 05 and 06** (step 5, design v0.3 §4): the probation template becomes form 05 and the training template form 06, v1.1 (2026-12-05). Their header and signatures are step 4's (D56, D57) |
+| D72 | **Party B and titles:** probation *NGƯỜI THỬ VIỆC*; training *NGƯỜI TẬP NGHỀ* and *HỢP ĐỒNG TẬP NGHỀ* whatever `l10n_vn_training_kind` says (the field is kept and hidden; tập nghề only, Peter 2026-12-05). Number suffix `HĐTN` instead of `HĐĐT` (no training contract is approved anywhere); annex title *PHỤ LỤC HỢP ĐỒNG TẬP NGHỀ*; form name *tập nghề* |
+| D73 | **Legal bases:** probation as form 05: the Labour Code, Decree 145/2020, *Căn cứ nhu cầu và năng lực của hai bên,*; apprenticeship: the Labour Code and *Căn cứ nhu cầu và khả năng của hai bên,*. Form 06's line naming Law 124/2025/QH15 is left out until the law is confirmed (design v0.3 §4) |
+| D74 | **Numbering:** probation articles 1–7 fixed, apprenticeship 1–7 fixed; then the extra articles of the form, then *Thỏa thuận khác* when the individual terms are not empty (D16), then *Điều khoản thi hành*. `FIXED_ARTICLES` probation 7, training 7; no commitment article |
+| D75 | **Probation pay (form 05 article 3):** 1. the salary rows; 2. *Tiền lương thử việc: bằng R% mức lương tại khoản 1 Điều này, tức <amount> đồng/tháng (Bằng chữ: …), tính theo số ngày làm việc thực tế trong thời gian thử việc*, and, with variable rows, *; <names> tại điểm <point> khoản 4 Điều này được tính theo cùng tỷ lệ*; 3. allowances or *Không.*; 4. the points of D63 (supplements, variable rows, piece pay); 5. overtime on the probation pay and the variable rows; 6. form as D62's payment sentence; 7. the wording's payday, then *Trường hợp hợp đồng này chấm dứt do thử việc không đạt yêu cầu hoặc do một bên hủy bỏ, tiền lương được thanh toán theo Điều 48 Bộ luật Lao động.* |
+| D76 | **Apprenticeship pay (form 06 article 3):** the salary rows split by `in_si_base` (a new key `si` on each salary row): a) the rows in the SI base, *Mức lương: <amount> đồng/tháng (Bằng chữ: …), tính theo số ngày hưởng lương thực tế trong tháng*; b) the other salary rows, allowances and supplements, *<name>: <amount> đồng/tháng (Bằng chữ: …), tính theo số ngày tập nghề thực tế trong tháng*; then *Tiền thưởng: theo Quy chế thưởng của Công ty.*; then the variable rows; then piece pay; lettered in that order. 2. overtime on points a) and b) (a) alone without b)); 3. *trả lương theo thời gian kết hợp với kết quả thực hiện công việc* (*và theo sản phẩm* with piece pay) and D62's payment sentence; 4. the wording's payday |
+| D77 | **The instructor:** `hr.contract.l10n_vn_instructor_id`, an employee of the company, string *Instructor*, printed in form 06 2.1 as *dưới sự hướng dẫn trực tiếp của Ông/Bà <name>, <job title>, hoặc người khác được Bên A phân công*; empty, *dưới sự hướng dẫn của người được Bên A phân công*. In the snapshot's `training` group (`instructor`, `instructor_title`); locked at approval, amendable |
+| D78 | **No commitment and no repayment** (design v0.3 §4, Peter 2026-12-05): the commitment article, its check (D40's rule on adding or removing one) and the fields `l10n_vn_commitment_months`, `l10n_vn_training_cost`, `l10n_vn_training_cost_items` leave the forms and the contract form; the columns stay, unused. The training group is (`instructor`, `instructor_title`) |
+| D79 | **Wording for forms 05 and 06** (design v0.3 §3): four new Html fields with form 05/06 text as defaults: `probation_equipment` (05 art. 5), `probation_rights` (05 art. 6), `training_equipment` (06 art. 5), `training_rights` (06 art. 6). `training_content` becomes form 06 2.2 and `training_evaluation` form 06 article 7 (new defaults). Article 7 of form 05 (end of probation), the time articles and the closing articles are fixed text. `hours` is no longer printed by any form: hidden on the wording form |
+| D80 | **Annex groups for forms 05 and 06** (extends D43, D68): probation `work` 1, `salary` 3, `hours` 4; training `work` 1, `training` 2, `salary` 3, `hours` 4. Titles: probation 1 *Công việc và địa điểm làm việc*, 3 *Tiền lương thử việc*, 4 *Thời giờ làm việc, thời giờ nghỉ ngơi*; training 1 *Nghề, công việc tập nghề; thời hạn và địa điểm*, 2 *Nội dung và tổ chức tập nghề*, 3 *Tiền lương trong thời gian tập nghề*, 4 *Thời giờ tập nghề, thời giờ nghỉ ngơi*. Versions of probation or training contracts approved before step 5 compare as D70 says |
+| D81 | **The annex's legal basis** (step 6, design v0.3 §5, form 04): `l10n_vn.contract.version.legal_basis`, Char, string *Legal Basis*, set when the amendment opens from the *Amend* wizard or *Annexes for a Date*, both with an optional field of the same name, `help="A line printed among the annex's legal bases, as typed, e.g. Căn cứ Nghị định số 399/2026/NĐ-CP … ;"`. Like the reason, it is the annex's own and never changes after approval (D20) |
+| D82 | **Where it prints:** the annex's bases become the Labour Code, the legal basis when set, the contract (*Căn cứ Hợp đồng … số … ký ngày …;*) and *Căn cứ thỏa thuận của hai bên,*, in that order, as form 04. The line prints exactly as typed. Form 04's subtitle and its own employee block are not adopted: the annex is form 03 with a decree line |
 
 ## Folder structure
 
@@ -718,3 +749,242 @@ instead of D30, with the message *Contract %(contract)s is being amended from %(
 | `test_next_contract_after_probation` | a probation contract: the defaults are the day after its end and the labour type; the new contract has no probation |
 
 15 new tests, 68 in all.
+
+## Step 4: the new labour forms
+
+Design: `docs/HR-Contract-Payroll/Contract Documents — Design Note v0.3.md` (CD-11 to CD-17, §1–§3); the forms:
+`Odoo-Build/garment contract/01_HDLD-xac-dinh-thoi-han_v1.md` and `02_HDLD-khong-xac-dinh-thoi-han_v1.md` (v1.1,
+2026-12-05), outside the repo. Version `18.0.1.3.0`.
+
+### Folder structure
+
+```
+l10n_vn_hr_contract_document/
+├── models/hr_contract.py               (changed: terms, numbering, schedule, approval problem, locked fields)
+├── models/l10n_vn_contract_wording.py  (changed: bonus, defaults)
+├── models/l10n_vn_payroll_component.py (changed: l10n_vn_contract_text)
+├── wizards/l10n_vn_contract_next_wizard.py (changed: previous contract)
+├── report/l10n_vn_contract_document_templates.xml (changed: header, signatures, labour form, bodies)
+├── report/l10n_vn_contract_annex_templates.xml    (changed: hours and insurance bodies)
+├── views/hr_contract_views.xml, l10n_vn_payroll_component_views.xml, l10n_vn_contract_wording_views.xml (changed)
+└── tests/test_document_forms.py        (new)
+```
+
+### `hr.contract` additions and changes
+
+| Field | Type | Attributes |
+|---|---|---|
+| `l10n_vn_piece_pay` | Boolean | string *Piece Pay*, `help="The employee is also paid by pieces produced; the contract says so in article 3."`, `copy=False` not set (a next contract keeps it), tracking (D62) |
+| `l10n_vn_previous_contract_id` | Many2one `hr.contract` | string *Previous Contract*, `domain="[('employee_id', '=', employee_id), ('id', '!=', id)]"`, `copy=False` (D59) |
+
+| Constant or method | Change |
+|---|---|
+| `LOCKED_FIELDS` | adds `resource_calendar_id`, `l10n_vn_piece_pay`, `l10n_vn_previous_contract_id` (D65) |
+| `AMENDABLE_FIELDS` | adds `resource_calendar_id`, `l10n_vn_piece_pay` (D65) |
+| `GROUP_ARTICLES["labour"]` | adds `hours: 6` (D68) |
+| `ARTICLE_TITLES` | adds `("labour", 6)`: *Thời giờ làm việc, thời giờ nghỉ ngơi* |
+| `GROUP_KEYS` | as D68, reading every new key with `.get` |
+| `_l10n_vn_document_terms(date)` | adds to `term`: `fixed_term_number`, `notice`, `previous` (`{number, date_end}` or None); adds `department` (D61); adds `variable_rows`, `variable_point`, `piece_pay`, `piece_point` (D62, D63); adds `hours` (`{schedule, rest}`, D64); `insurance` becomes `{insured, si_base_text, er_si, er_hi, er_ui, ee_si, ee_hi, ee_ui}` with `insured` kept at the top level as before (D66); `payment_text`: by transfer *trả qua tài khoản ngân hàng mang tên Bên B do Bên B đăng ký với Công ty. Bên A chịu các khoản phí liên quan đến việc mở tài khoản và chuyển tiền lương*, else *trả bằng tiền mặt* |
+| `_l10n_vn_fixed_term_number()` | D58 |
+| `_l10n_vn_schedule_text(date)` | `(schedule, rest)`, D64 |
+| `_l10n_vn_article_numbers(terms)` | returns the dict of D67 |
+| `_l10n_vn_document_values()` | passes the dict's numbers (`termination_number`, `individual_terms` with its number and a body or None, `closing_number`); first fills the step-4 keys missing from an older snapshot with `_l10n_vn_terms_defaults(terms)` (D70) |
+| `_l10n_vn_terms_defaults(terms)` | `@api.model`, in place: `term.fixed_term_number` None, `term.notice` "", `term.previous` None, `department` "", `variable_rows` from `variable` with the default sentence, `variable_point`, `piece_pay` False, `piece_point`, `hours` empty, `insurance` {} (D70) |
+| `_l10n_vn_approval_problems(date)` | adds the third fixed-term problem (D58) for a labour contract with an end date; adds *the contract's working schedule* to the missing data for kind `labour` (D10) |
+| `_l10n_vn_changes()` | uses the numbers of D67; on the labour form the individual terms are `modify` (D68) |
+
+### `l10n_vn.payroll.component` addition
+
+| Field | Type | Attributes |
+|---|---|---|
+| `l10n_vn_contract_text` | Text | string *Contract Text*, `help="What the labour contract says after this component's name in article 3.3, when it prints by reference. Empty: according to the pay regulation."`, not translated (Vietnamese contract text) (D62) |
+
+### `l10n_vn.contract.wording` changes
+
+| Field | Change |
+|---|---|
+| `bonus` | new, Html, string *Bonuses (Art. 4.1)*, default below (D69) |
+| `hours` | string *Working and Rest Time (probation and training forms)* |
+
+New `DEFAULT_WORDING` texts (form 01, v1.1):
+
+| Field | Text |
+|---|---|
+| `duties` | thực hiện các công việc của chức danh theo bản mô tả công việc, định mức lao động và sự phân công, điều hành của người quản lý trực tiếp. |
+| `payday` | mỗi tháng một lần, theo Quy chế trả lương của Công ty. Trường hợp ngày trả lương trùng ngày nghỉ hằng tuần hoặc ngày nghỉ lễ, tết thì trả vào ngày làm việc liền kề trước đó. |
+| `bonus` | `<p>1. Bên B được xét thưởng theo Quy chế thưởng của Công ty, căn cứ kết quả sản xuất, kinh doanh và mức độ hoàn thành công việc của Bên B.</p>`: the clause carries its number, as the other wording clauses do |
+| `raises` | `<p>Bên B được xem xét nâng bậc, nâng lương theo điều kiện, thời gian và mức quy định trong thang lương, bảng lương và Quy chế trả lương của Công ty. Việc xếp và điều chỉnh bậc năng suất hoặc nấc lương của Bên B thực hiện theo Quy chế trả lương và được thông báo bằng văn bản cho Bên B.</p>` |
+| `equipment` | form 01 article 7, clauses 1–3, one `<p>` each |
+| `employee_rights` | form 01 article 10, clauses 1–5 |
+| `employer_rights` | form 01 article 11, clauses 1–4 |
+
+### `_l10n_vn_next_contract` (called by the *Next Contract* wizard)
+
+The new contract's values add `l10n_vn_previous_contract_id` (the contract it follows, D59) and
+`resource_calendar_id`: core does not copy the calendar (`copy=False`, `hr_contract/models/hr_contract.py:38-40`), so a
+next contract fell back to the company's.
+
+### `l10n_vn_contract_annex_batch_wizard`
+
+`GROUP_LABELS` adds `hours`: *working time*.
+
+### Report — `report/l10n_vn_contract_document_templates.xml`
+
+| Template | Change |
+|---|---|
+| `doc_header` | D56 |
+| `doc_signatures` | D57 |
+| `form_labour` | Forms 01/02 article by article (design v0.3 §1): 1 (D58–D60; probation 1.3 with the rate on the base salary and on the variable rows, citing clause 1 of article 3 and point `variable_point` of clause 3), 2 (`body_work`), 3 (`body_labour_salary`), 4 (`body_labour_bonus`), 5 (`raises`), 6 (`body_labour_hours`), 7 (`equipment`, title *Trang bị bảo hộ lao động; an toàn, vệ sinh lao động*), 8 (`body_labour_insurance`), 9 (form 01's text), 10–11 (wording), the extra articles, `body_labour_termination`, *Thỏa thuận khác* (`body_individual` or *Không.*), `doc_closing_labour` |
+| `body_work` | 1. job and, for the labour form, *; bộ phận: <department>*; 2. duties; 3. workplace; labour adds 4., the temporary reassignment under Art. 29 (form 01 2.4) |
+| `body_labour_salary` | form 01 article 3: 1 base salary rows; 2 allowances or *Không.*; 3 the lettered points of D63, variable rows as *<name>: <text>*, piece pay as form 01's 3.3b; 4 *Hình thức trả lương: trả lương theo thời gian* plus *kết hợp với năng suất, kết quả thực hiện công việc* when there are variable rows, *và theo sản phẩm* with piece pay, *; <payment_text>.*; 5 *Kỳ hạn trả lương: <payday>*; 6 overtime base citing clause 1 and the variable rows at point `variable_point`; 7 the minimum-wage clause; 8 the deductions clause |
+| `body_labour_bonus` | the wording's `bonus` (clause 1, numbered in the text); 2. welfare as before |
+| `body_labour_hours` | new: 1. *Thời giờ làm việc bình thường: <schedule>.*; 2. *Nghỉ hằng tuần: <rest>.*; 3.–5. form 01's text |
+| `body_labour_insurance` | form 01 article 8 with `si_base_text` and the rates (D66); clause 3 reads *Tại thời điểm giao kết hợp đồng:* on the contract and *Kể từ ngày <effective date>:* in an annex; not insured: the sentence as before |
+| `body_labour_termination` | new: form 01 article 13 with `notice` |
+| `doc_closing_labour` | new: *Giải quyết tranh chấp và điều khoản thi hành*, form 01 article 15, then `doc_signatures` |
+
+### Report — `report/l10n_vn_contract_annex_templates.xml`
+
+`annex_body` adds `hours` → `body_labour_hours`; `individual` on the labour form prints the body or *Không.* (D68).
+
+### Views
+
+| View | Change |
+|---|---|
+| `hr.contract` form | `l10n_vn_piece_pay` and `l10n_vn_previous_contract_id` after `l10n_vn_sign_date`, tab *Contract Document* |
+| `l10n_vn.payroll.component` form | `l10n_vn_contract_text` after `l10n_vn_contract_print`, `invisible="l10n_vn_contract_print != 'reference'"` |
+| `l10n_vn.contract.wording` form | `bonus` before `raises` |
+
+### Tests — `tests/test_document_forms.py`
+
+Fixtures as `tests/common.py`, with a calendar of its own (Monday to Saturday 07:30–11:30 *morning*, 11:30–13:00
+*lunch*, 13:00–17:00 *afternoon*) and a two-shift calendar (06:00–14:00, 14:00–22:00).
+
+| Test | Asserts |
+|---|---|
+| `test_header_and_signatures` | *Người giao kết hợp đồng*, the three legal bases, *Nơi ở hiện tại* with the permanent address when no current one, *BÊN B — NGƯỜI LAO ĐỘNG*, *BÊN A — NGƯỜI SỬ DỤNG LAO ĐỘNG* |
+| `test_fixed_term_number` | 1 for a first contract; 2 after an expired labour-form contract; an earlier contract of a type without a kind does not count; a third refused at approval |
+| `test_previous_contract` | *Next Contract* to an indefinite contract sets the previous contract; article 1 prints its number and end date |
+| `test_notice` | 6 months *03 ngày làm việc*, 12 months *30 ngày*, no end *45 ngày* |
+| `test_department_root` | an employee in *Production / Shirt* prints the root's name; a move to another line leaves the terms' work group unchanged |
+| `test_variable_and_piece_pay` | `PROD` with a contract text prints *a) <name>: <text>*; without one, the default sentence; piece pay adds point b) and *và theo sản phẩm*; 3.6 cites point a) |
+| `test_schedule_day` | the own calendar prints *Từ thứ Hai đến thứ Bảy; sáng từ 07 giờ 30 đến 11 giờ 30, chiều từ 13 giờ 00 đến 17 giờ 00 (08 giờ/ngày, 48 giờ/tuần); nghỉ giữa giờ từ 11 giờ 30 đến 13 giờ 00, không tính vào thời giờ làm việc* and rest *Chủ nhật* |
+| `test_schedule_shifts` | the two-shift calendar prints *làm việc theo ca: ca 1 từ 06 giờ 00 đến 14 giờ 00, ca 2 từ 14 giờ 00 đến 22 giờ 00, theo phân ca của Công ty (08 giờ/ca, 48 giờ/tuần)* |
+| `test_insurance` | article 8 prints the base salary as the insurance base, *17,5%*, *3%*, *1%* for the employer and *8%*, *1,5%*, *1%* for the employee |
+| `test_numbering` | with one extra article: 12 the extra article, 13 *Chấm dứt hợp đồng lao động*, 14 *Thỏa thuận khác* with *Không.*, 15 *Giải quyết tranh chấp và điều khoản thi hành* |
+| `test_annex_base_salary` | a new `BASE` scale version: *Annexes for a Date* lists the contract; the annex modifies articles 3 and 8 |
+| `test_annex_schedule` | an amendment changing the calendar: the annex modifies article 6 |
+| `test_wording_bonus` | the wording's `bonus` prints as clause 4.1 |
+
+Existing tests adjusted where they assert the replaced labour text or numbers: `test_document_articles`
+(closing numbers 14/15, individual terms always numbered), `test_document_report` (closing article title and number),
+`test_document_amendment` (*Sửa đổi Điều 13 (Thỏa thuận khác)* instead of *Bổ sung Điều 12*).
+
+13 new tests, 82 in all.
+
+## Step 5: the probation and apprenticeship forms
+
+Design: `docs/HR-Contract-Payroll/Contract Documents — Design Note v0.3.md` §4; the forms:
+`Odoo-Build/garment contract/05_Hop-dong-thu-viec_v1.md` and `06_Hop-dong-tap-nghe_v1.md` (v1.1, 2026-12-05). Version
+`18.0.1.4.0`.
+
+### `hr.contract` additions and changes
+
+| Field | Type | Attributes |
+|---|---|---|
+| `l10n_vn_instructor_id` | Many2one `hr.employee` | string *Instructor*, `domain="[('company_id', '=', company_id)]"`, `help="Who guides the apprentice; printed in article 2 of the apprenticeship contract."` (D77) |
+
+| Constant or method | Change |
+|---|---|
+| `TITLES["training"]` | *HỢP ĐỒNG TẬP NGHỀ* |
+| `ABBREVIATIONS["training"]` | `HĐTN` |
+| `ANNEX_TITLES["training"]`, `FORM_NAMES["training"]` | *PHỤ LỤC HỢP ĐỒNG TẬP NGHỀ*, *tập nghề* |
+| `FIXED_ARTICLES` | probation 7, training 7 (D74) |
+| `GROUP_ARTICLES`, `ARTICLE_TITLES` | D80 |
+| `GROUP_KEYS["training"]` | (`instructor`, `instructor_title`) (D78) |
+| `LOCKED_FIELDS`, `AMENDABLE_FIELDS` | add `l10n_vn_instructor_id` (D77) |
+| `_l10n_vn_document_terms(date)` | `party_b` per D72; each salary row gains `si` (the component's `in_si_base`); `training` becomes `{instructor, instructor_title, days}`: the instructor's name and job in Vietnamese, the term in days (`date_end − date_start + 1`) (D76, D77) |
+| `_l10n_vn_article_numbers(terms)` | no commitment article (D74) |
+| `_l10n_vn_check_lock(vals)` | D40's commitment rule removed (D78) |
+| `_l10n_vn_changes()` | the training salary title is fixed (D80), no longer built from `kind_text` |
+| `_l10n_vn_terms_defaults(terms)` | also sets `training` to {} when missing, and computes `training_base_rows` (salary rows with `si`) and `training_other_rows` (the other salary rows, allowances, supplements) for form 06 article 3 (D76), so the template splits no lists itself |
+
+### `l10n_vn.contract.wording` additions and changes
+
+| Field | Type | Default (D79) |
+|---|---|---|
+| `probation_equipment` | Html, string *Probation: Equipment and Safety (Art. 5)* | form 05 article 5, clauses 1–3 |
+| `probation_rights` | Html, string *Probation: Rights and Duties (Art. 6)* | form 05 article 6, clauses 1–2 |
+| `training_equipment` | Html, string *Apprenticeship: Equipment and Safety (Art. 5)* | form 06 article 5, clauses 1–3 |
+| `training_rights` | Html, string *Apprenticeship: Rights and Duties (Art. 6)* | form 06 article 6, clauses 1–2 |
+| `training_content` | string *Apprenticeship: Content (Art. 2.2)* | form 06 2.2, as clause 2 |
+| `training_evaluation` | string *Apprenticeship: Assessment and End (Art. 7)* | form 06 article 7, clauses 1–5 |
+
+The wording form shows the new fields under *Probation contract* and *Apprenticeship contract* headings and hides
+`hours`.
+
+### Report — `report/l10n_vn_contract_document_templates.xml`
+
+| Template | Change |
+|---|---|
+| `form_probation` | form 05: 1 `body_work` (job with *thử việc* and department, duties, workplace); 2 the period; 3 `body_probation_salary`; 4 `body_trial_hours`; 5 `probation_equipment`; 6 `probation_rights`; 7 end of probation (form 05 article 7, fixed); `doc_extra`; `doc_closing` |
+| `form_training` | form 06: 1 `body_training_1`; 2 `body_training_2`; 3 `body_training_salary`; 4 `body_trial_hours` with *Thời giờ tập nghề bình thường*; 5 `training_equipment`; 6 `training_rights`; 7 `training_evaluation`; `doc_extra`; `doc_closing` |
+| `body_work` | on the probation form 2.1 reads *Chức danh công việc thử việc: …; bộ phận: …* |
+| `body_probation_salary` | D75 |
+| `body_training_1` | form 06 article 1: job and department; *Thời hạn tập nghề: N ngày, từ ngày … đến hết ngày …*; workplace; no tuition (1.4) |
+| `body_training_2` | new: 2.1 the instructor (D77); 2.2 `training_content` |
+| `body_training_salary` | D76 |
+| `body_trial_hours` | new: 1 schedule (*Thời giờ làm việc bình thường* or *Thời giờ tập nghề bình thường*), 2 rest, 3 overtime, 4 holidays and women's leave; no annual-leave clause (forms 05/06 article 4) |
+| `body_training_commitment` | removed (D78) |
+| `doc_closing` | form 05/06 article 8: 1. *Những vấn đề không ghi trong hợp đồng này thực hiện theo Nội quy lao động, các quy chế của Công ty và quy định của pháp luật.*; 2. copies and the start date |
+
+`annex_body` maps D80's groups: training `work` → `body_training_1`, `training` → `body_training_2`, `hours` →
+`body_trial_hours` for the probation and training forms.
+
+### Views
+
+| View | Change |
+|---|---|
+| `hr.contract` form, tab *Contract Document*, group *Training* | `l10n_vn_instructor_id`; `l10n_vn_training_kind`, the commitment and the cost fields removed (D72, D78) |
+| `l10n_vn.contract.wording` form | D79 |
+
+### Tests — `tests/test_document_trial_forms.py`
+
+| Test | Asserts |
+|---|---|
+| `test_probation_form` | *HỢP ĐỒNG THỬ VIỆC*, *BÊN B — NGƯỜI THỬ VIỆC*; articles 1–8 by title; 3.2 *bằng 85% mức lương tại khoản 1 Điều này, tức 3.825.000 đồng/tháng* and the variable row at the same rate; the Art. 48 sentence; article 4 with the schedule and without annual leave |
+| `test_probation_numbering` | one extra probation article: 8; *Điều 9. Điều khoản thi hành* |
+| `test_apprenticeship_form` | *HỢP ĐỒNG TẬP NGHỀ*, *BÊN B — NGƯỜI TẬP NGHỀ*; *Thời hạn tập nghề: 91 ngày*; the no-tuition clause; a) the base salary *tính theo số ngày hưởng lương thực tế*; b) the training allowance *tính theo số ngày tập nghề thực tế*; overtime on *điểm a và điểm b*; no commitment article |
+| `test_apprenticeship_instructor` | with an instructor: name and job in 2.1; without: *người được Bên A phân công* |
+| `test_apprenticeship_number` | approval numbers it *0001/2026/HĐTN-TC* |
+| `test_annex_instructor` | an amendment changing the instructor prints *Sửa đổi Điều 2 (Nội dung và tổ chức tập nghề)* |
+| `test_trial_wording` | the wording's `probation_rights` and `training_rights` print as article 6 of their forms |
+
+Existing tests adjusted: `test_document_report` (probation and training renders: titles, *Điều 8. Điều khoản thi
+hành*, no commitment; the party B values), `test_document_articles` (probation extra article 8 and closing 9; the
+training test rewritten without the commitment), any test writing a commitment or cost.
+
+7 new tests, 89 in all.
+
+## Step 6: the annex's legal basis
+
+Design: design v0.3 §5; form `Odoo-Build/garment contract/other/04_Phu-luc-dieu-chinh-luong-toi-thieu_v1.md` (v1.1).
+Version `18.0.1.5.0`.
+
+| Part | Change |
+|---|---|
+| `l10n_vn.contract.version` | `legal_basis` (D81) |
+| `hr.contract._l10n_vn_amend(date, reason, legal_basis=False)` | stores `legal_basis` on the draft annex |
+| `l10n_vn.contract.amend.wizard`, `l10n_vn.contract.annex.batch.wizard` | `legal_basis`, Char, optional; passed to `_l10n_vn_amend`; on their forms under *Reason* |
+| `l10n_vn.contract.version._l10n_vn_annex_values()` | adds `legal_basis` |
+| `report_contract_annex` | the bases of D82 |
+| The contract's *Versions* tab | the column `legal_basis`, `optional="hide"` |
+
+### Tests — added to `tests/test_document_forms.py`
+
+| Test | Asserts |
+|---|---|
+| `test_annex_legal_basis_batch` | *Annexes for a Date* with a legal basis: the annex prints it after the Labour Code line and before *Căn cứ Hợp đồng* |
+| `test_annex_legal_basis_amend` | *Amend* without one: the annex prints no extra line; with one: it prints |
+
+2 new tests, 91 in all.

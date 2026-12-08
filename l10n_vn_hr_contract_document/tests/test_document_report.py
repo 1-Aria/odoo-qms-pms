@@ -74,19 +74,12 @@ class TestDocumentReport(ContractDocumentCase):
         contract = self._doc_contract("training", date_end=D(2027, 1, 31))
         values = contract._l10n_vn_document_values()
         self.assertEqual(values["party_b"], "NGƯỜI TẬP NGHỀ")
-        self.assertEqual(values["training"]["commitment_months"], 0)
-        contract.write(
-            {
-                "l10n_vn_commitment_months": 6,
-                "l10n_vn_training_cost": 1200000,
-                "l10n_vn_training_kind": "apprenticeship",
-            }
-        )
-        values = contract._l10n_vn_document_values()
-        self.assertEqual(values["party_b"], "NGƯỜI HỌC NGHỀ")
-        self.assertEqual(values["training"]["commitment_months"], 6)
-        self.assertEqual(values["training"]["cost_text"], "1.200.000")
-        self.assertEqual(values["training"]["cost_words"], "Một triệu hai trăm nghìn đồng")
+        self.assertEqual(values["title"], "HỢP ĐỒNG TẬP NGHỀ")
+        # 2 November 2026 to 31 January 2027 (D76)
+        self.assertEqual(values["training"]["days"], 91)
+        # tập nghề only: the kind no longer changes party B (D72)
+        contract.l10n_vn_training_kind = "apprenticeship"
+        self.assertEqual(contract._l10n_vn_document_values()["party_b"], "NGƯỜI TẬP NGHỀ")
 
     def test_values_current_address(self):
         contract = self._doc_contract("labour")
@@ -108,7 +101,7 @@ class TestDocumentReport(ContractDocumentCase):
             "Bốn triệu năm trăm nghìn đồng",
             "theo Quy chế trả lương của Công ty",
             self.prod.name,
-            "Điều 12. Điều khoản thi hành",
+            "Điều 14. Giải quyết tranh chấp và điều khoản thi hành",
         ):
             self.assertIn(text, html)
 
@@ -118,17 +111,14 @@ class TestDocumentReport(ContractDocumentCase):
         )
         html = self._html(probation)
         self.assertIn("HỢP ĐỒNG THỬ VIỆC", html)
-        self.assertIn("Điều 7. Điều khoản thi hành", html)
+        self.assertIn("Điều 8. Điều khoản thi hành", html)
         self.assertIn("3.825.000", html)
         training = self._doc_contract("training", date_end=D(2027, 1, 31))
         html = self._html(training)
-        self.assertIn("HỢP ĐỒNG ĐÀO TẠO", html)
-        self.assertIn("Điều 7. Điều khoản thi hành", html)
-        self.assertNotIn("hoàn trả chi phí đào tạo", html)
-        training.l10n_vn_commitment_months = 6
-        html = self._html(training)
-        self.assertIn("Điều 7. Cam kết làm việc và hoàn trả chi phí đào tạo", html)
+        self.assertIn("HỢP ĐỒNG TẬP NGHỀ", html)
         self.assertIn("Điều 8. Điều khoản thi hành", html)
+        # no commitment or repayment (D78)
+        self.assertNotIn("hoàn trả chi phí", html)
 
     def test_report_uses_company_wording(self):
         self.env["l10n_vn.contract.wording"].create(

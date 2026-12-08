@@ -17,9 +17,10 @@ UNLOCK = "l10n_vn_contract_unlock"
 TITLES = {
     "labour": "HỢP ĐỒNG LAO ĐỘNG",
     "probation": "HỢP ĐỒNG THỬ VIỆC",
-    "training": "HỢP ĐỒNG ĐÀO TẠO",
+    # tập nghề only (D72)
+    "training": "HỢP ĐỒNG TẬP NGHỀ",
 }
-ABBREVIATIONS = {"labour": "HĐLĐ", "probation": "HĐTV", "training": "HĐĐT"}
+ABBREVIATIONS = {"labour": "HĐLĐ", "probation": "HĐTV", "training": "HĐTN"}
 GENDERS = {"male": "Nam", "female": "Nữ", "other": "Khác"}
 PROBATION_JOBS = {
     "manager": "công việc của người quản lý doanh nghiệp",
@@ -34,9 +35,14 @@ PROBATION_JOBS = {
     "other": "công việc khác",
 }
 TRAINING_KINDS = {"practice": "tập nghề", "apprenticeship": "học nghề"}
-# fixed articles of each form before the closing one; training adds the repayment
-# article when a commitment is set (D17)
-FIXED_ARTICLES = {"labour": 11, "probation": 6, "training": 6}
+# the schedule sentence (D64)
+WEEKDAYS = ["thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy", "Chủ nhật"]
+PERIODS = {"morning": "sáng", "afternoon": "chiều"}
+# the default sentence of a variable component without its own text (D62)
+VARIABLE_TEXT = "theo Quy chế trả lương của Công ty."
+POINTS = "abcdefghijklmnopqrstuvwxyz"
+# fixed articles of each form before the extra articles (D17, D67, D74)
+FIXED_ARTICLES = {"labour": 11, "probation": 7, "training": 7}
 # the terms an approved contract keeps (D28); date_end has its own rule
 LOCKED_FIELDS = [
     "employee_id",
@@ -54,6 +60,12 @@ LOCKED_FIELDS = [
     "l10n_vn_training_cost",
     "l10n_vn_training_cost_items",
     "l10n_vn_individual_terms",
+    # step 4 (D65)
+    "resource_calendar_id",
+    "l10n_vn_piece_pay",
+    "l10n_vn_previous_contract_id",
+    # step 5 (D77)
+    "l10n_vn_instructor_id",
 ]
 # written only by approval and amendments
 APPROVAL_FIELDS = ("l10n_vn_approved", "l10n_vn_version_id", "l10n_vn_amendment_id")
@@ -66,28 +78,37 @@ AMENDABLE_FIELDS = (
     "l10n_vn_training_cost",
     "l10n_vn_training_cost_items",
     "l10n_vn_individual_terms",
+    # step 4 (D65): a change of schedule or piece pay is an annex
+    "resource_calendar_id",
+    "l10n_vn_piece_pay",
+    "l10n_vn_instructor_id",
 )
 ANNEX_TITLES = {
     "labour": "PHỤ LỤC HỢP ĐỒNG LAO ĐỘNG",
     "probation": "PHỤ LỤC HỢP ĐỒNG THỬ VIỆC",
-    "training": "PHỤ LỤC HỢP ĐỒNG ĐÀO TẠO",
+    "training": "PHỤ LỤC HỢP ĐỒNG TẬP NGHỀ",
 }
-FORM_NAMES = {"labour": "lao động", "probation": "thử việc", "training": "đào tạo"}
+FORM_NAMES = {"labour": "lao động", "probation": "thử việc", "training": "tập nghề"}
 # the article each group fills on each form (D43)
 GROUP_ARTICLES = {
-    "labour": {"work": 2, "salary": 3, "bonus": 4, "insurance": 8},
-    "probation": {"work": 2, "salary": 3},
-    "training": {"work": 1, "salary": 3, "training": 7},
+    "labour": {"work": 2, "salary": 3, "bonus": 4, "hours": 6, "insurance": 8},
+    # forms 05 and 06 (D80)
+    "probation": {"work": 1, "salary": 3, "hours": 4},
+    "training": {"work": 1, "training": 2, "salary": 3, "hours": 4},
 }
 ARTICLE_TITLES = {
     ("labour", 2): "Công việc và địa điểm làm việc",
     ("labour", 3): "Tiền lương, phụ cấp lương và các khoản bổ sung khác",
     ("labour", 4): "Tiền thưởng và phúc lợi",
+    ("labour", 6): "Thời giờ làm việc, thời giờ nghỉ ngơi",
     ("labour", 8): "Bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp",
-    ("probation", 2): "Công việc và địa điểm làm việc",
+    ("probation", 1): "Công việc và địa điểm làm việc",
     ("probation", 3): "Tiền lương thử việc",
-    ("training", 1): "Nghề, công việc đào tạo; thời gian và địa điểm",
-    ("training", 7): "Cam kết làm việc và hoàn trả chi phí đào tạo",
+    ("probation", 4): "Thời giờ làm việc, thời giờ nghỉ ngơi",
+    ("training", 1): "Nghề, công việc tập nghề; thời hạn và địa điểm",
+    ("training", 2): "Nội dung và tổ chức tập nghề",
+    ("training", 3): "Tiền lương trong thời gian tập nghề",
+    ("training", 4): "Thời giờ tập nghề, thời giờ nghỉ ngơi",
 }
 
 
@@ -95,22 +116,65 @@ def _rows(rows):
     return tuple((row["name"], row["amount_text"], row["unit"]) for row in rows or [])
 
 
-# what each group compares (D43)
+def _clock(hour):
+    """7.5 -> "07 giờ 30"; 24.0 -> "24 giờ 00" (D64)."""
+    hours, minutes = divmod(round(hour * 60), 60)
+    return f"{hours:02d} giờ {minutes:02d}"
+
+
+def _hours(value):
+    """8.0 -> "08", 11.5 -> "11,5" (D64)."""
+    value = round(value, 2)
+    if value == int(value):
+        return f"{int(value):02d}"
+    return f"{value:g}".replace(".", ",")
+
+
+def _percent(rate):
+    """0.175 -> "17,5"; 0.08 -> "8" (D66)."""
+    value = round(rate * 100, 2)
+    if value == int(value):
+        return str(int(value))
+    return f"{value:g}".replace(".", ",")
+
+
+def _capitalize(text):
+    return text[:1].upper() + text[1:]
+
+
+def _variable_rows(rows):
+    return tuple((row["name"], row["text"]) for row in rows or [])
+
+
+def _insurance(t):
+    insurance = t.get("insurance") or {}
+    return (t.get("insured"),) + tuple(
+        insurance.get(key) for key in ("si_base_text",) + INSURANCE_RATES
+    )
+
+
+# the printed rates of article 8 (D66)
+INSURANCE_RATES = ("er_si", "er_hi", "er_ui", "ee_si", "ee_hi", "ee_ui")
+
+# what each group compares (D43, D68); keys added by step 4 are read with .get (D70)
 GROUP_KEYS = {
-    "work": lambda t: (t.get("job"), t.get("workplace")),
+    "work": lambda t: (t.get("job"), t.get("workplace"), t.get("department")),
     "salary": lambda t: (
         _rows(t.get("salary")),
         _rows(t.get("allowances")),
         _rows(t.get("supplements")),
         tuple(t.get("variable") or ()),
+        _variable_rows(t.get("variable_rows")),
+        bool(t.get("piece_pay")),
         t.get("payment_text"),
     ),
     "bonus": lambda t: _rows(t.get("welfare")),
-    "insurance": lambda t: t.get("insured"),
+    "hours": lambda t: ((t.get("hours") or {}).get("schedule"), (t.get("hours") or {}).get("rest")),
+    "insurance": _insurance,
+    # the instructor (D77, D78)
     "training": lambda t: (
-        (t.get("training") or {}).get("commitment_months"),
-        (t.get("training") or {}).get("cost_text"),
-        (t.get("training") or {}).get("cost_items"),
+        (t.get("training") or {}).get("instructor"),
+        (t.get("training") or {}).get("instructor_title"),
     ),
 }
 
@@ -146,9 +210,29 @@ class HrContract(models.Model):
     )
     l10n_vn_training_cost = fields.Monetary(string="Training Cost")
     l10n_vn_training_cost_items = fields.Text(string="Training Cost Items")
+    # step 5 (D77); the commitment and cost fields above are no longer used (D78)
+    l10n_vn_instructor_id = fields.Many2one(
+        "hr.employee",
+        string="Instructor",
+        domain="[('company_id', '=', company_id)]",
+        help="Who guides the apprentice; printed in article 2 of the apprenticeship contract.",
+    )
     l10n_vn_individual_terms = fields.Html(
         string="Individual Terms",
         help="Terms agreed with this employee only, printed as their own article.",
+    )
+    # step 4 (D59, D62)
+    l10n_vn_piece_pay = fields.Boolean(
+        string="Piece Pay",
+        help="The employee is also paid by pieces produced; the contract says so in article 3.",
+        tracking=True,
+    )
+    l10n_vn_previous_contract_id = fields.Many2one(
+        "hr.contract",
+        string="Previous Contract",
+        domain="[('employee_id', '=', employee_id), ('id', '!=', id)]",
+        copy=False,
+        help="The contract this one follows; an indefinite labour contract names it.",
     )
     l10n_vn_document_missing = fields.Text(
         string="Before Approval",
@@ -214,6 +298,7 @@ class HrContract(models.Model):
         "l10n_vn_line_ids",
         "l10n_vn_approved",
         "l10n_vn_amendment_id",
+        "resource_calendar_id",
     )
     def _compute_l10n_vn_document_missing(self):
         for contract in self:
@@ -284,6 +369,9 @@ class HrContract(models.Model):
                 need(employee, "hr.employee", name)
         need(contract, "hr.contract", "job_id")
         need(contract, "hr.contract", "l10n_vn_work_address_id")
+        if kind == "labour":
+            # article 6 prints the schedule (D64)
+            need(contract, "hr.contract", "resource_calendar_id")
         lines = contract.l10n_vn_line_ids._l10n_vn_in_force(date)
         if not lines.filtered(lambda line: line.component_id.l10n_vn_contract_print == "amount"):
             missing.append(
@@ -342,6 +430,182 @@ class HrContract(models.Model):
                 return f"{months} tháng"
         return f"{(end - start).days + 1} ngày"
 
+    # ------------------------------------------------------------------ step 4 values
+    def _l10n_vn_fixed_term_number(self):
+        """1 + the employee's earlier fixed-term contracts of the labour form (D58)."""
+        self.ensure_one()
+        contract = self.sudo()
+        if not contract.employee_id or not contract.date_start:
+            return 1
+        earlier = self.env["hr.contract"].sudo().search_count(
+            [
+                ("id", "!=", contract.id),
+                ("employee_id", "=", contract.employee_id.id),
+                ("company_id", "=", contract.company_id.id),
+                ("state", "in", ("open", "close")),
+                ("date_start", "<", contract.date_start),
+                ("date_end", "!=", False),
+                ("contract_type_id.l10n_vn_document_kind", "=", "labour"),
+            ]
+        )
+        return earlier + 1
+
+    def _l10n_vn_notice(self):
+        """The notice of article 13.2 (D60, Labour Code Art. 35.1)."""
+        self.ensure_one()
+        if not self.date_end:
+            return "45 ngày"
+        span = relativedelta(self.date_end + datetime.timedelta(days=1), self.date_start)
+        return "30 ngày" if span.years * 12 + span.months >= 12 else "03 ngày làm việc"
+
+    def _l10n_vn_root_department(self):
+        """The name of the top of the contract's department (D61)."""
+        self.ensure_one()
+        department = self.department_id or self.employee_id.department_id
+        if not department:
+            return ""
+        root_id = int(department.parent_path.split("/")[0]) if department.parent_path else department.id
+        return self.env["hr.department"].sudo().with_context(lang="vi_VN").browse(root_id).name or ""
+
+    def _l10n_vn_schedule_text(self, date):
+        """(schedule, rest): articles 6.1 and 6.2 from the contract's calendar (D64)."""
+        self.ensure_one()
+        calendar = self.sudo().resource_calendar_id
+        if not calendar:
+            return "", ""
+        if calendar.flexible_hours:
+            return (
+                f"theo thời gian làm việc linh hoạt, {_hours(calendar.hours_per_day)} giờ/ngày",
+                "",
+            )
+        week_type = str(self.env["resource.calendar.attendance"].get_week_type(date))
+        resource = self.employee_id.resource_id
+        days = []
+        for weekday in range(7):
+            work, breaks = [], []
+            for line in calendar.attendance_ids.sorted("hour_from"):
+                if (
+                    line.dayofweek != str(weekday)
+                    or line.display_type
+                    or (calendar.two_weeks_calendar and line.week_type != week_type)
+                    or (line.date_from and line.date_from > date)
+                    or (line.date_to and line.date_to < date)
+                    or (line.resource_id and line.resource_id != resource)
+                ):
+                    continue
+                target = breaks if line.day_period == "lunch" else work
+                target.append((line.hour_from, line.hour_to, line.day_period))
+            # a weekday with lunch lines only is a rest day (D64)
+            days.append((tuple(work), tuple(breaks) if work else ()))
+        runs = []
+        for weekday, key in enumerate(days):
+            if not key[0]:
+                continue
+            if runs and runs[-1][1] == weekday - 1 and runs[-1][2] == key:
+                runs[-1][1] = weekday
+            else:
+                runs.append([weekday, weekday, key])
+        if not runs:
+            return "", ""
+        parts, week = [], 0.0
+        for first, last, (work, breaks) in runs:
+            if last - first >= 2:
+                name = f"từ {WEEKDAYS[first]} đến {WEEKDAYS[last]}"
+            elif last > first:
+                name = f"{WEEKDAYS[first]} và {WEEKDAYS[last]}"
+            else:
+                name = WEEKDAYS[first]
+            shifts = len(work) > 1 and all(
+                work[index][1] == work[index + 1][0] for index in range(len(work) - 1)
+            )
+            if shifts:
+                text = (
+                    "làm việc theo ca: "
+                    + ", ".join(
+                        f"ca {index + 1} từ {_clock(start)} đến {_clock(end)}"
+                        for index, (start, end, _period) in enumerate(work)
+                    )
+                    + ", theo phân ca của Công ty"
+                )
+                day_hours, unit = max(end - start for start, end, _period in work), "ca"
+            else:
+                text = ", ".join(
+                    " ".join(
+                        part
+                        for part in (PERIODS.get(period, ""), f"từ {_clock(start)} đến {_clock(end)}")
+                        if part
+                    )
+                    for start, end, period in work
+                )
+                day_hours, unit = sum(end - start for start, end, _period in work), "ngày"
+            week += day_hours * (last - first + 1)
+            pause = ""
+            if breaks:
+                pause = (
+                    "; nghỉ giữa giờ "
+                    + ", ".join(f"từ {_clock(start)} đến {_clock(end)}" for start, end, _p in breaks)
+                    + ", không tính vào thời giờ làm việc"
+                )
+            parts.append((name, text, day_hours, unit, pause))
+        if len(parts) == 1:
+            name, text, day_hours, unit, pause = parts[0]
+            schedule = (
+                f"{name}; {text} ({_hours(day_hours)} giờ/{unit}, {_hours(week)} giờ/tuần){pause}"
+            )
+        else:
+            schedule = "; ".join(
+                f"{name}: {text} ({_hours(day_hours)} giờ/{unit}){pause}"
+                for name, text, day_hours, unit, pause in parts
+            ) + f"; tổng cộng {_hours(week)} giờ/tuần"
+        rest_days = [WEEKDAYS[weekday] for weekday, key in enumerate(days) if not key[0]]
+        if len(rest_days) > 1:
+            rest = ", ".join(rest_days[:-1]) + " và " + rest_days[-1]
+        else:
+            rest = rest_days[0] if rest_days else ""
+        return _capitalize(schedule), _capitalize(rest)
+
+    def _l10n_vn_insurance_terms(self, date, lines):
+        """The insurance base and the rates of article 8 (D66); "" for what cannot be read."""
+        self.ensure_one()
+        doc = self.env["l10n_vn.contract.document"]
+        amounts = [
+            self._l10n_vn_read_amount(line, date)[0]
+            for line in lines.filtered(lambda line: line.component_id.in_si_base)
+        ]
+        base_text = (
+            doc._money(sum(amounts)) if amounts and all(a is not None for a in amounts) else ""
+        )
+        participant = self.l10n_vn_participant_type_id
+        Param = self.env["base.time.parameter"].sudo()
+
+        def rate(codes):
+            if not codes:
+                return ""
+            try:
+                value = sum(Param._strict_get(code, date, self.company_id) for code in codes)
+            except UserError:
+                return ""
+            return _percent(value)
+
+        er_si = [
+            code
+            for code, fund in (
+                ("vn.rate.er.pension", participant.fund_pension),
+                ("vn.rate.er.sickness", participant.fund_sickness),
+                ("vn.rate.er.accident", participant.fund_accident),
+            )
+            if fund
+        ]
+        return {
+            "si_base_text": base_text,
+            "er_si": rate(er_si),
+            "er_hi": rate(["vn.rate.er.hi"] if participant.fund_hi else []),
+            "er_ui": rate(["vn.rate.er.ui"] if participant.fund_ui else []),
+            "ee_si": rate(["vn.rate.ee.si"] if participant.fund_pension else []),
+            "ee_hi": rate(["vn.rate.ee.hi"] if participant.fund_hi else []),
+            "ee_ui": rate(["vn.rate.ee.ui"] if participant.fund_ui else []),
+        }
+
     # ------------------------------------------------------------------ values
     def _l10n_vn_document_terms(self, date=None):
         """The terms the form prints, read live on ``date``, default the start (D4, D24)."""
@@ -353,6 +617,7 @@ class HrContract(models.Model):
         currency = contract.currency_id
 
         salary, allowances, supplements, variable, welfare = [], [], [], [], []
+        variable_rows = []
         lines = contract.l10n_vn_line_ids._l10n_vn_in_force(date).sorted(
             lambda line: (line.component_id.sequence, line.component_id.code)
         )
@@ -361,6 +626,13 @@ class HrContract(models.Model):
             mode = component.l10n_vn_contract_print
             if mode == "reference":
                 variable.append(component.name)
+                # its own sentence, else the pay regulation (D62)
+                variable_rows.append(
+                    {
+                        "name": component.name,
+                        "text": (component.l10n_vn_contract_text or "").strip() or VARIABLE_TEXT,
+                    }
+                )
                 continue
             if mode not in ("amount", "welfare"):
                 continue
@@ -375,6 +647,8 @@ class HrContract(models.Model):
                 "words": doc._words(amount) if amount else "",
                 "unit": "ngày" if component.proration == "per_day" else "tháng",
                 "probation": component.probation_applies,
+                # the apprenticeship form splits its pay by the SI base (D76)
+                "si": component.in_si_base,
             }
             if mode == "welfare":
                 welfare.append(row)
@@ -411,15 +685,13 @@ class HrContract(models.Model):
             }
 
         participant = contract.l10n_vn_participant_type_id
-        party_b = "NGƯỜI LAO ĐỘNG"
-        if kind == "training":
-            party_b = (
-                "NGƯỜI HỌC NGHỀ"
-                if contract.l10n_vn_training_kind == "apprenticeship"
-                else "NGƯỜI TẬP NGHỀ"
-            )
-        cost = contract.l10n_vn_training_cost
+        party_b = {"probation": "NGƯỜI THỬ VIỆC", "training": "NGƯỜI TẬP NGHỀ"}.get(
+            kind, "NGƯỜI LAO ĐỘNG"
+        )  # D72
+        instructor = contract.l10n_vn_instructor_id
         individual = contract.l10n_vn_individual_terms
+        previous = contract.l10n_vn_previous_contract_id
+        schedule, rest = contract._l10n_vn_schedule_text(date)
         return {
             "kind": kind,
             "title": TITLES[kind],
@@ -429,21 +701,40 @@ class HrContract(models.Model):
                 "length": contract._l10n_vn_length(contract.date_start, contract.date_end),
                 "date_start": doc._date(contract.date_start),
                 "date_end": doc._date(contract.date_end),
+                # step 4 (D58-D60)
+                "fixed_term_number": contract._l10n_vn_fixed_term_number(),
+                "notice": contract._l10n_vn_notice(),
+                "previous": {
+                    "number": previous.l10n_vn_number or "",
+                    "date_end": doc._date(previous.date_end),
+                }
+                if previous
+                else None,
             },
             "probation": probation,
             "job": contract.job_id.name or "",
+            "department": contract._l10n_vn_root_department(),
             "workplace": doc._address(contract.l10n_vn_work_address_id),
             "salary": salary,
             "allowances": allowances,
             "supplements": supplements,
             "variable": variable,
+            # step 4 (D62, D63): the points of clause 3.3 are the supplements, then the
+            # variable rows, then piece pay
+            "variable_rows": variable_rows,
+            "variable_point": POINTS[len(supplements)] if variable_rows else None,
+            "piece_pay": contract.l10n_vn_piece_pay,
+            "piece_point": POINTS[len(supplements) + len(variable_rows)],
             "welfare": welfare,
             "paid_by_transfer": participant.paid_by_transfer,
             "payment_text": (
-                "chuyển khoản vào tài khoản ngân hàng mang tên Bên B"
+                "trả qua tài khoản ngân hàng mang tên Bên B do Bên B đăng ký với Công ty. "
+                "Bên A chịu các khoản phí liên quan đến việc mở tài khoản và chuyển tiền lương"
                 if participant.paid_by_transfer
-                else "tiền mặt"
+                else "trả bằng tiền mặt"
             ),
+            "hours": {"schedule": schedule, "rest": rest},
+            "insurance": contract._l10n_vn_insurance_terms(date, lines),
             "insured": any(
                 participant[name]
                 for name in (
@@ -454,12 +745,15 @@ class HrContract(models.Model):
                     "fund_ui",
                 )
             ),
+            # form 06: the instructor and the term in days (D76-D78)
             "training": {
-                "kind_text": TRAINING_KINDS.get(contract.l10n_vn_training_kind, "tập nghề"),
-                "commitment_months": contract.l10n_vn_commitment_months or 0,
-                "cost_text": doc._money(cost) if cost else "",
-                "cost_words": doc._words(cost) if cost else "",
-                "cost_items": contract.l10n_vn_training_cost_items or "",
+                "instructor": instructor.name or "",
+                "instructor_title": instructor.job_id.with_context(lang="vi_VN").name
+                or instructor.job_title
+                or "",
+                "days": (contract.date_end - contract.date_start).days + 1
+                if contract.date_end
+                else None,
             },
             "individual_terms_body": None if is_html_empty(individual) else str(individual),
         }
@@ -492,12 +786,10 @@ class HrContract(models.Model):
         return raw
 
     def _l10n_vn_article_numbers(self, terms):
-        """(extra articles, the individual terms' number or None, closing number) (D17)."""
+        """{extra, termination, individual, closing} (D17; D67 for the labour form)."""
         kind = terms["kind"]
         wording = self.env["l10n_vn.contract.wording"]._for_company(self.sudo().company_id)
-        number = FIXED_ARTICLES[kind] + (
-            1 if kind == "training" and terms["training"]["commitment_months"] else 0
-        )
+        number = FIXED_ARTICLES[kind]
         extra_articles = []
         for article in wording.article_ids.filtered(
             lambda article: article.active and article.kind == kind
@@ -506,11 +798,49 @@ class HrContract(models.Model):
             extra_articles.append(
                 {"number": number, "title": article.title, "body": article.body}
             )
+        termination = None
+        if kind == "labour":
+            # termination, then Thỏa thuận khác always, then the closing article (D67)
+            number += 1
+            termination = number
         individual_number = None
-        if terms.get("individual_terms_body"):
+        if kind == "labour" or terms.get("individual_terms_body"):
             number += 1
             individual_number = number
-        return extra_articles, individual_number, number + 1
+        return {
+            "extra": extra_articles,
+            "termination": termination,
+            "individual": individual_number,
+            "closing": number + 1,
+        }
+
+    @api.model
+    def _l10n_vn_terms_defaults(self, terms):
+        """Fill the keys step 4 added, for snapshots approved before it (D70); in place."""
+        terms["term"] = dict(terms.get("term") or {})
+        for key, value in (("fixed_term_number", None), ("notice", ""), ("previous", None)):
+            terms["term"].setdefault(key, value)
+        terms.setdefault("department", "")
+        supplements = terms.get("supplements") or []
+        rows = terms.setdefault(
+            "variable_rows",
+            [{"name": name, "text": VARIABLE_TEXT} for name in terms.get("variable") or []],
+        )
+        terms.setdefault("variable_point", POINTS[len(supplements)] if rows else None)
+        terms.setdefault("piece_pay", False)
+        terms.setdefault("piece_point", POINTS[len(supplements) + len(rows)])
+        terms.setdefault("hours", {"schedule": "", "rest": ""})
+        terms.setdefault("insurance", {})
+        terms.setdefault("training", {})
+        # form 06 article 3 splits the pay by the SI base (D76)
+        salary = terms.get("salary") or []
+        terms["training_base_rows"] = [row for row in salary if row.get("si")]
+        terms["training_other_rows"] = (
+            [row for row in salary if not row.get("si")]
+            + (terms.get("allowances") or [])
+            + supplements
+        )
+        return terms
 
     def _l10n_vn_document_values(self, terms=None):
         """Everything the forms print (D8, D25); ``terms`` given by an annex (D46)."""
@@ -553,15 +883,16 @@ class HrContract(models.Model):
             current_address = ""
 
         wording = self.env["l10n_vn.contract.wording"]._for_company(company)
-        extra_articles, individual_number, closing_number = contract._l10n_vn_article_numbers(
-            terms
-        )
+        contract._l10n_vn_terms_defaults(terms)
+        numbers = contract._l10n_vn_article_numbers(terms)
         individual_terms = None
-        if individual_number:
-            # sanitized when saved on the contract (D25)
+        if numbers["individual"]:
+            # sanitized when saved on the contract (D25); on the labour form the article
+            # is always there, with "Không." when empty (D67)
+            body = terms.get("individual_terms_body")
             individual_terms = {
-                "number": individual_number,
-                "body": Markup(terms["individual_terms_body"]),
+                "number": numbers["individual"],
+                "body": Markup(body) if body else None,
             }
         return dict(
             terms,
@@ -590,9 +921,10 @@ class HrContract(models.Model):
                 "email": employee.private_email or "",
             },
             wording=wording,
-            extra_articles=extra_articles,
+            extra_articles=numbers["extra"],
             individual_terms=individual_terms,
-            closing_number=closing_number,
+            termination_number=numbers["termination"],
+            closing_number=numbers["closing"],
             number=version_zero.number or "",
             draft=not contract.l10n_vn_approved,
         )
@@ -647,6 +979,14 @@ class HrContract(models.Model):
         after_end = contract.date_end and contract.date_end + datetime.timedelta(days=1)
         if kind == "labour" and after_end and after_end > start + relativedelta(months=36):
             problems.append(_("A fixed-term labour contract lasts at most 36 months."))
+        if kind == "labour" and contract.date_end and contract._l10n_vn_fixed_term_number() >= 3:
+            # the third must be indefinite (D58)
+            problems.append(
+                _(
+                    "A third fixed-term labour contract must be indefinite "
+                    "(Labour Code Art. 20.2c)."
+                )
+            )
         if kind == "training" and after_end and after_end > start + relativedelta(months=3):
             problems.append(_("A training contract lasts at most 3 months."))
         return problems
@@ -793,16 +1133,18 @@ class HrContract(models.Model):
         for group, number in sorted(articles.items(), key=lambda item: item[1]):
             if GROUP_KEYS[group](old) != GROUP_KEYS[group](new):
                 title = ARTICLE_TITLES.get((kind, number))
-                if kind == "training" and group == "salary":
-                    title = "Tiền lương trong thời gian " + new["training"]["kind_text"]
                 changes.append(
                     {"group": group, "number": number, "title": title, "action": "modify"}
                 )
         old_body, new_body = old.get("individual_terms_body"), new.get("individual_terms_body")
         if (old_body or None) != (new_body or None):
             source = old if old_body else new
-            number = self._l10n_vn_article_numbers(source)[1]
-            action = "modify" if old_body and new_body else ("remove" if old_body else "add")
+            number = self._l10n_vn_article_numbers(source)["individual"]
+            if kind == "labour":
+                # the article is always there: a change is a modification (D68)
+                action = "modify"
+            else:
+                action = "modify" if old_body and new_body else ("remove" if old_body else "add")
             changes.append(
                 {
                     "group": "individual",
@@ -813,8 +1155,8 @@ class HrContract(models.Model):
             )
         return changes
 
-    def _l10n_vn_amend(self, date, reason):
-        """Open an amendment from ``date`` (D39), as superuser."""
+    def _l10n_vn_amend(self, date, reason, legal_basis=False):
+        """Open an amendment from ``date`` (D39), as superuser; ``legal_basis`` (D81)."""
         self.ensure_one()
         self._l10n_vn_check_manager()
         _ = self.env._
@@ -851,6 +1193,7 @@ class HrContract(models.Model):
                 "state": "draft",
                 "effective_date": date,
                 "reason": reason,
+                "legal_basis": legal_basis or False,
                 "terms": {"raw_before": contract._l10n_vn_document_raw()},
             }
         )
@@ -1007,6 +1350,9 @@ class HrContract(models.Model):
             "l10n_vn_probation_form": "none",
             "trial_date_end": False,
             "l10n_vn_line_ids": [],
+            # core does not copy the calendar; the new contract names this one (D59)
+            "resource_calendar_id": contract.resource_calendar_id.id,
+            "l10n_vn_previous_contract_id": contract.id,
         }
         participant = contract_type.sudo().l10n_vn_participant_type_id
         if participant:
@@ -1069,12 +1415,6 @@ class HrContract(models.Model):
                     new, old = str(new or ""), str(old or "")
                 if new != old:
                     changed.append(name)
-            if contract.l10n_vn_amendment_id and "l10n_vn_commitment_months" in vals:
-                # a repayment article is added or removed only with a new contract (D40)
-                if bool(vals["l10n_vn_commitment_months"]) != bool(
-                    contract.l10n_vn_commitment_months
-                ):
-                    changed.append("l10n_vn_commitment_months")
             if "date_end" in vals and contract.date_end:
                 new_end = fields.Date.to_date(vals["date_end"])
                 if not new_end or new_end > contract.date_end:

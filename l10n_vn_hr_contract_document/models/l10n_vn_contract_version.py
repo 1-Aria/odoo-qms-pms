@@ -29,6 +29,8 @@ class L10nVnContractVersion(models.Model):
         default="draft",
     )
     reason = fields.Char()
+    # step 6 (D81): the annex's own legal basis, e.g. the minimum-wage decree
+    legal_basis = fields.Char(string="Legal Basis")
     terms = fields.Json()
     approved_by = fields.Many2one("res.users")
     approved_at = fields.Datetime()
@@ -67,6 +69,7 @@ class L10nVnContractVersion(models.Model):
             contract_sign_date=doc._date(contract.l10n_vn_sign_date),
             effective_date=doc._date(version.effective_date),
             changes=version.terms.get("changes") or [],
+            legal_basis=version.legal_basis or "",
             draft=False,
         )
 

@@ -13,7 +13,8 @@
                      t-att-data-oe-lang="o.env.context.get('lang')">
                     <div class="page">
                         <t t-call="l10n_vn_hr_contract_document.doc_header">
-                            <t t-set="bases" t-value="['Căn cứ Bộ luật Lao động số 45/2019/QH14 ngày 20 tháng 11 năm 2019;', 'Căn cứ Hợp đồng ' + v['form_name'] + ' số ' + v['contract_number'] + ' ký ngày ' + (v['contract_sign_date'] or '..........') + ';', 'Căn cứ thỏa thuận của hai bên,']"/>
+                            <!-- the Labour Code, the annex's own legal basis, the contract, the agreement (D82) -->
+                            <t t-set="bases" t-value="['Căn cứ Bộ luật Lao động số 45/2019/QH14 ngày 20 tháng 11 năm 2019;'] + ([v['legal_basis']] if v.get('legal_basis') else []) + ['Căn cứ Hợp đồng ' + v['form_name'] + ' số ' + v['contract_number'] + ' ký ngày ' + (v['contract_sign_date'] or '..........') + ';', 'Căn cứ thỏa thuận của hai bên,']"/>
                         </t>
                         <p>Hai bên thỏa thuận sửa đổi, bổ sung Hợp đồng số <t t-out="v['contract_number']"/> như sau:</p>
 
@@ -52,8 +53,10 @@
         <t t-elif="group == 'salary' and v['kind'] == 'probation'" t-call="l10n_vn_hr_contract_document.body_probation_salary"/>
         <t t-elif="group == 'salary'" t-call="l10n_vn_hr_contract_document.body_training_salary"/>
         <t t-elif="group == 'bonus'" t-call="l10n_vn_hr_contract_document.body_labour_bonus"/>
+        <t t-elif="group == 'hours' and v['kind'] == 'labour'" t-call="l10n_vn_hr_contract_document.body_labour_hours"/>
+        <t t-elif="group == 'hours'" t-call="l10n_vn_hr_contract_document.body_trial_hours"/>
         <t t-elif="group == 'insurance'" t-call="l10n_vn_hr_contract_document.body_labour_insurance"/>
-        <t t-elif="group == 'training'" t-call="l10n_vn_hr_contract_document.body_training_commitment"/>
+        <t t-elif="group == 'training'" t-call="l10n_vn_hr_contract_document.body_training_2"/>
         <t t-elif="group == 'individual'" t-call="l10n_vn_hr_contract_document.body_individual"/>
     </template>
 </odoo>

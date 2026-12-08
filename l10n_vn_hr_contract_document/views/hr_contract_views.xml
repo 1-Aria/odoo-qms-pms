@@ -74,14 +74,13 @@
                             <field name="l10n_vn_document_kind"/>
                             <field name="l10n_vn_work_address_id"/>
                             <field name="l10n_vn_sign_date"/>
+                            <field name="l10n_vn_piece_pay"/>
+                            <field name="l10n_vn_previous_contract_id"/>
                         </group>
                         <group name="l10n_vn_training"
                                string="Training"
                                invisible="l10n_vn_document_kind != 'training'">
-                            <field name="l10n_vn_training_kind"/>
-                            <field name="l10n_vn_commitment_months"/>
-                            <field name="l10n_vn_training_cost"/>
-                            <field name="l10n_vn_training_cost_items"/>
+                            <field name="l10n_vn_instructor_id"/>
                         </group>
                     </group>
                     <group name="l10n_vn_individual_terms" string="Individual Terms">
@@ -99,6 +98,7 @@
                             <field name="number"/>
                             <field name="effective_date"/>
                             <field name="reason"/>
+                            <field name="legal_basis" optional="hide"/>
                             <field name="state"/>
                             <field name="approved_by"/>
                             <field name="approved_at"/>

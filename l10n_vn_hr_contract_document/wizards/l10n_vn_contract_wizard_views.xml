@@ -9,6 +9,7 @@
                     <field name="contract_id" readonly="1"/>
                     <field name="effective_date"/>
                     <field name="reason"/>
+                    <field name="legal_basis"/>
                 </group>
                 <footer>
                     <button name="action_open_amendment" type="object" string="Open Amendment" class="btn-primary"/>
@@ -26,6 +27,7 @@
                 <group>
                     <field name="date"/>
                     <field name="reason"/>
+                    <field name="legal_basis"/>
                     <field name="contract_ids" widget="many2many_tags"/>
                 </group>
                 <field name="line_ids" readonly="1">

@@ -41,11 +41,16 @@ class TestDocumentArticles(ContractDocumentCase):
             [(a["number"], a["title"]) for a in values["extra_articles"]],
             [(12, "Bảo mật thông tin"), (13, "Đồng phục")],
         )
-        self.assertEqual(values["closing_number"], 14)
+        # the labour form: termination, Thỏa thuận khác always, then the closing (D67)
+        self.assertEqual(values["termination_number"], 14)
+        self.assertEqual(values["individual_terms"]["number"], 15)
+        self.assertEqual(values["closing_number"], 16)
         html = self._html(contract)
         self.assertIn("Điều 12. Bảo mật thông tin", html)
         self.assertIn("Nội dung Bảo mật thông tin", html)
-        self.assertIn("Điều 14. Điều khoản thi hành", html)
+        self.assertIn("Điều 14. Chấm dứt hợp đồng lao động", html)
+        self.assertIn("Điều 15. Thỏa thuận khác", html)
+        self.assertIn("Điều 16. Giải quyết tranh chấp và điều khoản thi hành", html)
 
     def test_extra_articles_by_form(self):
         self._article("probation", "Bảo mật thông tin")
@@ -55,14 +60,15 @@ class TestDocumentArticles(ContractDocumentCase):
             "probation", date_end=D(2026, 12, 1), l10n_vn_probation_job="college"
         )
         html = self._html(probation)
-        self.assertIn("Điều 7. Bảo mật thông tin", html)
-        self.assertIn("Điều 8. Điều khoản thi hành", html)
+        # form 05: articles 1-7 fixed (D74)
+        self.assertIn("Điều 8. Bảo mật thông tin", html)
+        self.assertIn("Điều 9. Điều khoản thi hành", html)
 
     def test_inactive_article_not_printed(self):
         self._article("labour", "Đồng phục", active=False)
         values = self._doc_contract("labour")._l10n_vn_document_values()
         self.assertEqual(values["extra_articles"], [])
-        self.assertEqual(values["closing_number"], 12)
+        self.assertEqual(values["closing_number"], 14)
 
     def test_individual_terms(self):
         self._article("labour", "Đồng phục")
@@ -70,26 +76,28 @@ class TestDocumentArticles(ContractDocumentCase):
             "labour", l10n_vn_individual_terms="<p>Bên B được bố trí xe đưa đón.</p>"
         )
         values = contract._l10n_vn_document_values()
-        self.assertEqual(values["individual_terms"]["number"], 13)
-        self.assertEqual(values["closing_number"], 14)
+        self.assertEqual(values["individual_terms"]["number"], 14)
+        self.assertEqual(values["closing_number"], 15)
         html = self._html(contract)
-        self.assertIn("Điều 13. Thỏa thuận khác", html)
+        self.assertIn("Điều 14. Thỏa thuận khác", html)
         self.assertIn("Bên B được bố trí xe đưa đón.", html)
+        # on the labour form the article stays, with "Không." (D67)
         contract.l10n_vn_individual_terms = "<p><br></p>"
         values = contract._l10n_vn_document_values()
-        self.assertIsNone(values["individual_terms"])
-        self.assertEqual(values["closing_number"], 13)
+        self.assertEqual(values["individual_terms"]["number"], 14)
+        self.assertIsNone(values["individual_terms"]["body"])
+        self.assertEqual(values["closing_number"], 15)
+        self.assertIn("Không.", self._html(contract))
 
-    def test_training_articles_after_repayment(self):
+    def test_training_articles_after_fixed(self):
         self._article("training", "Nội quy tập nghề")
-        contract = self._doc_contract(
-            "training", date_end=D(2027, 1, 31), l10n_vn_commitment_months=6
-        )
+        contract = self._doc_contract("training", date_end=D(2027, 1, 31))
         values = contract._l10n_vn_document_values()
+        # form 06: articles 1-7 fixed, no commitment article (D74, D78)
         self.assertEqual(values["extra_articles"][0]["number"], 8)
         self.assertEqual(values["closing_number"], 9)
         html = self._html(contract)
-        self.assertIn("Điều 7. Cam kết làm việc và hoàn trả chi phí đào tạo", html)
+        self.assertIn("Điều 7. Đánh giá tay nghề và kết thúc tập nghề", html)
         self.assertIn("Điều 8. Nội quy tập nghề", html)
         self.assertIn("Điều 9. Điều khoản thi hành", html)
 
@@ -104,4 +112,4 @@ class TestDocumentArticles(ContractDocumentCase):
         self._article("labour", "Đồng phục", company=other)
         values = self._doc_contract("labour")._l10n_vn_document_values()
         self.assertEqual(values["extra_articles"], [])
-        self.assertEqual(values["closing_number"], 12)
+        self.assertEqual(values["closing_number"], 14)

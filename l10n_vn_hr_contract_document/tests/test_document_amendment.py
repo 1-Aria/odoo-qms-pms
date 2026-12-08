@@ -125,7 +125,8 @@ class TestDocumentAmendment(ContractDocumentCase):
         self.assertEqual(version.number, "01/0001/2026/HĐLĐ-TC")
         self.assertEqual(
             [(change["group"], change["number"]) for change in version.terms["changes"]],
-            [("salary", 3)],
+            # the insurance base follows the base salary (D68)
+            [("salary", 3), ("insurance", 8)],
         )
         self.assertEqual(contract.l10n_vn_version_id, version)
         self.assertFalse(contract.l10n_vn_amendment_id)
@@ -186,7 +187,8 @@ class TestDocumentAmendment(ContractDocumentCase):
         annex = self._html(ANNEX_REPORT, version)
         self.assertIn("Sửa đổi Điều 2", annex)
         self.assertIn("Line Leader", annex)
-        self.assertIn("Bổ sung Điều 12. Thỏa thuận khác", annex)
+        # on the labour form Thỏa thuận khác always exists: a modification (D68)
+        self.assertIn("Sửa đổi Điều 13 (Thỏa thuận khác)", annex)
         self.assertIn("Xe đưa đón.", annex)
 
     def test_annex_needs_payroll_group(self):

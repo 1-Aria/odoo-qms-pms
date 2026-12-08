@@ -32,6 +32,12 @@ class L10nVnPayrollComponent(models.Model):
         store=True,
         readonly=False,
     )
+    # step 4 (D62): Vietnamese contract text, not translated
+    l10n_vn_contract_text = fields.Text(
+        string="Contract Text",
+        help="What the labour contract says after this component's name in article 3.3, when "
+        "it prints by reference. Empty: according to the pay regulation.",
+    )
 
     @api.depends("kind", "legal_nature", "variable")
     def _compute_l10n_vn_contract_print(self):

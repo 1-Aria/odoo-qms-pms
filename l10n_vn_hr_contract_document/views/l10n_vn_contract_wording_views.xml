@@ -21,12 +21,13 @@
                         <field name="duties"/>
                         <field name="payday"/>
                     </group>
+                    <group string="Bonuses (Art. 4.1)">
+                        <field name="bonus" nolabel="1" colspan="2"/>
+                    </group>
                     <group string="Raises">
                         <field name="raises" nolabel="1" colspan="2"/>
                     </group>
-                    <group string="Working and Rest Time">
-                        <field name="hours" nolabel="1" colspan="2"/>
-                    </group>
+
                     <group string="Protective Equipment">
                         <field name="equipment" nolabel="1" colspan="2"/>
                     </group>
@@ -36,10 +37,24 @@
                     <group string="Employer's Rights and Duties">
                         <field name="employer_rights" nolabel="1" colspan="2"/>
                     </group>
-                    <group string="Training: Content">
+                    <separator string="Probation contract"/>
+                    <group string="Equipment and Safety (Art. 5)">
+                        <field name="probation_equipment" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Rights and Duties (Art. 6)">
+                        <field name="probation_rights" nolabel="1" colspan="2"/>
+                    </group>
+                    <separator string="Apprenticeship contract"/>
+                    <group string="Content (Art. 2.2)">
                         <field name="training_content" nolabel="1" colspan="2"/>
                     </group>
-                    <group string="Training: Evaluation and End">
+                    <group string="Equipment and Safety (Art. 5)">
+                        <field name="training_equipment" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Rights and Duties (Art. 6)">
+                        <field name="training_rights" nolabel="1" colspan="2"/>
+                    </group>
+                    <group string="Assessment and End (Art. 7)">
                         <field name="training_evaluation" nolabel="1" colspan="2"/>
                     </group>
                     <group string="Extra Articles">

@@ -7,6 +7,7 @@ GROUP_LABELS = {
     "work": "work",
     "salary": "salary",
     "bonus": "bonus and welfare",
+    "hours": "working time",
     "insurance": "insurance",
     "training": "training",
     "individual": "individual terms",
@@ -21,6 +22,10 @@ class L10nVnContractAnnexBatchWizard(models.TransientModel):
 
     date = fields.Date(required=True)
     reason = fields.Char(required=True, default="Điều chỉnh tiền lương")
+    legal_basis = fields.Char(
+        string="Legal Basis",
+        help="A line printed among the annex's legal bases, as typed, e.g. Căn cứ Nghị định số 399/2026/NĐ-CP … ;",
+    )
     contract_ids = fields.Many2many("hr.contract", string="Contracts")
     line_ids = fields.One2many(
         "l10n_vn.contract.annex.batch.line", "wizard_id", string="Contracts with Changes"
@@ -81,7 +86,7 @@ class L10nVnContractAnnexBatchWizard(models.TransientModel):
         for line in self.line_ids:
             try:
                 with self.env.cr.savepoint():
-                    line.contract_id._l10n_vn_amend(self.date, self.reason)
+                    line.contract_id._l10n_vn_amend(self.date, self.reason, self.legal_basis)
                     line.contract_id._l10n_vn_approve_amendment_one()
             except (UserError, ValidationError) as error:
                 failures.append(f"{line.contract_id.name}: {error.args[0]}")

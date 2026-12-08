@@ -60,7 +60,7 @@
                 <td><t t-if="c['phone']" t-out="c['phone']"/><span t-else="" class="o_dots"/></td>
                 <td class="o_label"><t t-if="c['email']">Email:</t></td>
                 <td><t t-if="c['email']" t-out="c['email']"/></td></tr>
-            <tr><td class="o_label">Người đại diện:</td>
+            <tr><td class="o_label">Người giao kết hợp đồng:</td>
                 <td>Ông/Bà <t t-if="c['rep_name']" t-out="c['rep_name']"/><span t-else="" class="o_dots"/></td>
                 <td class="o_label">Chức danh:</td>
                 <td><t t-if="c['rep_title']" t-out="c['rep_title']"/><span t-else="" class="o_dots"/></td></tr>
@@ -75,7 +75,7 @@
             <tr><td class="o_label">Ngày sinh:</td>
                 <td><t t-if="e['birthday']" t-out="e['birthday']"/><span t-else="" class="o_dots"/></td>
                 <td class="o_label">Quốc tịch:</td><td t-out="e['nationality']"/></tr>
-            <tr><td class="o_label">Số CCCD:</td>
+            <tr><td class="o_label">Số thẻ Căn cước/Căn cước công dân:</td>
                 <td><t t-if="e['personal_id']" t-out="e['personal_id']"/><span t-else="" class="o_dots"/></td>
                 <td class="o_label">Ngày cấp:</td>
                 <td><t t-if="e['id_issue_date']" t-out="e['id_issue_date']"/><span t-else="" class="o_dots"/></td></tr>
@@ -83,10 +83,11 @@
                 <td colspan="3"><t t-if="e['id_issue_place']" t-out="e['id_issue_place']"/><span t-else="" class="o_dots"/></td></tr>
             <tr><td class="o_label">Nơi thường trú:</td>
                 <td colspan="3"><t t-if="e['permanent_address']" t-out="e['permanent_address']"/><span t-else="" class="o_dots"/></td></tr>
-            <tr t-if="e['current_address']"><td class="o_label">Nơi ở hiện tại:</td>
-                <td colspan="3" t-out="e['current_address']"/></tr>
-            <tr t-if="e['phone'] or e['email']"><td class="o_label">Điện thoại:</td>
-                <td t-out="e['phone']"/>
+            <!-- always printed: the current address, else the permanent one (D56) -->
+            <tr><td class="o_label">Nơi ở hiện tại:</td>
+                <td colspan="3"><t t-if="e['current_address'] or e['permanent_address']" t-out="e['current_address'] or e['permanent_address']"/><span t-else="" class="o_dots"/></td></tr>
+            <tr><td class="o_label">Điện thoại:</td>
+                <td><t t-if="e['phone']" t-out="e['phone']"/><span t-else="" class="o_dots"/></td>
                 <td class="o_label"><t t-if="e['email']">Email:</t></td>
                 <td t-out="e['email']"/></tr>
         </table>
@@ -94,12 +95,8 @@
 
     <template id="doc_closing">
         <p class="o_article">Điều <t t-out="article"/>. Điều khoản thi hành</p>
-        <p>1. Những vấn đề không ghi trong hợp đồng này thực hiện theo Nội quy lao động, các quy chế của
-            Công ty, thỏa ước lao động tập thể (nếu có) và quy định của pháp luật.</p>
-        <p>2. Phụ lục hợp đồng do hai bên ký kết là một bộ phận của hợp đồng này và có hiệu lực như hợp
-            đồng này.</p>
-        <p>3. Hợp đồng này được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản, và có
-            hiệu lực từ ngày <t t-out="v['term']['date_start']"/>.</p>
+        <p>1. Những vấn đề không ghi trong hợp đồng này thực hiện theo Nội quy lao động, các quy chế của Công ty và quy định của pháp luật.</p>
+        <p>2. Hợp đồng này được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản, và có hiệu lực từ ngày <t t-out="v['term']['date_start']"/>.</p>
         <t t-call="l10n_vn_hr_contract_document.doc_signatures"/>
     </template>
 
@@ -108,6 +105,11 @@
         <t t-foreach="v['extra_articles']" t-as="article">
             <p class="o_article">Điều <t t-out="article['number']"/>. <t t-out="article['title']"/></p>
             <div class="o_clause" t-out="article['body']"/>
+        </t>
+        <!-- the labour form's termination article follows the extra articles (D67) -->
+        <t t-if="v.get('termination_number')">
+            <p class="o_article">Điều <t t-out="v['termination_number']"/>. Chấm dứt hợp đồng lao động</p>
+            <t t-call="l10n_vn_hr_contract_document.body_labour_termination"/>
         </t>
         <t t-if="v['individual_terms']">
             <p class="o_article">Điều <t t-out="v['individual_terms']['number']"/>. Thỏa thuận khác</p>
@@ -119,9 +121,11 @@
          annex prints the ones it changes. Each reads `v`. -->
     <template id="body_work">
         <t t-set="w" t-value="v['wording']"/>
-        <p>1. Chức danh công việc: <t t-if="v['job']" t-out="v['job']"/><span t-else="" class="o_dots"/>.</p>
+        <t t-set="labour" t-value="v['kind'] == 'labour'"/>
+        <p>1. Chức danh công việc<t t-if="v['kind'] == 'probation'"> thử việc</t>: <t t-if="v['job']" t-out="v['job']"/><span t-else="" class="o_dots"/>; bộ phận: <t t-if="v.get('department')" t-out="v['department']"/><span t-else="" class="o_dots"/>.</p>
         <p>2. Công việc phải làm: <t t-out="w.duties"/></p>
         <p>3. Địa điểm làm việc: <t t-if="v['workplace']" t-out="v['workplace']"/><span t-else="" class="o_dots"/>.</p>
+        <p t-if="labour">4. Bên A được tạm thời chuyển Bên B làm công việc khác so với hợp đồng này trong các trường hợp và theo điều kiện quy định tại Điều 29 Bộ luật Lao động và Nội quy lao động của Công ty.</p>
     </template>
 
     <template id="body_labour_salary">
@@ -136,16 +140,24 @@
         </t>
         <p>2. Phụ cấp lương: <t t-if="not v['allowances']">Không.</t></p>
         <p t-foreach="v['allowances']" t-as="row" class="o_indent">- <t t-call="l10n_vn_hr_contract_document.amount_row"/>.</p>
-        <p>3. Các khoản bổ sung khác: <t t-if="not v['supplements'] and not v['variable']">Không.</t></p>
-        <p t-foreach="v['supplements']" t-as="row" class="o_indent">- <t t-call="l10n_vn_hr_contract_document.amount_row"/>.</p>
-        <p t-foreach="v['variable']" t-as="name" class="o_indent">- <t t-out="name"/>: trả theo năng suất, kết quả thực hiện công việc của Bên B, theo Quy chế trả lương của Công ty.</p>
-        <p>4. Tiền lương làm thêm giờ, làm việc vào ban đêm: theo quy định của Bộ luật Lao động.</p>
-        <p>5. Hình thức trả lương: <t t-out="v['payment_text']"/>.</p>
-        <p>6. Kỳ hạn trả lương: <t t-out="w.payday"/></p>
+        <!-- the points of 3.3: supplements, variable rows, piece pay (D63) -->
+        <t t-set="points" t-value="'abcdefghijklmnopqrstuvwxyz'"/>
+        <t t-set="n_supplements" t-value="len(v['supplements'])"/>
+        <p>3. Các khoản bổ sung khác<t t-if="not v['supplements']"> (không xác định trước mức tiền cụ thể)</t>:
+            <t t-if="not v['supplements'] and not v['variable_rows'] and not v['piece_pay']">Không.</t></p>
+        <p t-foreach="v['supplements']" t-as="row" class="o_indent"><t t-out="points[row_index]"/>) <t t-call="l10n_vn_hr_contract_document.amount_row"/>.</p>
+        <p t-foreach="v['variable_rows']" t-as="row" class="o_indent"><t t-out="points[n_supplements + row_index]"/>) <t t-out="row['name']"/>: <t t-out="row['text']"/></p>
+        <p t-if="v['piece_pay']" class="o_indent"><t t-out="v['piece_point']"/>) Lương sản phẩm: trả theo số lượng sản phẩm đạt chất lượng và đơn giá sản phẩm, theo Quy chế trả lương của Công ty.</p>
+        <p>4. Hình thức trả lương: trả lương theo thời gian<t t-if="v['variable_rows']"> kết hợp với năng suất, kết quả thực hiện công việc</t><t t-if="v['piece_pay']"> và theo sản phẩm</t>; <t t-out="v['payment_text']"/>.</p>
+        <p>5. Kỳ hạn trả lương: <t t-out="w.payday"/></p>
+        <p>6. Tiền lương làm thêm giờ, làm việc vào ban đêm: trả theo Điều 98 Bộ luật Lao động, tính trên mức lương tại khoản 1<t t-if="v['variable_rows']"> và <t t-out="', '.join(v['variable'])"/> thực tế được hưởng trong tháng tại điểm <t t-out="v['variable_point']"/> khoản 3</t> Điều này.</p>
+        <p>7. Trường hợp mức lương tối thiểu vùng do Chính phủ quy định được điều chỉnh cao hơn mức lương tại khoản 1 Điều này, mức lương của Bên B được điều chỉnh tối thiểu bằng mức lương tối thiểu vùng mới kể từ ngày quy định đó có hiệu lực; hai bên ký phụ lục hợp đồng để ghi nhận mức lương mới.</p>
+        <p>8. Bên A chỉ được khấu trừ tiền lương của Bên B để bồi thường thiệt hại do làm hư hỏng dụng cụ, thiết bị, tài sản của Bên A theo Điều 129 Bộ luật Lao động. Mức khấu trừ hằng tháng không quá 30% tiền lương thực trả hằng tháng của Bên B sau khi trích nộp các khoản bảo hiểm xã hội bắt buộc, bảo hiểm y tế, bảo hiểm thất nghiệp và thuế thu nhập cá nhân.</p>
     </template>
 
     <template id="body_labour_bonus">
-        <p>1. Tiền thưởng: theo Quy chế thưởng của Công ty, căn cứ kết quả sản xuất, kinh doanh và mức độ hoàn thành công việc của Bên B.</p>
+        <t t-set="w" t-value="v['wording']"/>
+        <div class="o_clause" t-out="w.bonus"/>
         <p>2. Phúc lợi và các khoản hỗ trợ khác: <t t-if="not v['welfare']">theo quy định của Công ty.</t></p>
         <t t-foreach="v['welfare']" t-as="row">
             <p class="o_indent">- <t t-if="row['amount_text']" t-call="l10n_vn_hr_contract_document.amount_row"/><t t-else=""><t t-out="row['name']"/>: theo quy định của Công ty</t>.</p>
@@ -153,68 +165,142 @@
     </template>
 
     <template id="body_labour_insurance">
-        <p t-if="v['insured']">Hai bên tham gia bảo hiểm xã hội bắt buộc, bảo hiểm y tế và bảo hiểm thất nghiệp theo quy định của pháp luật về lao động, bảo hiểm xã hội, bảo hiểm y tế và bảo hiểm thất nghiệp. Phần đóng của Bên B được Bên A khấu trừ vào tiền lương hằng tháng.</p>
+        <t t-if="v['insured']">
+            <t t-set="ins" t-value="v['insurance']"/>
+            <p>1. Hai bên tham gia bảo hiểm xã hội bắt buộc, bảo hiểm y tế và bảo hiểm thất nghiệp theo quy định của pháp luật, kể từ ngày hợp đồng này có hiệu lực.</p>
+            <p>2. Tiền lương làm căn cứ đóng: <t t-if="ins.get('si_base_text')"><t t-out="ins['si_base_text']"/> đồng/tháng</t><span t-else="" class="o_dots"/>, gồm mức lương tại khoản 1 và phụ cấp lương tại khoản 2 Điều 3 (nếu có).</p>
+            <p>3. Tỷ lệ đóng theo quy định của pháp luật tại từng thời kỳ. <t t-if="v.get('effective_date')">Kể từ ngày <t t-out="v['effective_date']"/>:</t><t t-else="">Tại thời điểm giao kết hợp đồng:</t></p>
+            <p class="o_indent">a) Bên A đóng: bảo hiểm xã hội <t t-call="l10n_vn_hr_contract_document.rate"><t t-set="key" t-value="'er_si'"/></t>, bảo hiểm y tế <t t-call="l10n_vn_hr_contract_document.rate"><t t-set="key" t-value="'er_hi'"/></t>, bảo hiểm thất nghiệp <t t-call="l10n_vn_hr_contract_document.rate"><t t-set="key" t-value="'er_ui'"/></t>;</p>
+            <p class="o_indent">b) Bên B đóng: bảo hiểm xã hội <t t-call="l10n_vn_hr_contract_document.rate"><t t-set="key" t-value="'ee_si'"/></t>, bảo hiểm y tế <t t-call="l10n_vn_hr_contract_document.rate"><t t-set="key" t-value="'ee_hi'"/></t>, bảo hiểm thất nghiệp <t t-call="l10n_vn_hr_contract_document.rate"><t t-set="key" t-value="'ee_ui'"/></t>.</p>
+            <p>4. Phương thức đóng: hằng tháng. Phần đóng của Bên B được Bên A khấu trừ từ tiền lương hằng tháng và nộp cùng phần đóng của Bên A.</p>
+        </t>
         <p t-else="">Bên B không thuộc đối tượng tham gia bảo hiểm xã hội bắt buộc theo quy định của pháp luật.</p>
+    </template>
+
+    <!-- One printed rate of article 8: "17,5%", or dots (D66). -->
+    <template id="rate"><t t-if="ins.get(key)"><t t-out="ins[key]"/>%</t><span t-else="" class="o_dots o_short"/></template>
+
+    <!-- Article 6 of the labour form from the calendar (D64). -->
+    <template id="body_labour_hours">
+        <t t-set="hours" t-value="v['hours']"/>
+        <p>1. Thời giờ làm việc bình thường: <t t-if="hours.get('schedule')" t-out="hours['schedule']"/><span t-else="" class="o_dots"/>.</p>
+        <p>2. Nghỉ hằng tuần: <t t-if="hours.get('rest')" t-out="hours['rest']"/><span t-else="" class="o_dots"/>.</p>
+        <p>3. Làm thêm giờ: Bên A chỉ tổ chức làm thêm giờ khi có sự đồng ý của Bên B và bảo đảm số giờ làm thêm không vượt quá giới hạn quy định tại Điều 107 Bộ luật Lao động và Nội quy lao động của Công ty.</p>
+        <p>4. Nghỉ hằng năm: 12 ngày làm việc hưởng nguyên lương cho đủ 12 tháng làm việc; trường hợp làm việc chưa đủ 12 tháng thì số ngày nghỉ hằng năm tính theo tỷ lệ tương ứng với số tháng làm việc. Cứ đủ 05 năm làm việc cho Bên A, số ngày nghỉ hằng năm được tăng thêm 01 ngày.</p>
+        <p>5. Nghỉ lễ, tết, nghỉ việc riêng, nghỉ không hưởng lương và các chế độ đối với lao động nữ: theo quy định của Bộ luật Lao động và Nội quy lao động của Công ty.</p>
+    </template>
+
+    <!-- The labour form's termination article (D60, D67). -->
+    <template id="body_labour_termination">
+        <p>1. Hợp đồng này chấm dứt trong các trường hợp quy định tại Điều 34 Bộ luật Lao động.</p>
+        <p>2. Khi đơn phương chấm dứt hợp đồng, mỗi bên phải báo trước cho bên kia ít nhất <t t-if="v['term'].get('notice')" t-out="v['term']['notice']"/><span t-else="" class="o_dots o_short"/>, trừ các trường hợp không phải báo trước theo Điều 35 và Điều 36 Bộ luật Lao động.</p>
+        <p>3. Bên A thông báo bằng văn bản cho Bên B về việc chấm dứt hợp đồng theo Điều 45 Bộ luật Lao động. Việc thanh toán, trợ cấp và trách nhiệm của các bên khi chấm dứt hợp đồng thực hiện theo Điều 46, Điều 47 và Điều 48 Bộ luật Lao động.</p>
+    </template>
+
+    <!-- The labour form's closing article (form 01 article 15). -->
+    <template id="doc_closing_labour">
+        <p class="o_article">Điều <t t-out="v['closing_number']"/>. Giải quyết tranh chấp và điều khoản thi hành</p>
+        <p>1. Tranh chấp phát sinh từ hợp đồng này được giải quyết trước hết bằng thương lượng giữa hai bên. Trường hợp không thương lượng được, mỗi bên có quyền yêu cầu hòa giải viên lao động, Hội đồng trọng tài lao động hoặc Tòa án giải quyết theo quy định của pháp luật.</p>
+        <p>2. Những vấn đề không ghi trong hợp đồng này thực hiện theo Nội quy lao động, các quy chế của Công ty, thỏa ước lao động tập thể (nếu có) và quy định của pháp luật.</p>
+        <p>3. Phụ lục hợp đồng do hai bên ký kết là một bộ phận của hợp đồng này và có hiệu lực như hợp đồng này.</p>
+        <p>4. Hợp đồng này được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản, và có hiệu lực từ ngày <t t-out="v['term']['date_start']"/>.</p>
+        <t t-call="l10n_vn_hr_contract_document.doc_signatures"/>
     </template>
 
     <template id="body_probation_salary">
         <t t-set="w" t-value="v['wording']"/>
         <t t-set="p" t-value="v['probation']"/>
-        <p>1. Mức lương của công việc: <span t-if="not v['salary']" class="o_dots"/></p>
-        <p t-foreach="v['salary'] + v['allowances']" t-as="row" class="o_indent">- <t t-call="l10n_vn_hr_contract_document.amount_row"/>.</p>
-        <p>2. Tiền lương thử việc bằng <t t-if="p['rate'] is not None"><t t-out="p['rate']"/>%</t><span t-else="" class="o_dots o_short"/> mức lương của công việc, tức
-            <t t-if="p['amount_text']"><t t-out="p['amount_text']"/> đồng/tháng (Bằng chữ: <t t-out="p['words']"/>)</t><span t-else="" class="o_dots"/>.</p>
-        <p>3. Các khoản bổ sung khác: <t t-if="not v['variable']">Không.</t></p>
-        <p t-foreach="v['variable']" t-as="name" class="o_indent">- <t t-out="name"/>: theo Quy chế trả lương của Công ty.</p>
-        <p>4. Hình thức trả lương: <t t-out="v['payment_text']"/>. Kỳ hạn trả lương: <t t-out="w.payday"/></p>
+        <t t-set="points" t-value="'abcdefghijklmnopqrstuvwxyz'"/>
+        <t t-set="n_supplements" t-value="len(v['supplements'])"/>
+        <t t-set="rate"><t t-if="p and p['rate'] is not None"><t t-out="p['rate']"/>%</t><t t-else="">......%</t></t>
+        <!-- form 05 article 3 (D75) -->
+        <t t-if="len(v['salary']) == 1">
+            <p>1. Mức lương theo công việc hoặc chức danh của công việc thử việc:
+                <t t-call="l10n_vn_hr_contract_document.amount_row"><t t-set="row" t-value="v['salary'][0]"/><t t-set="with_name" t-value="False"/></t>.</p>
+        </t>
+        <t t-else="">
+            <p>1. Mức lương theo công việc hoặc chức danh của công việc thử việc: <span t-if="not v['salary']" class="o_dots"/></p>
+            <p t-foreach="v['salary']" t-as="row" class="o_indent">- <t t-call="l10n_vn_hr_contract_document.amount_row"/>.</p>
+        </t>
+        <p>2. Tiền lương thử việc: bằng <t t-out="rate"/> mức lương tại khoản 1 Điều này, tức <t t-if="p and p['amount_text']"><t t-out="p['amount_text']"/> đồng/tháng (Bằng chữ: <t t-out="p['words']"/>)</t><span t-else="" class="o_dots"/>, tính theo số ngày làm việc thực tế trong thời gian thử việc<t t-if="v['variable_rows']">; <t t-out="', '.join(v['variable'])"/> tại điểm <t t-out="v['variable_point']"/> khoản 4 Điều này được tính theo cùng tỷ lệ</t>.</p>
+        <p>3. Phụ cấp lương: <t t-if="not v['allowances']">Không.</t></p>
+        <p t-foreach="v['allowances']" t-as="row" class="o_indent">- <t t-call="l10n_vn_hr_contract_document.amount_row"/>.</p>
+        <p>4. Các khoản bổ sung khác<t t-if="not v['supplements']"> (không xác định trước mức tiền cụ thể)</t>:
+            <t t-if="not v['supplements'] and not v['variable_rows'] and not v['piece_pay']">Không.</t></p>
+        <p t-foreach="v['supplements']" t-as="row" class="o_indent"><t t-out="points[row_index]"/>) <t t-call="l10n_vn_hr_contract_document.amount_row"/>.</p>
+        <p t-foreach="v['variable_rows']" t-as="row" class="o_indent"><t t-out="points[n_supplements + row_index]"/>) <t t-out="row['name']"/>: <t t-out="row['text']"/></p>
+        <p t-if="v['piece_pay']" class="o_indent"><t t-out="v['piece_point']"/>) Lương sản phẩm: trả theo số lượng sản phẩm đạt chất lượng và đơn giá sản phẩm, theo Quy chế trả lương của Công ty.</p>
+        <p>5. Tiền lương làm thêm giờ, làm việc vào ban đêm: trả theo Điều 98 Bộ luật Lao động, tính trên tiền lương thử việc tại khoản 2<t t-if="v['variable_rows']"> và <t t-out="', '.join(v['variable'])"/> thực tế được hưởng tại điểm <t t-out="v['variable_point']"/> khoản 4</t> Điều này.</p>
+        <p>6. Hình thức trả lương: trả lương theo thời gian<t t-if="v['variable_rows']"> kết hợp với năng suất, kết quả thực hiện công việc</t><t t-if="v['piece_pay']"> và theo sản phẩm</t>; <t t-out="v['payment_text']"/>.</p>
+        <p>7. Kỳ hạn trả lương: <t t-out="w.payday"/> Trường hợp hợp đồng này chấm dứt do thử việc không đạt yêu cầu hoặc do một bên hủy bỏ, tiền lương được thanh toán theo Điều 48 Bộ luật Lao động.</p>
     </template>
 
     <template id="body_training_1">
         <t t-set="tr" t-value="v['training']"/>
-        <p>1. Hình thức: <t t-out="tr['kind_text']"/> để làm việc cho Bên A.</p>
-        <p>2. Nghề, công việc: <t t-if="v['job']" t-out="v['job']"/><span t-else="" class="o_dots"/>.</p>
-        <p>3. Thời gian: từ ngày <t t-out="v['term']['date_start']"/> đến hết ngày
+        <!-- form 06 article 1 (D71) -->
+        <p>1. Nghề, công việc tập nghề: <t t-if="v['job']" t-out="v['job']"/><span t-else="" class="o_dots"/>; bộ phận: <t t-if="v.get('department')" t-out="v['department']"/><span t-else="" class="o_dots"/>.</p>
+        <p>2. Thời hạn tập nghề: <t t-if="tr.get('days')"><t t-out="tr['days']"/> ngày</t><span t-else="" class="o_dots o_short"/>, từ ngày <t t-out="v['term']['date_start']"/> đến hết ngày
             <t t-if="v['term']['date_end']" t-out="v['term']['date_end']"/><span t-else="" class="o_dots o_short"/>.</p>
-        <p>4. Địa điểm: <t t-if="v['workplace']" t-out="v['workplace']"/><span t-else="" class="o_dots"/>.</p>
-        <p>5. Bên A không thu học phí của Bên B.</p>
+        <p>3. Địa điểm tập nghề: <t t-if="v['workplace']" t-out="v['workplace']"/><span t-else="" class="o_dots"/>.</p>
+        <p>4. Bên A không thu học phí và không thu bất kỳ khoản tiền nào của Bên B cho việc tập nghề.</p>
+    </template>
+
+    <!-- Form 06 article 2: the instructor and the content (D77). -->
+    <template id="body_training_2">
+        <t t-set="w" t-value="v['wording']"/>
+        <t t-set="tr" t-value="v['training']"/>
+        <p t-if="tr.get('instructor')">1. Bên B được hướng dẫn thực hành công việc nêu tại Điều 1 tại nơi làm việc, dưới sự hướng dẫn trực tiếp của Ông/Bà <t t-out="tr['instructor']"/><t t-if="tr.get('instructor_title')">, <t t-out="tr['instructor_title']"/></t>, hoặc người khác được Bên A phân công.</p>
+        <p t-else="">1. Bên B được hướng dẫn thực hành công việc nêu tại Điều 1 tại nơi làm việc, dưới sự hướng dẫn của người được Bên A phân công.</p>
+        <div class="o_clause" t-out="w.training_content"/>
+    </template>
+
+    <!-- Article 4 of forms 05 and 06 (D71). -->
+    <template id="body_trial_hours">
+        <t t-set="hours" t-value="v['hours']"/>
+        <p>1. Thời giờ <t t-if="v['kind'] == 'training'">tập nghề</t><t t-else="">làm việc</t> bình thường: <t t-if="hours.get('schedule')" t-out="hours['schedule']"/><span t-else="" class="o_dots"/>.</p>
+        <p>2. Nghỉ hằng tuần: <t t-if="hours.get('rest')" t-out="hours['rest']"/><span t-else="" class="o_dots"/>.</p>
+        <p>3. Làm thêm giờ: Bên A chỉ tổ chức làm thêm giờ khi có sự đồng ý của Bên B và bảo đảm số giờ làm thêm không vượt quá giới hạn quy định tại Điều 107 Bộ luật Lao động và Nội quy lao động của Công ty.</p>
+        <p>4. Nghỉ lễ, tết, nghỉ việc riêng và các chế độ đối với lao động nữ: theo quy định của Bộ luật Lao động và Nội quy lao động của Công ty.</p>
     </template>
 
     <template id="body_training_salary">
         <t t-set="w" t-value="v['wording']"/>
-        <p>Khi trực tiếp hoặc tham gia lao động, Bên B được trả:</p>
-        <p>1. <span t-if="not v['salary']" class="o_dots"/></p>
-        <p t-foreach="v['salary']" t-as="row" class="o_indent">- <t t-call="l10n_vn_hr_contract_document.amount_row"/>, tính theo số ngày làm việc thực tế trong tháng.</p>
-        <p>2. Các khoản bổ sung khác: <t t-if="not v['variable']">Không.</t></p>
-        <p t-foreach="v['variable']" t-as="name" class="o_indent">- <t t-out="name"/>: theo Quy chế trả lương của Công ty.</p>
-        <p>3. Hình thức trả lương: <t t-out="v['payment_text']"/>. Kỳ hạn trả lương: <t t-out="w.payday"/></p>
+        <t t-set="points" t-value="'abcdefghijklmnopqrstuvwxyz'"/>
+        <!-- form 06 article 3 (D76): the SI base, then the other amounts, bonuses, variable pay, piece pay -->
+        <t t-set="base_rows" t-value="v['training_base_rows']"/>
+        <t t-set="other_rows" t-value="v['training_other_rows']"/>
+        <t t-set="n_fixed" t-value="(1 if base_rows else 0) + len(other_rows)"/>
+        <p>1. Khi trực tiếp hoặc tham gia lao động, Bên B được trả:</p>
+        <t t-if="base_rows">
+            <p class="o_indent">a) Mức lương: <t t-foreach="base_rows" t-as="row"><t t-if="not row_first">; </t><t t-call="l10n_vn_hr_contract_document.amount_row"><t t-set="with_name" t-value="False"/></t></t>, tính theo số ngày hưởng lương thực tế trong tháng;</p>
+        </t>
+        <p t-foreach="other_rows" t-as="row" class="o_indent"><t t-out="points[(1 if base_rows else 0) + row_index]"/>) <t t-call="l10n_vn_hr_contract_document.amount_row"/>, tính theo số ngày tập nghề thực tế trong tháng;</p>
+        <p class="o_indent"><t t-out="points[n_fixed]"/>) Tiền thưởng: theo Quy chế thưởng của Công ty.</p>
+        <p t-foreach="v['variable_rows']" t-as="row" class="o_indent"><t t-out="points[n_fixed + 1 + row_index]"/>) <t t-out="row['name']"/>: <t t-out="row['text']"/></p>
+        <p t-if="v['piece_pay']" class="o_indent"><t t-out="points[n_fixed + 1 + len(v['variable_rows'])]"/>) Lương sản phẩm: trả theo số lượng sản phẩm đạt chất lượng và đơn giá sản phẩm, theo Quy chế trả lương của Công ty.</p>
+        <p>2. Tiền lương làm thêm giờ, làm việc vào ban đêm: trả theo Điều 98 Bộ luật Lao động, tính trên các khoản tại <t t-if="n_fixed &gt; 1">điểm a và điểm b</t><t t-else="">điểm a</t> khoản 1 Điều này.</p>
+        <p>3. Hình thức trả lương: trả lương theo thời gian kết hợp với kết quả thực hiện công việc<t t-if="v['piece_pay']"> và theo sản phẩm</t>; <t t-out="v['payment_text']"/>.</p>
+        <p>4. Kỳ hạn trả lương: <t t-out="w.payday"/></p>
     </template>
 
-    <template id="body_training_commitment">
-        <t t-set="tr" t-value="v['training']"/>
-            <p>1. Sau khi giao kết hợp đồng lao động theo Điều 6, Bên B cam kết làm việc cho Bên A ít nhất <t t-out="tr['commitment_months']"/> tháng.</p>
-            <p>2. Chi phí đào tạo Bên A bỏ ra cho Bên B là
-                <t t-if="tr['cost_text']"><t t-out="tr['cost_text']"/> đồng (Bằng chữ: <t t-out="tr['cost_words']"/>)</t><span t-else="" class="o_dots"/>,
-                gồm: <t t-if="tr['cost_items']" t-out="tr['cost_items']"/><span t-else="" class="o_dots"/>.</p>
-            <p>3. Trường hợp Bên B đơn phương chấm dứt hợp đồng lao động trái pháp luật hoặc tự ý nghỉ việc trước khi hết thời gian cam kết, Bên B hoàn trả chi phí đào tạo tương ứng với thời gian cam kết còn lại. Khoản hoàn trả không khấu trừ vào tiền lương.</p>
-    </template>
 
     <template id="body_individual">
-        <div class="o_clause" t-out="v['individual_terms']['body']"/>
+        <div t-if="v['individual_terms']['body']" class="o_clause" t-out="v['individual_terms']['body']"/>
+        <p t-else="">Không.</p>
     </template>
 
     <template id="doc_signatures">
         <table class="o_signatures">
             <tr>
                 <td>
-                    <div><strong>BÊN B</strong></div>
-                    <div><strong t-out="v['party_b']"/></div>
+                    <div><strong>BÊN B — <t t-out="v['party_b']"/></strong></div>
                     <div class="o_italic">(Ký, ghi rõ họ tên)</div>
                     <div class="o_signature_space"/>
                     <div><strong t-out="v['employee']['name']"/></div>
                 </td>
                 <td>
-                    <div><strong>BÊN A</strong></div>
-                    <div><strong t-out="(v['company']['rep_title'] or 'NGƯỜI SỬ DỤNG LAO ĐỘNG').upper()"/></div>
+                    <div><strong>BÊN A — NGƯỜI SỬ DỤNG LAO ĐỘNG</strong></div>
+                    <div><strong t-out="(v['company']['rep_title'] or '').upper()"/></div>
                     <div class="o_italic">(Ký, ghi rõ họ tên, đóng dấu)</div>
                     <div class="o_signature_space"/>
                     <div><strong t-out="v['company']['rep_name']"/></div>
@@ -225,30 +311,39 @@
 
     <template id="form_labour">
         <t t-call="l10n_vn_hr_contract_document.doc_header">
-            <t t-set="bases" t-value="['Căn cứ Bộ luật Lao động số 45/2019/QH14 ngày 20 tháng 11 năm 2019 và các văn bản hướng dẫn thi hành;', 'Căn cứ nhu cầu và năng lực của hai bên,']"/>
+            <t t-set="bases" t-value="['Căn cứ Bộ luật Lao động số 45/2019/QH14 ngày 20 tháng 11 năm 2019;', 'Căn cứ Nghị định số 145/2020/NĐ-CP ngày 14 tháng 12 năm 2020 của Chính phủ quy định chi tiết và hướng dẫn thi hành một số điều của Bộ luật Lao động về điều kiện lao động và quan hệ lao động;', 'Căn cứ Thông tư số 10/2020/TT-BLĐTBXH ngày 12 tháng 11 năm 2020 của Bộ trưởng Bộ Lao động – Thương binh và Xã hội quy định chi tiết một số nội dung của Bộ luật Lao động;', 'Căn cứ nhu cầu và năng lực của hai bên,']"/>
         </t>
         <t t-set="w" t-value="v['wording']"/>
         <t t-set="p" t-value="v['probation']"/>
+        <t t-set="term" t-value="v['term']"/>
         <p>Hai bên thỏa thuận giao kết hợp đồng lao động và cam kết thực hiện đúng các điều khoản sau đây:</p>
 
+        <!-- forms 01 and 02: article 1 (D55, D58-D59) -->
         <p class="o_article">Điều 1. Loại hợp đồng, thời hạn hợp đồng và thử việc</p>
-        <p>1. Loại hợp đồng:
-            <t t-if="v['term']['fixed']">Hợp đồng lao động xác định thời hạn <t t-out="v['term']['length']"/>.</t>
-            <t t-else="">Hợp đồng lao động không xác định thời hạn.</t></p>
-        <p>2. Thời hạn hợp đồng:
-            <t t-if="v['term']['fixed']">từ ngày <t t-out="v['term']['date_start']"/> đến hết ngày <t t-out="v['term']['date_end']"/>.</t>
-            <t t-else="">bắt đầu từ ngày <t t-out="v['term']['date_start']"/>.</t></p>
+        <t t-if="term['fixed']">
+            <p>1. Loại hợp đồng: Hợp đồng lao động xác định thời hạn <t t-out="term['length']"/>; là hợp đồng lao động xác định thời hạn giao kết lần thứ <t t-if="term.get('fixed_term_number')" t-out="term['fixed_term_number']"/><span t-else="" class="o_dots o_short"/> giữa hai bên.</p>
+            <p>2. Thời hạn hợp đồng: từ ngày <t t-out="term['date_start']"/> đến hết ngày <t t-out="term['date_end']"/>.</p>
+        </t>
+        <t t-else="">
+            <p>1. Loại hợp đồng: Hợp đồng lao động không xác định thời hạn.</p>
+            <p>2. Thời điểm bắt đầu thực hiện hợp đồng: từ ngày <t t-out="term['date_start']"/>.</p>
+            <p t-if="term.get('previous')" class="o_indent">Hợp đồng này được giao kết tiếp theo Hợp đồng lao động số <t t-if="term['previous']['number']" t-out="term['previous']['number']"/><span t-else="" class="o_dots"/> hết hạn ngày <t t-out="term['previous']['date_end']"/> giữa hai bên; thời gian làm việc của Bên B được tính liên tục.</p>
+        </t>
         <t t-if="p">
             <p>3. Thử việc:</p>
             <p class="o_indent">a) Thời gian thử việc:
                 <t t-if="p['length']" t-out="p['length']"/><span t-else="" class="o_dots o_short"/>,
-                từ ngày <t t-out="v['term']['date_start']"/> đến hết ngày
+                từ ngày <t t-out="term['date_start']"/> đến hết ngày
                 <t t-if="p['date_end']" t-out="p['date_end']"/><span t-else="" class="o_dots o_short"/>.</p>
-            <p class="o_indent">b) Tiền lương thử việc bằng <t t-if="p['rate'] is not None"><t t-out="p['rate']"/>%</t><span t-else="" class="o_dots o_short"/> mức lương của công việc quy định tại Điều 3.</p>
+            <t t-set="rate"><t t-if="p['rate'] is not None"><t t-out="p['rate']"/>%</t><t t-else="">......%</t></t>
+            <p class="o_indent">b) Tiền lương thử việc: bằng <t t-out="rate"/> mức lương quy định tại khoản 1 Điều 3<t t-if="v['variable_rows']"> và <t t-out="rate"/> <t t-out="', '.join(v['variable'])"/> quy định tại điểm <t t-out="v['variable_point']"/> khoản 3 Điều 3</t> của hợp đồng này; các khoản khác được trả như thời gian làm việc chính thức.</p>
             <p class="o_indent">c) Trong thời gian thử việc, mỗi bên có quyền hủy bỏ hợp đồng này mà không cần báo trước và không phải bồi thường.</p>
-            <p class="o_indent">d) Khi kết thúc thời gian thử việc, Bên A thông báo kết quả thử việc cho Bên B. Trường hợp đạt yêu cầu, hai bên tiếp tục thực hiện hợp đồng này; trường hợp không đạt yêu cầu, hợp đồng này chấm dứt.</p>
+            <p class="o_indent">d) Khi kết thúc thời gian thử việc, Bên A thông báo kết quả thử việc cho Bên B. Trường hợp thử việc đạt yêu cầu, hai bên tiếp tục thực hiện hợp đồng này; trường hợp không đạt yêu cầu, hợp đồng này chấm dứt.</p>
         </t>
-        <p t-else="">3. Thử việc: Không áp dụng.</p>
+        <t t-else="">
+            <p>3. Thử việc:</p>
+            <p class="o_indent">Không áp dụng.</p>
+        </t>
 
         <p class="o_article">Điều 2. Công việc và địa điểm làm việc</p>
         <t t-call="l10n_vn_hr_contract_document.body_work"/>
@@ -263,16 +358,16 @@
         <div class="o_clause" t-out="w.raises"/>
 
         <p class="o_article">Điều 6. Thời giờ làm việc, thời giờ nghỉ ngơi</p>
-        <div class="o_clause" t-out="w.hours"/>
+        <t t-call="l10n_vn_hr_contract_document.body_labour_hours"/>
 
-        <p class="o_article">Điều 7. Trang bị bảo hộ lao động</p>
+        <p class="o_article">Điều 7. Trang bị bảo hộ lao động; an toàn, vệ sinh lao động</p>
         <div class="o_clause" t-out="w.equipment"/>
 
         <p class="o_article">Điều 8. Bảo hiểm xã hội, bảo hiểm y tế, bảo hiểm thất nghiệp</p>
         <t t-call="l10n_vn_hr_contract_document.body_labour_insurance"/>
 
         <p class="o_article">Điều 9. Đào tạo, bồi dưỡng, nâng cao trình độ, kỹ năng nghề</p>
-        <p>Bên A đào tạo, bồi dưỡng Bên B theo yêu cầu công việc. Bên B tham gia đầy đủ các chương trình do Bên A tổ chức. Khi Bên B được đào tạo bằng kinh phí của Bên A, hai bên ký hợp đồng đào tạo nghề theo Điều 62 Bộ luật Lao động.</p>
+        <p>Bên A đào tạo, bồi dưỡng Bên B theo yêu cầu công việc. Bên B tham gia đầy đủ các chương trình do Bên A tổ chức. Trường hợp Bên B được đào tạo nâng cao trình độ, kỹ năng nghề hoặc đào tạo lại bằng kinh phí của Bên A, hai bên ký hợp đồng đào tạo nghề theo Điều 62 Bộ luật Lao động.</p>
 
         <p class="o_article">Điều 10. Quyền và nghĩa vụ của Bên B</p>
         <div class="o_clause" t-out="w.employee_rights"/>
@@ -280,42 +375,43 @@
         <p class="o_article">Điều 11. Quyền và nghĩa vụ của Bên A</p>
         <div class="o_clause" t-out="w.employer_rights"/>
 
+        <!-- extra articles, termination, Thỏa thuận khác always, closing (D67) -->
         <t t-call="l10n_vn_hr_contract_document.doc_extra"/>
-        <t t-call="l10n_vn_hr_contract_document.doc_closing">
-            <t t-set="article" t-value="v['closing_number']"/>
-        </t>
+        <t t-call="l10n_vn_hr_contract_document.doc_closing_labour"/>
     </template>
 
     <template id="form_probation">
         <t t-call="l10n_vn_hr_contract_document.doc_header">
-            <t t-set="bases" t-value="['Căn cứ Bộ luật Lao động số 45/2019/QH14 ngày 20 tháng 11 năm 2019 và các văn bản hướng dẫn thi hành;', 'Căn cứ nhu cầu và năng lực của hai bên,']"/>
+            <t t-set="bases" t-value="['Căn cứ Bộ luật Lao động số 45/2019/QH14 ngày 20 tháng 11 năm 2019;', 'Căn cứ Nghị định số 145/2020/NĐ-CP ngày 14 tháng 12 năm 2020 của Chính phủ quy định chi tiết và hướng dẫn thi hành một số điều của Bộ luật Lao động về điều kiện lao động và quan hệ lao động;', 'Căn cứ nhu cầu và năng lực của hai bên,']"/>
         </t>
         <t t-set="w" t-value="v['wording']"/>
         <t t-set="p" t-value="v['probation']"/>
         <p>Hai bên thỏa thuận giao kết hợp đồng thử việc với các điều khoản sau đây:</p>
 
-        <p class="o_article">Điều 1. Thời gian thử việc</p>
-        <p>Từ ngày <t t-out="v['term']['date_start']"/> đến hết ngày
-            <t t-if="p['date_end']" t-out="p['date_end']"/><span t-else="" class="o_dots o_short"/>
-            (<t t-if="p['length']" t-out="p['length']"/><span t-else="" class="o_dots o_short"/>),
-            đối với công việc <t t-if="v['job']" t-out="v['job']"/><span t-else="" class="o_dots"/>, thuộc nhóm
-            <t t-if="p['job']" t-out="p['job']"/><span t-else="" class="o_dots"/>. Thời gian thử việc không vượt quá thời gian tối đa quy định tại Điều 25 Bộ luật Lao động đối với công việc này.</p>
-
-        <p class="o_article">Điều 2. Công việc và địa điểm làm việc</p>
+        <!-- form 05 (D71) -->
+        <p class="o_article">Điều 1. Công việc và địa điểm làm việc</p>
         <t t-call="l10n_vn_hr_contract_document.body_work"/>
+
+        <p class="o_article">Điều 2. Thời gian thử việc</p>
+        <p>Thời gian thử việc: <t t-if="p and p['length']" t-out="p['length']"/><span t-else="" class="o_dots o_short"/>, từ ngày <t t-out="v['term']['date_start']"/> đến hết ngày <t t-if="p and p['date_end']" t-out="p['date_end']"/><span t-else="" class="o_dots o_short"/>.</p>
 
         <p class="o_article">Điều 3. Tiền lương thử việc</p>
         <t t-call="l10n_vn_hr_contract_document.body_probation_salary"/>
 
         <p class="o_article">Điều 4. Thời giờ làm việc, thời giờ nghỉ ngơi</p>
-        <div class="o_clause" t-out="w.hours"/>
+        <t t-call="l10n_vn_hr_contract_document.body_trial_hours"/>
 
-        <p class="o_article">Điều 5. Trang bị bảo hộ lao động</p>
-        <div class="o_clause" t-out="w.equipment"/>
+        <p class="o_article">Điều 5. Trang bị bảo hộ lao động; an toàn, vệ sinh lao động</p>
+        <div class="o_clause" t-out="w.probation_equipment"/>
 
-        <p class="o_article">Điều 6. Kết thúc thời gian thử việc</p>
+        <p class="o_article">Điều 6. Quyền và nghĩa vụ của hai bên</p>
+        <div class="o_clause" t-out="w.probation_rights"/>
+
+        <p class="o_article">Điều 7. Kết thúc thời gian thử việc</p>
         <p>1. Trong thời gian thử việc, mỗi bên có quyền hủy bỏ hợp đồng này mà không cần báo trước và không phải bồi thường.</p>
-        <p>2. Khi kết thúc thời gian thử việc, Bên A thông báo kết quả thử việc cho Bên B. Trường hợp đạt yêu cầu, hai bên giao kết hợp đồng lao động; trường hợp không đạt yêu cầu, hợp đồng này chấm dứt.</p>
+        <p>2. Khi kết thúc thời gian thử việc, Bên A thông báo kết quả thử việc cho Bên B bằng văn bản.</p>
+        <p>3. Trường hợp thử việc đạt yêu cầu, hai bên giao kết hợp đồng lao động đối với công việc tại Điều 1, với mức lương không thấp hơn mức lương tại khoản 1 Điều 3 của hợp đồng này; Bên B không phải thử việc lại đối với công việc này. Thời gian thử việc được tính là thời gian làm việc để tính số ngày nghỉ hằng năm theo quy định của pháp luật.</p>
+        <p>4. Trường hợp thử việc không đạt yêu cầu, hợp đồng này chấm dứt kể từ ngày kết thúc thời gian thử việc.</p>
 
         <t t-call="l10n_vn_hr_contract_document.doc_extra"/>
         <t t-call="l10n_vn_hr_contract_document.doc_closing">
@@ -325,34 +421,33 @@
 
     <template id="form_training">
         <t t-call="l10n_vn_hr_contract_document.doc_header">
-            <t t-set="bases" t-value="['Căn cứ Bộ luật Lao động số 45/2019/QH14 ngày 20 tháng 11 năm 2019, Điều 61;', 'Căn cứ nhu cầu và khả năng của hai bên,']"/>
+            <!-- form 06's line naming Law 124/2025/QH15 is left out until the law is confirmed (D73) -->
+            <t t-set="bases" t-value="['Căn cứ Bộ luật Lao động số 45/2019/QH14 ngày 20 tháng 11 năm 2019;', 'Căn cứ nhu cầu và khả năng của hai bên,']"/>
         </t>
         <t t-set="w" t-value="v['wording']"/>
-        <t t-set="tr" t-value="v['training']"/>
-        <p>Hai bên thỏa thuận giao kết hợp đồng đào tạo với các điều khoản sau đây:</p>
+        <p>Hai bên thỏa thuận giao kết hợp đồng tập nghề với các điều khoản sau đây:</p>
 
-        <p class="o_article">Điều 1. Nghề, công việc đào tạo; thời gian và địa điểm</p>
+        <!-- form 06 (D71) -->
+        <p class="o_article">Điều 1. Nghề, công việc tập nghề; thời hạn và địa điểm</p>
         <t t-call="l10n_vn_hr_contract_document.body_training_1"/>
 
-        <p class="o_article">Điều 2. Nội dung và tổ chức đào tạo</p>
-        <div class="o_clause" t-out="w.training_content"/>
+        <p class="o_article">Điều 2. Nội dung và tổ chức tập nghề</p>
+        <t t-call="l10n_vn_hr_contract_document.body_training_2"/>
 
-        <p class="o_article">Điều 3. Tiền lương trong thời gian <t t-out="tr['kind_text']"/></p>
+        <p class="o_article">Điều 3. Tiền lương trong thời gian tập nghề</p>
         <t t-call="l10n_vn_hr_contract_document.body_training_salary"/>
 
-        <p class="o_article">Điều 4. Thời giờ học nghề, tập nghề và nghỉ ngơi</p>
-        <div class="o_clause" t-out="w.hours"/>
+        <p class="o_article">Điều 4. Thời giờ tập nghề, thời giờ nghỉ ngơi</p>
+        <t t-call="l10n_vn_hr_contract_document.body_trial_hours"/>
 
-        <p class="o_article">Điều 5. Trang bị bảo hộ lao động</p>
-        <div class="o_clause" t-out="w.equipment"/>
+        <p class="o_article">Điều 5. Trang bị bảo hộ lao động; an toàn, vệ sinh lao động</p>
+        <div class="o_clause" t-out="w.training_equipment"/>
 
-        <p class="o_article">Điều 6. Đánh giá và kết thúc</p>
+        <p class="o_article">Điều 6. Quyền và nghĩa vụ của hai bên</p>
+        <div class="o_clause" t-out="w.training_rights"/>
+
+        <p class="o_article">Điều 7. Đánh giá tay nghề và kết thúc tập nghề</p>
         <div class="o_clause" t-out="w.training_evaluation"/>
-
-        <t t-if="tr['commitment_months']">
-            <p class="o_article">Điều 7. Cam kết làm việc và hoàn trả chi phí đào tạo</p>
-            <t t-call="l10n_vn_hr_contract_document.body_training_commitment"/>
-        </t>
 
         <t t-call="l10n_vn_hr_contract_document.doc_extra"/>
         <t t-call="l10n_vn_hr_contract_document.doc_closing">

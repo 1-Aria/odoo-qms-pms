@@ -7,3 +7,5 @@ from . import test_document_approval
 from . import test_document_lock
 from . import test_document_amendment
 from . import test_document_next
+from . import test_document_forms
+from . import test_document_trial_forms
