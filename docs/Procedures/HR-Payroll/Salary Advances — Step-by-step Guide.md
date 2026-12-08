@@ -48,7 +48,8 @@ You should see: the lines *Approved*. Refused, with the names, for lines above t
 ### 1.3 Pay (O)
 
 1. The batch → **Create Payment List**.
-2. The payment list opens: **Transfer File** for the bank, **Print Cash List** for cash.
+2. The payment list opens: *Action* → **Export Excel** → **Template** *Bank Transfer (Agribank)* → **Export** for the
+   bank (open the file in Excel and save it once before uploading); **Print Cash List** for cash.
 3. After paying: **Mark Transfers as Paid** and **Mark Cash as Paid**, with the **Payment Date**.
 
 You should see: the advances *Paid*, each with its **Payment Date**. Transfers are posted in accounting.

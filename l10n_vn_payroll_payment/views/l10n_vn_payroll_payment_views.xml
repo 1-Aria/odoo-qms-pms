@@ -30,14 +30,6 @@
             <form create="0">
                 <header>
                     <button
-                        name="action_transfer_file"
-                        type="object"
-                        string="Transfer File"
-                        class="oe_highlight"
-                        invisible="amount_transfer == 0"
-                        groups="payroll.group_payroll_user"
-                    />
-                    <button
                         name="action_print_cash_list"
                         type="object"
                         string="Print Cash List"

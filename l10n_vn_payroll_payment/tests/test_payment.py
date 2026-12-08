@@ -8,6 +8,7 @@ from openpyxl import load_workbook
 from odoo import fields
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
+from odoo.tools.safe_eval import safe_eval
 
 from odoo.addons.l10n_vn_payroll.tests.common import D
 
@@ -43,6 +44,18 @@ class TestPayment(AdvanceCase):
     def _line_of(self, payment, employee):
         return payment.line_ids.filtered(lambda l: l.employee_id == employee)
 
+    def _export(self, xmlid, payment):
+        """The workbook a template makes for the list, as the Export Excel wizard does (D30)."""
+        template = self.env.ref(xmlid)
+        out_file, _name = self.env["xlsx.export"].export_xlsx(
+            template, payment._name, payment.ids
+        )
+        if isinstance(out_file, str):
+            out_file = out_file.encode()
+        # an .xlsx file is a zip archive ("PK"); anything else came base64-encoded
+        content = out_file if out_file[:2] == b"PK" else base64.decodebytes(out_file)
+        return load_workbook(io.BytesIO(content))
+
     # ------------------------------------------------------------------ run lists (D20)
     def test_run_list_at_approval(self):
         run = self._approved_run()
@@ -69,47 +82,54 @@ class TestPayment(AdvanceCase):
         # the cash line keeps the account, for the cash list (D28)
         self.assertEqual(payment.line_ids.bank_account_id, self.bao.bank_account_id)
 
-    # ------------------------------------------------------------------ the transfer file (D23)
-    def test_transfer_file(self):
+    # ------------------------------------------------------------------ the files (D29, D30)
+    def test_method_lines(self):
+        """What every payment file reads: transfer lines and cash lines apart (D30)."""
         self._casual(self.bao_contract)
         run = self._approved_run_noted()
         payment = run.l10n_vn_payment_ids
-        payment.date = D(2026, 11, 10)
-        action = self._as(self.officer)["l10n_vn.payroll.payment"].browse(
-            payment.id
-        ).action_transfer_file()
-        self.assertEqual(action["type"], "ir.actions.act_url")
-        attachment = self.env["ir.attachment"].search(
-            [("res_model", "=", payment._name), ("res_id", "=", payment.id)]
-        )
-        self.assertEqual(len(attachment), 1)
-        # the layout is the database's template (D29): check the content, not the cells
-        workbook = load_workbook(io.BytesIO(base64.b64decode(attachment.datas)))
-        values = {
-            str(cell.value)
-            for sheet in workbook.worksheets
-            for row in sheet.iter_rows()
-            for cell in row
-            if cell.value not in (None, "")
-        }
         alice_line = self._line_of(payment, self.alice)
-        self.assertIn(self.alice.bank_account_id.acc_number, values)
-        self.assertTrue(
-            {str(alice_line.amount), str(int(alice_line.amount))} & values,
-            "Alice's amount is in the file",
-        )
-        # Bao is paid in cash: not in the file
-        self.assertNotIn(self.bao.bank_account_id.acc_number, values)
+        bao_line = self._line_of(payment, self.bao)
+        self.assertEqual(payment.transfer_line_ids, alice_line)
+        self.assertEqual(payment.cash_line_ids, bao_line)
+        self.assertEqual(alice_line.number, 1)
+        self.assertEqual(bao_line.number, 1)
+        self.assertEqual(payment.amount_transfer, alice_line.amount)
+        self.assertEqual(payment.amount_cash, bao_line.amount)
 
-    def test_transfer_file_needs_bank(self):
-        run = self._approved_run()
+    def test_cash_file(self):
+        self._casual(self.bao_contract)
+        run = self._approved_run_noted()
         payment = run.l10n_vn_payment_ids
-        self._line_of(payment, self.alice).bank_account_id = False
-        with self.assertRaises(UserError) as caught:
-            self._as(self.officer)["l10n_vn.payroll.payment"].browse(
-                payment.id
-            ).action_transfer_file()
-        self.assertIn(self.alice.name, str(caught.exception))
+        bao_line = self._line_of(payment, self.bao)
+        sheet = self._export("l10n_vn_payroll_payment.xlsx_cash_file", payment).active
+        self.assertEqual(sheet["A2"].value, 1)
+        self.assertEqual(sheet["C2"].value, self.bao.name)
+        self.assertEqual(sheet["E2"].value, self.bao.bank_account_id.acc_number)
+        self.assertEqual(sheet["G2"].value, int(round(bao_line.amount)))
+        self.assertIsInstance(sheet["G2"].value, int)
+        # excel_import_export writes the total row as "=sum(...)"; Excel reads either case
+        self.assertEqual(sheet["G3"].value.upper(), "=SUM(G2:G2)")
+        # Alice is paid by transfer: not in the cash file
+        names = {cell.value for row in sheet.iter_rows() for cell in row}
+        self.assertNotIn(self.alice.name, names)
+
+    def test_export_action(self):
+        run = self._approved_run_noted()
+        payment = run.l10n_vn_payment_ids
+        action = self.env.ref("l10n_vn_payroll_payment.action_export_excel")
+        self.assertEqual(action.binding_model_id.model, payment._name)
+        context = dict(
+            safe_eval(action.context), active_model=payment._name, active_ids=payment.ids
+        )
+        Wizard = self._as(self.officer)["export.xlsx.wizard"].with_context(**context)
+        offered = Wizard.env["xlsx.template"].search(context["template_domain"])
+        cash_file = self.env.ref("l10n_vn_payroll_payment.xlsx_cash_file")
+        self.assertIn(cash_file, offered)
+        wizard = Wizard.create({"template_id": cash_file.id})
+        wizard.action_export()
+        self.assertEqual(wizard.state, "get")
+        self.assertTrue(wizard.data)
 
     # ------------------------------------------------------------------ paying (D25)
     def test_mark_paid_by_method(self):

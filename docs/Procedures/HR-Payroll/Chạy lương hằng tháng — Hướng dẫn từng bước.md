@@ -214,8 +214,9 @@ Bị từ chối khi người duyệt cũng là người đã tính bảng lươ
 ## 12. Chi trả (O)
 
 1. Trên bảng lương: **Payment List**.
-2. **Transfer File**: file chuyển khoản cho ngân hàng (mỗi khoản chuyển khoản một dòng, số tiền sau khi trừ tạm ứng).
-   Tải lên ngân hàng.
+2. *Action* → **Export Excel** → **Template** *Bank Transfer (Agribank)* → **Export** → tải file về: file chuyển
+   khoản cho ngân hàng (mỗi khoản chuyển khoản một dòng, số tiền sau khi trừ tạm ứng). Mở bằng Excel và lưu lại một
+   lần, rồi tải lên ngân hàng. Mẫu *Cash File* cho danh sách chi tiền mặt dạng Excel.
 3. **Print Cash List**: danh sách chi tiền mặt, có cột để từng nhân viên ký nhận.
 4. Sau khi ngân hàng đã chuyển: **Mark Transfers as Paid** → kiểm tra **Payment Date** → xác nhận.
 5. Sau khi đã phát tiền mặt: **Mark Cash as Paid** → ngày chi → xác nhận. Muốn đánh dấu một phần danh sách trước: xóa

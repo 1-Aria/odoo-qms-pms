@@ -213,7 +213,9 @@ Refused when the Approver also calculated the run, or an error remains.
 ## 12. Pay (O)
 
 1. On the run: **Payment List**.
-2. **Transfer File**: the bank file (one line per bank transfer, the amount after advances). Upload it to the bank.
+2. *Action* → **Export Excel** → **Template** *Bank Transfer (Agribank)* → **Export** → the file: the bank file (one
+   line per bank transfer, the amount after advances). Open it in Excel and save it once, then upload it to the bank.
+   The template *Cash File* gives the cash payments as Excel.
 3. **Print Cash List**: the list of cash payments, with a column for each employee's signature.
 4. After the bank has paid: **Mark Transfers as Paid** → check the **Payment Date** → confirm.
 5. After the cash is handed out: **Mark Cash as Paid** → the payment date → confirm. To pay part of the list first,

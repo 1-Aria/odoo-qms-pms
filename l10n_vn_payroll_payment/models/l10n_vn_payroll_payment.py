@@ -1,11 +1,9 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-import base64
-
 from odoo import Command, api, fields, models
 from odoo.exceptions import UserError
 
-from .l10n_vn_payroll_advance import OFFICER, _employee_names
+from .l10n_vn_payroll_advance import OFFICER
 
 METHODS = [("transfer", "Transfer"), ("cash", "Cash")]
 
@@ -175,41 +173,7 @@ class L10nVnPayrollPayment(models.Model):
             lines,
         )
 
-    # ------------------------------------------------------------------ the files (D23, D24)
-    def action_transfer_file(self):
-        self.ensure_one()
-        self.env["l10n_vn.payroll.advance"]._l10n_vn_require(OFFICER)
-        transfers = self.transfer_line_ids
-        if not transfers:
-            raise UserError(self.env._("There is no transfer to pay in this list."))
-        missing = transfers.filtered(lambda l: not l.bank_account_id)
-        if missing:
-            raise UserError(
-                self.env._(
-                    "No bank account on the transfers of %(employees)s.",
-                    employees=_employee_names(missing),
-                )
-            )
-        template = self.env.ref("l10n_vn_payroll_payment.xlsx_bank_transfer")
-        out_file, _name = self.env["xlsx.export"].export_xlsx(template, self._name, self.ids)
-        if isinstance(out_file, str):
-            out_file = out_file.encode()
-        # an .xlsx file is a zip archive ("PK"); anything else came base64-encoded
-        content = out_file if out_file[:2] == b"PK" else base64.decodebytes(out_file)
-        attachment = self.env["ir.attachment"].create(
-            {
-                "name": self.env._("%(name)s - transfer.xlsx", name=self.name),
-                "datas": base64.b64encode(content),
-                "res_model": self._name,
-                "res_id": self.id,
-            }
-        )
-        return {
-            "type": "ir.actions.act_url",
-            "url": f"/web/content/{attachment.id}?download=true",
-            "target": "self",
-        }
-
+    # ------------------------------------------------------------------ the cash list (D24)
     def action_print_cash_list(self):
         self.ensure_one()
         if not self.cash_line_ids:

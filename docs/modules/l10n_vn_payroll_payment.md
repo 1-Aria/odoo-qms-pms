@@ -16,6 +16,7 @@ Design: `docs/HR-Contract-Payroll/Payroll Technical Design v0.6.md` §23, PTD-16
 | 1.2 | With `l10n_vn_payroll` step 12: eligibility and the batch's pay group filter read the pay group of the main contract for the advance's month (D18) | done | 2026-11-19, with engine step 12: one `-u l10n_vn_payroll`, `exit=0`, 35 tests here, 0 failures; UI as expected |
 | 2 | Payment lists (D19–D27): `l10n_vn.payroll.payment` and its lines, one mechanism for payday and advances; a run's list made at approval, an advance list from approved advances or a batch; the transfer file (the module's copy of the *Export Payslip Batch* layout, paying the amount to pay) and the cash list; *Mark as Paid* per method or per line with the payment date, which pays the advances and, once every line is paid, the run; step 1's advance payment wizard replaced | done | 2026-11-19, one run: `-u l10n_vn_payroll`, `exit=0`, 320 post-tests (245 engine, 28 garment, 47 here), 0 failures. UI on the test copy: advance lists from a batch and from selected advances, the transfer file against Peter's layout, transfers marked paid and the advances paid with that date, the approver read-only. Changed from the spec while coding: the run's own *Mark as Paid* pays a listed run's remaining lines instead of refusing (D25) |
 | 3 | The bank account on every line, cash lines included, and on the cash list (D28); unpaid lines filled at upgrade; the transfer file test independent of the template's layout (D29) | done | 2026-12-07: `-u l10n_vn_payroll_payment` with tests, 97 post-tests (this module and its dependents), 0 failed. Agribank's template loaded by `bank-templates/agribank_template.py` (12 lines); a rolled-back export of 16 lines across 14 banks: INHOUSE for Agribank, DOMESTIC with the right code for the other 13, accounts as text, leading zeros kept; the cash list shows every cash line's account |
+| 4 | Payment files through *Export Excel* (D30, D31): the *Transfer File* button removed; the module's *Export Excel* action on payment lists; a generic *Cash File* template; no bank form in the module, the existing bank template detached as ordinary data | done | 2026-12-08: `-u l10n_vn_payroll_payment` with tests to `18.0.1.3.2`, 94 post-tests (48 here), 0 failed. On the test copy: *Bank Transfer (Agribank)* kept with its 12 lines, in *Export Excel*, without XML id; *Cash File* in *Export Excel*. Two corrections on the way: the step 2 cell lines recreated by the first upgrade (D31), a transfer test that had passed on them |
 
 ## Divergences from the design
 
@@ -58,14 +59,16 @@ Design: `docs/HR-Contract-Payroll/Payroll Technical Design v0.6.md` §23, PTD-16
 | D20 | **A run's list is made at approval:** one line per payslip whose `l10n_vn_to_pay` is above 0, with that amount; `transfer` when the payslip's contract's participant type is `paid_by_transfer`, else `cash`; the employee's `bank_account_id` on transfer lines. No list when no payslip has anything to pay |
 | D21 | **An advance list** is made from approved advances not yet on a list, chosen in the advance list or all those of a batch: one line per advance, its amount; the method from the participant type of the main contract for the advance's month |
 | D22 | **The bank account is the line's:** set from the employee when the list is made, changeable on an unpaid line (an account corrected before the transfer), among the employee's own accounts. The file reads the line |
-| D23 | **The transfer file** is the module's own copy of the layout of Peter's *Export Payslip Batch* (`Bank Template 1.xlsx`: sheet `in`, headers in row 1, a row per transfer from row 2), on the payment list, row field `transfer_line_ids`; Peter's template stays for the old runs. It is made by a button that refuses a list without transfer lines or with a transfer line without bank account, naming them; each file made is attached to the list. The columns stay as Peter's; Peter asks for changes when the bank needs them |
+| D23 | **The transfer file** is the module's own copy of the layout of Peter's *Export Payslip Batch* (`Bank Template 1.xlsx`: sheet `in`, headers in row 1, a row per transfer from row 2), on the payment list, row field `transfer_line_ids`; Peter's template stays for the old runs. It is made by a button that refuses a list without transfer lines or with a transfer line without bank account, naming them; each file made is attached to the list. The columns stay as Peter's; Peter asks for changes when the bank needs them. **Replaced in step 4** (D30, D31): a bank's layout does not belong in the module |
 | D24 | **The cash list** is a printed list of the cash lines, a signature per person, the total and the signatures of preparer, chief accountant and director |
 | D25 | **Mark as Paid** takes a payment date for the unpaid lines of one method, which the officer may narrow (a transfer the bank returned stays unpaid and is paid later). A paid line records its date; its advance becomes `paid` with that date; the list is `paid` when every line is, and its run then moves to `paid`. The engine's run button, hidden for a run with a list, keeps its meaning there: it pays the lines still to pay, dated today, under the same officer check — so the engine's own tests, which run with this module installed, still hold |
 | D26 | **Deleting and cancelling:** an advance list without a paid line can be deleted, its advances going back to approved and off any list; a run's list cannot. Cancelling an approved advance removes its unpaid line |
 | D27 | **No accounting here:** paying a line is the step `l10n_vn_payroll_account` extends to post the payment |
 | D13 | **No change to the engine's code:** the module extends `_l10n_vn_advances`, `_l10n_vn_prepare_one`, `_l10n_vn_record_stop` and `action_l10n_vn_approve`. The check's level is read with the engine's `_l10n_vn_level`, given an object holding the advance's `date` as `date_to` and its `company_id` |
 | D28 | **The bank account on every line** (step 3, replacing D20's *on transfer lines*): every line takes the employee's `bank_account_id` when the list is made, cash lines included, so the cash list shows who can be paid by transfer outside the file. The method still comes from the participant type alone (D20, D21) |
-| D29 | **The transfer file's layout is data** (step 3): the template `xlsx_bank_transfer` is `noupdate`, so its file and cell lines are set on each database, not by the module; Agribank's bulk transfer form is loaded by a script outside the repo (`Odoo-Build/bank-templates/`). A template for another bank is another `xlsx.template` on `l10n_vn.payroll.payment`, used through *Export Excel*. The module's tests therefore check the file's content, not its cells |
+| D29 | **The transfer file's layout is data** (step 3): each database holds its bank's form as an `xlsx.template` on `l10n_vn.payroll.payment`; Agribank's is loaded by a script outside the repo (`Odoo-Build/bank-templates/`). The module's tests do not depend on it |
+| D30 | **Payment files are templates, chosen when exporting** (step 4, replacing D23's button): every Excel file of a payment list (each bank's transfer form, the cash file) is an `xlsx.template` on `l10n_vn.payroll.payment` attached to the module's *Export Excel* action, and the user picks the template in *Action → Export Excel*. A new bank's form is a new template made in the UI, with *Add Export Action*; no button names a bank and nothing needs a script. The pay run's check on missing bank accounts stays the guard (the button's own refusal goes with it). The source account comes from the list's *Paying Account* |
+| D31 | **The module holds no bank form** (step 4, correcting step 2): the data file keeps only the *Export Excel* action and the generic *Cash File*. The step 2 template `xlsx_bank_transfer` and its 14 cell lines leave the data file and `templates/bank_transfer.xlsx` is deleted. On a database, the template (Agribank's form by then) loses its XML id and stays as ordinary data, like a template made in the UI, so no upgrade or uninstall of this module touches it. (While the lines were `noupdate` data, the script's deletion of them was undone by the next upgrade, which recreated them over Agribank's form on the test copy.) |
 
 ## Folder structure
 
@@ -516,6 +519,59 @@ In SQL: lines `to_pay` without `bank_account_id` take their employee's.
 | `test_cash_list_report` | the HTML holds Bao's account number |
 
 **Expected count from step 3:** unchanged, 47 tests in this module.
+
+## Step 4: payment files through *Export Excel*
+
+### Changes to the module
+
+| Where | Change |
+|---|---|
+| `__manifest__.py` | version `18.0.1.3.2` (the test copy passed through `18.0.1.3.0` and `18.0.1.3.1`) |
+| `models/l10n_vn_payroll_payment.py` | `action_transfer_file()` removed, with the imports only it used (`base64`, `_employee_names`) |
+| `views/l10n_vn_payroll_payment_views.xml` | the *Transfer File* button removed |
+| `data/l10n_vn_payroll_payment_templates.xml` | `action_export_excel` and `xlsx_cash_file` (below); `xlsx_bank_transfer` and its 14 cell lines removed (D31) |
+| folders | new `templates/cash_file.xlsx`; `templates/bank_transfer.xlsx` deleted; new `migrations/18.0.1.3.0/`, `18.0.1.3.1/`, `18.0.1.3.2/` `post-migrate.py` |
+
+### Data — `data/l10n_vn_payroll_payment_templates.xml`
+
+`action_export_excel` (not `noupdate`): `ir.actions.act_window` *Export Excel*, `res_model` `export.xlsx.wizard`, `binding_model_id`
+`model_l10n_vn_payroll_payment`, `binding_type` `action`, `target` `new`, `view_mode` `form`, `context` as `excel_import_export`'s
+*Add Export Action* writes it: `template_domain` = `res_model` `l10n_vn.payroll.payment`, `export_action_id` set, no `gname`.
+*Add Export Action* on another template of the model finds and reuses it (it searches by binding model, wizard model and name).
+
+`xlsx_cash_file` (`noupdate="1"`): *Cash File*, `res_model` `l10n_vn.payroll.payment`, `fname` `cash_file.xlsx`, `datas` from
+`templates/cash_file.xlsx`, `export_action_id` `action_export_excel`; a `sheet` line (`1`), a `row` line on `cash_line_ids`, and:
+
+| Cell | Header | Field | Condition / sum |
+|---|---|---|---|
+| A2 | STT | `number` | |
+| B2 | Mã NV | `employee_id.identification_id` | `${value or ""}` |
+| C2 | Họ tên | `employee_id.name` | |
+| D2 | Bộ phận | `employee_id.department_id.name` | `${value or ""}` |
+| E2 | Số tài khoản | `bank_account_id.acc_number` | `${value or ""}` |
+| F2 | Ngân hàng | `bank_account_id.bank_id.name` | `${value or ""}` |
+| G2 | Số tiền | `amount` | `${int(round(value))}`, sum |
+
+`templates/cash_file.xlsx`: one sheet *Cash*, the headers in row 1 in bold, column widths for the content, G formatted `#,##0`.
+
+### Migrations
+
+| Version | Behaviour |
+|---|---|
+| `18.0.1.3.0` | `xlsx_bank_transfer`, when it exists and has no `export_action_id`, takes `action_export_excel` |
+| `18.0.1.3.1` | the records of `xlsx_bank_transfer_line_1`–`14`, where they exist, are deleted (D31) |
+| `18.0.1.3.2` | in SQL, the `ir_model_data` row of `xlsx_bank_transfer` is deleted; the template stays (D31) |
+
+### Step 4 tests — `tests/test_payment.py`
+
+| Test | Change |
+|---|---|
+| `test_transfer_file` | replaced by `test_method_lines`: Alice by transfer and Bao in cash are each the only line of their method, numbered 1, and the totals by method are theirs (D30, D31) |
+| `test_transfer_file_needs_bank` | removed with the button's refusal |
+| `test_cash_file` (new) | Bao on `CASUAL`: the *Cash File* holds in row 2 his number 1, name, account and amount as an `int`, a sum formula below; Alice is not in it |
+| `test_export_action` (new) | the officer's *Export Excel* wizard on a list offers *Cash File* and exports with it |
+
+**Expected count from step 4:** 47 − 1 + 2 = 48 tests in this module.
 
 ## Readme
 

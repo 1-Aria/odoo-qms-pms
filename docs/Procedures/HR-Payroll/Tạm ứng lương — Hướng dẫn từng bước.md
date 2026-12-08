@@ -50,7 +50,8 @@ tên người đó.
 ### 1.3 Chi trả (O)
 
 1. Đợt tạm ứng → **Create Payment List**.
-2. Danh sách chi trả mở ra: **Transfer File** (file chuyển khoản cho ngân hàng), **Print Cash List** (danh sách chi
+2. Danh sách chi trả mở ra: *Action* → **Export Excel** → **Template** *Bank Transfer (Agribank)* → **Export** (file
+   chuyển khoản cho ngân hàng; mở bằng Excel và lưu lại một lần trước khi tải lên), **Print Cash List** (danh sách chi
    tiền mặt, có cột ký nhận).
 3. Sau khi chi: **Mark Transfers as Paid** và **Mark Cash as Paid**, kiểm tra **Payment Date**.
 
