@@ -8,6 +8,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='check_out']" position="after">
                 <field name="correction_reason" />
+                <field name="changed_by_hand" />
             </xpath>
         </field>
     </record>
@@ -18,6 +19,21 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='check_out']" position="after">
                 <field name="correction_reason" optional="show" />
+                <field name="changed_by_hand" optional="hide" />
+            </xpath>
+        </field>
+    </record>
+    <record id="hr_attendance_view_filter" model="ir.ui.view">
+        <field name="name">hr.attendance.search.inherit.hr_attendance_day</field>
+        <field name="model">hr.attendance</field>
+        <field name="inherit_id" ref="hr_attendance.hr_attendance_view_filter" />
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='nocheckout']" position="after">
+                <filter
+                    string="Changed by Hand"
+                    name="changed_by_hand"
+                    domain="[('changed_by_hand', '=', True)]"
+                />
             </xpath>
         </field>
     </record>

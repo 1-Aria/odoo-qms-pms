@@ -534,7 +534,12 @@ class L10nVnPayrollCheck(models.Model):
             return []
         items = sorted((inp.corrections_json or {}).items())
         shown = [
-            "%s %s" % (fields.Date.to_date(day).strftime("%d/%m"), ", ".join(reasons))
+            "%s %s"
+            % (
+                fields.Date.to_date(day).strftime("%d/%m"),
+                # a date marked by hr_attendance_day without a reason (D122)
+                ", ".join(reasons) or self.env._("(no reason)"),
+            )
             for day, reasons in items[:10]
         ]
         if len(items) > 10:

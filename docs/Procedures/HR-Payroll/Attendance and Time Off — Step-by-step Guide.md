@@ -30,7 +30,8 @@ What the system does with it:
 
 Do not: change the two tolerances (*Attendances → Configuration*: *Tolerance Time In Favor Of Company* 48 minutes and
 *Tolerance Time In Favor Of Employee* 5 minutes). Changing them recalculates every past attendance and takes a long
-time. Do not change *Normalize Attendance Times* either (*Early Check-In Window* 1440, the other three 0).
+time. Do not change *Normalize Attendance Times* either (*Early Check-In Window* 1440, the other three 0), and keep
+**Control Corrections** on (*Attendances → Configuration*, block *Corrections*).
 
 ---
 
@@ -42,8 +43,11 @@ the factory (deliveries, errands), overtime not agreed.
 1. *Attendances → Management* → the employee's day → **New** (a missing day) or open the attendance (wrong times).
 2. **Check In**, **Check Out**: the real times.
 3. **Correction Reason**: why (e.g. *Quên chấm công*, *Cúp điện, không chấm công được*, *Đi giao hàng*, *Tăng ca không
-   được duyệt*). Required for every correction, even small ones.
+   được duyệt*). Required for every correction, even small ones: Odoo refuses to save a correction without it.
 4. Save.
+
+Odoo marks every attendance added or changed by hand as **Changed by Hand** (an optional column of the list), whatever
+the reason says. Nobody can remove the mark. Imported scans and kiosk scans are not marked.
 
 A missing day added with **New** is treated like an import: an early check-in is moved to the shift start. A time
 changed on an existing attendance is kept exactly as typed.
@@ -51,8 +55,10 @@ changed on an existing attendance is kept exactly as typed.
 You should see, after the month is calculated: the payslip's check *Attendance corrected by hand*, listing the days
 and reasons for the reviewer.
 
-To see every correction of the month: *Attendances → Management*, filter **Correction Reason is set** (add it once with *Add
-Custom Filter* and save it as a favourite).
+To see every correction of the month: *Attendances → Management*, filter **Changed by Hand**.
+
+Deleting: only an attendance *Administrator* can delete an attendance. Correct a wrong attendance instead (times and
+reason). A closed month cannot be changed at all (section 6).
 
 Overtime not agreed: set the check-out to the shift's end, reason *Tăng ca không được duyệt*. Overtime agreed for work
 outside the factory: add the hours as an attendance after the day's check-out, reason *Đi giao hàng*.
@@ -118,7 +124,8 @@ Before closing attendance (pay run guide, step 7):
 
 3. Print the **Attendance Sign-off** sheet if the line leaders sign their teams' days: the period → *Action* → **Export
    Excel** → template *Attendance Sign-off*.
-4. When everything is right: **Close Attendance**.
+4. When everything is right: **Close Attendance**. Import every scan of the month first: once closed, the month's
+   attendances cannot be added (late scans included), changed or deleted.
 
 A change after closing needs a payroll Manager (**Reopen Attendance**), then **Build Summaries** and **Close
 Attendance** again. Not possible once the month's run is approved: the change then goes into the next month as an

@@ -30,6 +30,7 @@ on `Payroll Requirements Specification v0.6.md` (FR-xx) and `Pay Policy v0.5.md`
 | 13 | A PIT method *No withholding* on participant types (D115): the payslip's PIT is 0 whatever the payment, for work the company pays without withholding (casual work, Peter 2026-11-28); the legal check `pit_not_withheld` at level *note* (D116); version 18.0.1.3.0 | done | 2026-11-29: `-u l10n_vn_payroll --test-enable`, 408 post-tests (247 here, 31 garment, 47 payment, 14 account, 69 contract documents), 0 failures on the second run; the first errored once, in contract documents (its step 3.2) |
 | 14 | Paid leave and public holidays by participant type (D117–D118, divergence 44): `paid_leave` on the participant type, read when the monthly summary is built; version 18.0.1.4.0 | done | 2026-11-30, both steps in one run: `-u l10n_vn_payroll --test-enable`, 413 post-tests (251 engine, 32 garment, 47 payment, 14 account, 69 contract documents), 0 failures |
 | 15 | The personal ID required per participant type (D119–D120, divergence 45): *Personal ID Required* on the participant type; where it is off, a missing CCCD is the legal check `personal_id` at *note* instead of part of `missing_ids`; version 18.0.1.5.0 | done | 2026-12-02, one run: `-u l10n_vn_payroll --test-enable`, 414 post-tests (252 engine, 32 garment, 47 payment, 14 account, 69 contract documents), 0 failures |
+| 16 | With `hr_attendance_day` step 4 (D121–D122): the attendance of a closed period is locked where the company controls corrections; *Attendance corrected by hand* names a date without reason *(no reason)*; Python only, no version change | done | 2026-12-08, with `hr_attendance_day` step 4: 257 post-tests here, 0 failures; UI checked by Peter |
 
 ## Divergences from the design
 
@@ -205,6 +206,8 @@ on `Payroll Requirements Specification v0.6.md` (FR-xx) and `Pay Policy v0.5.md`
 | D118 | **Off is the company's choice** (step 14, as D115): every shipped participant type keeps `paid_leave` True; existing rows get True with the new column, so no migration and no change in any summary. The flag is read when a summary is built: after a change, the open period's summaries are built again |
 | D119 | **Personal ID per participant type** (step 15, Peter 2026-12-02): `l10n_vn.payroll.participant.type.personal_id_required`, default True. `missing_ids` (D106) names the personal ID number only when the main contract's participant type requires it, or the contract has none; the bank account rule is unchanged. Every shipped type keeps True; switching it off is the company's, as D115 and D118 |
 | D120 | **`personal_id`** (step 15): a legal check, default level *note*, sequence 72: when to pay > 0, the employee has no `l10n_vn_personal_id` and the main contract's participant type does not require it, one finding *%(employee)s has no personal ID number (CCCD), the tax code for reporting the income paid.* Its level is the parameter `vn.check.personal_id`, so a company can raise it to *warning* |
+| D121 | **Closed attendance is locked** (step 16, Peter 2026-12-08): for an attendance whose employee's company has `attendance_correction_control` (`hr_attendance_day` D14), unless the superuser acts, an attendance whose date — the local date of its check-in in the employee's time zone, as `hr_attendance_day` D4 — falls in a period of that company with `attendance_closed` cannot be created, deleted, or changed by hand (`hr_attendance_day` D16): the old and the new date both count. `UserError` *Attendance of %(period)s is closed: a payroll manager reopens it first.* The kiosk's and the systray's check-out, and a write of the reason alone, pass. *Reopen Attendance* (payroll manager, refused once a run is approved) unlocks it; nothing else does. With the control off the period's summaries stay frozen as before (D108) and the attendance stays editable |
+| D122 | **A correction without reason** (step 16): `_l10n_vn_find_attendance_corrections` shows a date whose `corrections_json` list is empty as `dd/mm (no reason)`; such dates come from attendances marked by `hr_attendance_day` (D13) |
 
 ## Folder structure
 
@@ -2221,3 +2224,21 @@ A September 2026 period and run beside October's where a test needs two months.
 | `tests/test_checks.py` `test_personal_id_not_required` | a contract on a participant type created without `personal_id_required` nor `paid_by_transfer`, the employee without CCCD: no `missing_ids`, one `personal_id` result at *note* naming the employee. Positive control: the flag set and the payslip computed again, `missing_ids` names the personal ID number and `personal_id` is gone |
 
 **Expected count after step 15:** 251 + 1 = 252.
+
+### Step 16: closed attendance locked
+
+| File | Change |
+|---|---|
+| `models/hr_attendance.py` (new) | `_inherit = "hr.attendance"`; `models/__init__.py` imports it. `_l10n_vn_closed_period(employee, check_in)`: the local date of `check_in` in `employee._get_tz()`, then the period of `employee.company_id` with `date_from` ≤ date ≤ `date_to` and `attendance_closed`, read as superuser, or an empty recordset. `create`: unless `self.env.su`, for each `vals` whose employee's company has `attendance_correction_control`, the closed period of (employee, `check_in`) raises D121's `UserError`; then `super()`. `write`: unless `self.env.su`, for `self._correction_controlled()._correction_hand_changed(vals)`, each record's closed period of (its employee, its `check_in`) and of (the employee in `vals` or its own, the `check_in` in `vals` or its own) raises; then `super()`. `unlink`: unless `self.env.su`, the closed period of each controlled record raises; then `super()` |
+| `models/l10n_vn_payroll_check.py` | `_l10n_vn_find_attendance_corrections`: a date's reasons joined by `, `, or `self.env._("(no reason)")` when the list is empty (D122) |
+| `tests/input_common.py` | `_attend` creates with the context `import_file` (a scan is an import; no change with the control off) |
+
+| Test | Asserts |
+|---|---|
+| `tests/test_attendance_lock.py` `TestAttendanceLock(InputCase)` `test_closed_period_locked` | control on; October attended, built, closed; as a user with attendance *Administrator* in the company (`_user`, `_as`): an October check-out changed with a reason, an October attendance created with a reason, an October attendance deleted: each `UserError` naming the period; a November attendance created with a reason: saved (positive control) |
+| `test_moved_into_closed_period` | a November attendance moved to an October date with a reason: `UserError` |
+| `test_reopen_unlocks` | after *Reopen Attendance* by a payroll manager, the same October change with a reason is saved |
+| `test_control_off` | control off, the period closed: the October change is saved, nothing marked |
+| `tests/test_checks.py` `test_attendance_corrections_without_reason` | a summary with `corrected_days` 1 and `{"2026-10-07": []}`: the warning holds `07/10 (no reason)` |
+
+**Expected count after step 16:** 252 + 5 = 257.

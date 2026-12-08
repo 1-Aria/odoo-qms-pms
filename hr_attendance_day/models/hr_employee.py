@@ -255,8 +255,8 @@ class HrEmployee(models.Model):
             "early_leave": early_leave_minutes > grace,
             "absent": expected_hours > 0 and not attendances,
             "incomplete": incomplete,
-            # attendances added or changed by hand (D12, D13)
-            "corrected": bool(reasons),
+            # attendances added or changed by hand: marked (step 4) or with a reason (D12, D13)
+            "corrected": bool(reasons) or any(a.changed_by_hand for a in attendances),
             "correction_reasons": reasons,
         }
 

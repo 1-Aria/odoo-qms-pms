@@ -7,6 +7,7 @@ from . import res_company
 from . import l10n_vn_payroll_participant_type
 from . import hr_employee
 from . import hr_employee_relative
+from . import hr_attendance
 from . import l10n_vn_payroll_period
 from . import l10n_vn_payroll_input
 from . import hr_leave_type

@@ -209,6 +209,13 @@ class TestChecks(PayslipCase):
         self.assertIn("05/10 Forgot check-out", result.message)
         self.assertIn("06/10 Off-site work", result.message)
 
+    def test_attendance_corrections_without_reason(self):
+        employee, _c = self._salaried()
+        self._input(employee, corrected_days=1, corrections_json={"2026-10-07": []})
+        result = self._results(self._payslip(employee), "attendance_corrections")
+        self.assertEqual(result.level, "warning")
+        self.assertIn("07/10 (no reason)", result.message)
+
     # ------------------------------------------------------------------ legal
     def test_min_wage(self):
         employee, _c = self._salaried(3500000)

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.form.inherit.hr_attendance_day</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="hr_attendance.res_config_settings_view_form" />
+        <field name="arch" type="xml">
+            <xpath expr="//block[@name='overtime_settings']" position="after">
+                <block title="Corrections" name="attendance_correction_settings">
+                    <setting
+                        company_dependent="1"
+                        string="Control Corrections"
+                        help="Mark attendances added or changed by hand, require a correction reason for them, and let only attendance administrators delete attendances."
+                    >
+                        <field name="attendance_correction_control" />
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

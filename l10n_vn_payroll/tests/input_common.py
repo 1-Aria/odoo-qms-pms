@@ -78,7 +78,8 @@ class InputCase(PayrollCase):
         return days
 
     def _attend(self, day, start="07:00", end="16:00", employee=None):
-        return self.env["hr.attendance"].create(
+        # created as the import creates scans: no hand change (step 16)
+        return self.env["hr.attendance"].with_context(import_file=True).create(
             {
                 "employee_id": (employee or self.employee).id,
                 "check_in": self._utc(day, start),

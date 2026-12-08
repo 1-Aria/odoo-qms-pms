@@ -122,8 +122,11 @@ class AttendanceDayCase(TransactionCase):
         )
 
     def _scan(self, employee, day, start, end=None):
-        """An attendance from ``start`` to ``end`` hours after local midnight of ``day``."""
-        return self.env["hr.attendance"].create(
+        """An attendance from ``start`` to ``end`` hours after local midnight of ``day``.
+
+        Created as the import creates it (step 4): a scan is not a hand change.
+        """
+        return self.env["hr.attendance"].with_context(import_file=True).create(
             {
                 "employee_id": employee.id,
                 "check_in": utc(day, start),

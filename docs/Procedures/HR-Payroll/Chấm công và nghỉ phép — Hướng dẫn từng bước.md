@@ -33,7 +33,8 @@ Hệ thống xử lý như sau:
 
 Không được: sửa hai mức dung sai (*Chấm công → Cấu hình*: *Thời gian dung sai có lợi cho công ty* 48 phút và *Thời gian
 dung sai có lợi cho nhân viên* 5 phút). Sửa hai mức này làm hệ thống tính lại toàn bộ chấm công cũ và mất rất nhiều thời
-gian. Cũng không sửa phần *Normalize Attendance Times* (*Early Check-In Window* 1440, ba mục còn lại 0).
+gian. Cũng không sửa phần *Normalize Attendance Times* (*Early Check-In Window* 1440, ba mục còn lại 0), và luôn để
+**Control Corrections** bật (*Chấm công → Cấu hình*, phần *Corrections*).
 
 ---
 
@@ -45,8 +46,12 @@ bên ngoài xưởng (giao hàng, đi công việc), làm thêm giờ không đ�
 1. *Chấm công → Quản lý* → ngày của nhân viên → **Mới** (ngày bị thiếu) hoặc mở bản ghi chấm công (giờ sai).
 2. **Đăng nhập**, **Đăng xuất**: giờ thật.
 3. **Correction Reason** (lý do chỉnh sửa): vì sao (ví dụ *Quên chấm công*, *Cúp điện, không chấm công được*, *Đi giao
-   hàng*, *Tăng ca không được duyệt*). Bắt buộc với mọi chỉnh sửa, kể cả chỉnh sửa nhỏ.
+   hàng*, *Tăng ca không được duyệt*). Bắt buộc với mọi chỉnh sửa, kể cả chỉnh sửa nhỏ: Odoo không cho lưu chỉnh sửa
+   không có lý do.
 4. **Lưu**.
+
+Odoo đánh dấu mọi bản ghi chấm công thêm hoặc sửa bằng tay là **Changed by Hand** (một cột tùy chọn của danh sách), bất
+kể lý do ghi gì. Không ai bỏ được dấu này. Dữ liệu nhập từ máy chấm công và chấm ở ki-ốt không bị đánh dấu.
 
 Ngày bị thiếu thêm bằng **Mới** được xử lý như dữ liệu nhập: giờ vào sớm được chuyển về giờ bắt đầu ca. Giờ sửa trên
 một bản ghi chấm công đã có thì được giữ đúng như đã gõ.
@@ -54,8 +59,10 @@ một bản ghi chấm công đã có thì được giữ đúng như đã gõ.
 Phải thấy, sau khi tính lương tháng: kiểm tra *Attendance corrected by hand* trên phiếu lương, liệt kê các ngày và lý do
 cho người rà soát.
 
-Xem mọi chỉnh sửa trong tháng: *Chấm công → Quản lý*, bộ lọc **Correction Reason** đã được đặt (thêm một lần bằng *Thêm
-bộ lọc tùy chỉnh* rồi *Lưu bộ lọc hiện tại* vào danh sách yêu thích).
+Xem mọi chỉnh sửa trong tháng: *Chấm công → Quản lý*, bộ lọc **Changed by Hand**.
+
+Xóa: chỉ người có quyền *Quản trị viên* chấm công mới xóa được bản ghi chấm công. Bản ghi sai thì sửa (giờ và lý do),
+không xóa. Tháng đã khóa thì không sửa được gì (mục 6).
 
 Làm thêm giờ không được đồng ý: sửa giờ ra về giờ hết ca, lý do *Tăng ca không được duyệt*. Làm thêm giờ được đồng ý cho
 công việc bên ngoài xưởng: thêm số giờ đó thành một bản ghi chấm công sau giờ ra của ngày, lý do *Đi giao hàng*.
@@ -121,7 +128,8 @@ Trước khi khóa chấm công (hướng dẫn chạy lương, bước 7):
 
 3. In **Attendance Sign-off** (bảng xác nhận chấm công) nếu tổ trưởng ký xác nhận ngày công của tổ: kỳ lương → *Tác vụ*
    (⚙) → **Export Excel** → mẫu *Attendance Sign-off*.
-4. Khi mọi thứ đã đúng: **Close Attendance**.
+4. Khi mọi thứ đã đúng: **Close Attendance**. Nhập hết dữ liệu chấm công của tháng trước: khi đã khóa, không thêm (kể
+   cả dữ liệu chấm muộn), sửa hay xóa được bản ghi chấm công nào của tháng đó.
 
 Sửa sau khi đã khóa cần người có quyền *Quản lý* (**Reopen Attendance**), rồi **Build Summaries** và **Close Attendance**
 lại. Không làm được khi bảng lương của tháng đã duyệt: khi đó thay đổi được đưa vào tháng sau thành một khoản điều chỉnh
