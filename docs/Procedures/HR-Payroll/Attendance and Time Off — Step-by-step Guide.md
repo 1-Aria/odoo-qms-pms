@@ -17,6 +17,10 @@ month-end check.
 2. *Attendances → Management*: every employee's check-in and check-out per day.
 
 What the system does with it:
+- **Early check-ins are moved to the shift start** automatically, once the attendance has both times: at the import,
+  or at the kiosk when the employee checks out. A 07:05 scan for the 07:30 shift becomes 07:30. The scanned time stays
+  in **Original Check In** (an optional column of the list). A check-in during a shift (a late arrival) is not moved.
+  Nobody needs to run *Normalize Attendance* any more.
 - **Lateness** up to 5 minutes is forgiven; beyond that the late minutes are not paid.
 - **Overtime** counts when the employee stays more than 48 minutes beyond the shift, and then counts in full. It is
   approved automatically on saving.
@@ -24,9 +28,9 @@ What the system does with it:
 - **Days are counted on the employee's working schedule** (on the contract). A double-shift schedule with *Hours per
   Paid Day* 8 pays two days for a 16-hour day.
 
-Do not: change the two tolerances (*Attendances → Configuration*: *Tolerance Time In Favor Of Company* 48 minutes and *Tolerance Time In Favor Of
-Employee* 5 minutes). Changing them
-recalculates every past attendance and takes a long time.
+Do not: change the two tolerances (*Attendances → Configuration*: *Tolerance Time In Favor Of Company* 48 minutes and
+*Tolerance Time In Favor Of Employee* 5 minutes). Changing them recalculates every past attendance and takes a long
+time. Do not change *Normalize Attendance Times* either (*Early Check-In Window* 1440, the other three 0).
 
 ---
 
@@ -40,6 +44,9 @@ the factory (deliveries, errands), overtime not agreed.
 3. **Correction Reason**: why (e.g. *Quên chấm công*, *Cúp điện, không chấm công được*, *Đi giao hàng*, *Tăng ca không
    được duyệt*). Required for every correction, even small ones.
 4. Save.
+
+A missing day added with **New** is treated like an import: an early check-in is moved to the shift start. A time
+changed on an existing attendance is kept exactly as typed.
 
 You should see, after the month is calculated: the payslip's check *Attendance corrected by hand*, listing the days
 and reasons for the reviewer.

@@ -20,6 +20,10 @@ ghi chú) được trả lương.
 2. *Chấm công → Quản lý*: giờ vào (**Đăng nhập**) và giờ ra (**Đăng xuất**) của mọi nhân viên theo từng ngày.
 
 Hệ thống xử lý như sau:
+- **Giờ vào sớm được tự động chuyển về giờ bắt đầu ca**, khi bản ghi chấm công đã có cả giờ vào và giờ ra: lúc nhập dữ
+  liệu, hoặc ở ki-ốt khi nhân viên chấm giờ ra. Ví dụ chấm 07:05 cho ca 07:30 thành 07:30. Giờ chấm thật vẫn được giữ ở
+  **Original Check In** (một cột tùy chọn của danh sách). Giờ vào trong ca (đi trễ) thì không bị chuyển. Không ai phải
+  chạy *Normalize Attendance* nữa.
 - **Đi trễ** đến 5 phút được bỏ qua; trễ hơn thì số phút trễ không được trả lương.
 - **Làm thêm giờ** được tính khi nhân viên ở lại quá 48 phút sau giờ hết ca, và khi đó được tính toàn bộ. Làm thêm giờ
   được duyệt tự động khi lưu.
@@ -29,7 +33,7 @@ Hệ thống xử lý như sau:
 
 Không được: sửa hai mức dung sai (*Chấm công → Cấu hình*: *Thời gian dung sai có lợi cho công ty* 48 phút và *Thời gian
 dung sai có lợi cho nhân viên* 5 phút). Sửa hai mức này làm hệ thống tính lại toàn bộ chấm công cũ và mất rất nhiều thời
-gian.
+gian. Cũng không sửa phần *Normalize Attendance Times* (*Early Check-In Window* 1440, ba mục còn lại 0).
 
 ---
 
@@ -43,6 +47,9 @@ bên ngoài xưởng (giao hàng, đi công việc), làm thêm giờ không đ�
 3. **Correction Reason** (lý do chỉnh sửa): vì sao (ví dụ *Quên chấm công*, *Cúp điện, không chấm công được*, *Đi giao
    hàng*, *Tăng ca không được duyệt*). Bắt buộc với mọi chỉnh sửa, kể cả chỉnh sửa nhỏ.
 4. **Lưu**.
+
+Ngày bị thiếu thêm bằng **Mới** được xử lý như dữ liệu nhập: giờ vào sớm được chuyển về giờ bắt đầu ca. Giờ sửa trên
+một bản ghi chấm công đã có thì được giữ đúng như đã gõ.
 
 Phải thấy, sau khi tính lương tháng: kiểm tra *Attendance corrected by hand* trên phiếu lương, liệt kê các ngày và lý do
 cho người rà soát.
