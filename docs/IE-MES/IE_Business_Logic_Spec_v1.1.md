@@ -1,0 +1,807 @@
+# IE Module — Business Logic Specification
+
+**Version:** v1.1 (draft) · 2026-12-11
+**Supersedes:** v1.0, kept as history; v1.0 replaced v0.6. v1.0 also closed the change proposals that were still pending against v0.6: fit-gap v0.3 §14, the single-scan note §6 and technical design v0.4 §17. What survives of them is folded in here; the rest is dropped (Appendix A).
+**Basis:**
+- `IE_Design_Review_v0.1.md`. Peter agreed its decisions D1–D12 on 2026-12-10; D4 was amended (no expert level, no machine-class count).
+- `IE_Research_Findings_v0.1.md`.
+- The decisions of the fit-gap and technical design that still stand (§0).
+- Peter's decisions of 2026-12-11 on finish scans, the skill measure and confirmed upgrades (DEC-26, DEC-28, DEC-29, DEC-37).
+
+**Scope:** The business rules of IE v1: definitions, formulas, rules and parameters. Technical implementation is out of scope and only flagged (`FLAG-TECH`, §16). The shop-floor capture interface (MES) has its own specification; this one states what IE needs from it.
+
+**Companion documents:**
+- **Rationale** (to be written, paired with this version): the reasoning, with worked numbers.
+- **Function map** (to be revised to this scope).
+- **Acceptance cases and reference calculator** (to be regenerated).
+- **MES specification** (to be written).
+- **Technical design v1.0.**
+
+**Status:** Business baseline v1.1, draft for Peter's review.
+- A change follows the document workflow: decide → spec → rationale → scope.
+- Each decision gets a dated row in §0 on the day it is made, and each version a change-log entry.
+
+**Conventions**
+- `[P]` is a configurable parameter. The values shown are starting values for shadow mode (§12).
+- `[OPEN]` is an undecided item (§16). `FLAG-TECH` is a technical concern for the technical design (§16).
+- **Minutes** are the common unit. **Dates** are local factory dates (UTC+7).
+- **Precision:** calculations run at full precision. Rounding is for display; figures handed to payroll carry 2 decimals.
+- **"Worker"** means anyone doing SAM-measured work (v0.6 said "operator").
+
+---
+
+## 0. Decision log
+
+### 0.1 Decisions in force
+
+| ID | Decision | Status |
+|----|----------|--------|
+| DEC-01 | **Individual scheme.** The bonus rests on each worker's own output. A line share stays a later option (OPEN-10). | Agreed 2026-10-12; reconfirmed 2026-12-10 (D11) |
+| DEC-02 | **The time base for the bonus and for skill is paid time less off-standard time.** Scan times never enter the bonus. They only share a worker's available time between operation families (skill, §9) and feed the analytics (§7.3). | Agreed 2026-10-16; revised 2026-12-11 |
+| DEC-03 | **Waiting for work is protected** by an off-standard grant (OS-03). | Agreed 2026-10-12; form per DEC-31 |
+| DEC-04 | **One worker per operation per bundle,** credited with the whole bundle quantity. Workers never type quantities. | Agreed 2026-10-12; "bundle = MO" replaced by DEC-25 |
+| DEC-05 | **Only good output counts.** A defect is deducted from the worker credited with that operation, at its SAM, on the detection date. A repair is credited to the repairer when it passes re-inspection. | Agreed 2026-10-12; repair credit 2026-10-21; confirmed 2026-12-10 (D9) |
+| DEC-07 | **Learner leeway:** one factor on earned minutes in skill-evaluated families where the worker is not qualified, up to a cap per family over the worker's whole history. No manual tags. | Agreed 2026-10-16; simplified 2026-12-10 (D8) |
+| DEC-08 | **IE outputs quantities only.** Payroll holds rates, money, allowances and their legal form. IE suggests; payroll decides. | Agreed 2026-10-12; restated 2026-12-10 |
+| DEC-09 | **Standards are IE's own master data,** entered by the IE in timeSSD's shape. SAM versions are dated per method. A SAM changes only for a method or specification change, or a proven standard error. | Agreed 2026-10-12; revised 2026-10-22 (TD-37) |
+| DEC-10 | **Earned minutes stay pure** (pieces × SAM). Pay adjustments live only in the leeway and the threshold. | Agreed 2026-10-12 |
+| DEC-11 | **Families are graded A/B/C** by the rubric (§3.5). | Agreed 2026-10-16 |
+| DEC-12 | **Families on automatic or programmable machines are not skill-evaluated.** They earn and take deductions, but get no qualification and no leeway, and do not count towards the grade. | Agreed 2026-10-16 |
+| DEC-13 | **Ramp-up on new styles:** a lower threshold on a run's first production days, following its ramp class's curve. The IE sets the class on the style; a repeat within `[P 90]` days has no ramp; the curves are fixed parameters. No familiarity score and no automatic fitting in v1. | Agreed 2026-10-16; simplified 2026-12-10 (D7) |
+| DEC-14 | **Scope:** all SAM-measured work, by whoever does it. A worker is in scope for a period when they have at least one credit or defect deduction in it; there is no employee flag. | Agreed 2026-10-16; scope rule 2026-12-10 (review) |
+| DEC-15 | **Floaters and other special cases** get no scheme adjustment. Payroll decides, using IE's skill data. | Agreed 2026-10-16 |
+| DEC-16 | **Shadow mode before pay** (§14). | Agreed 2026-10-16 |
+| DEC-19 | **Real-time figures,** when built, use the same definitions as the period figures and are diagnostic only. | Agreed 2026-10-17; real-time deferred (DEC-34) |
+| DEC-21 | **All `[P]` parameters are configurable and dated.** Every figure uses the values in force for its date (§12). | Agreed 2026-10-18 |
+| DEC-21a | **Which date a figure reads parameters on:** a period's pay and skill figures use the values in force on the period's first day; a run uses those in force on its first day. | Proposed (TD-51) |
+| DEC-25 | **Bundles are capture records under the MO.** At cutting they are generated from the MO, each with a quantity, shade and line, and a ticket with one coupon per operation. The MO stays per product variant and order (or cut lot), for stock and valuation. | Agreed 2026-12-10 (D1) |
+| DEC-26 | **Start scan, and a finish scan when the bundle is done.** The first scan of a coupon credits the worker, dated by the scan's local date, and starts that bundle's time. Scanning the same coupon again finishes it. The finish is encouraged, never required: without it, the bundle's time runs to the worker's next start. There is no pause or resume, and nothing to do at breaks or shift end. | Agreed 2026-10-21 (TD-27, TD-11); finish scan 2026-12-11 |
+| DEC-27 | **Capture works offline.** A scan's time is the terminal's clock. The rules apply when scans reach Odoo: the earlier scan of a coupon keeps the credit, and doubtful scans go to a review list. | Agreed 2026-12-10 (D2) |
+| DEC-28 | **Skill is measured on the attended clock.** A family's efficiency = its net earned minutes ÷ the worker's net available minutes, shared between families each day by bundle time. Scan timing can only move time between families; it can never create or hide time. An IE test, or a qualification set by hand, is the manual path. | Agreed 2026-12-10 (D3, pace); revised 2026-12-11 |
+| DEC-29 | **The skill certificate** is a qualification per skill-evaluated family, plus one grade per worker from the number and grades of their qualified families. There is no expert level and no machine-class count. Upgrades are proposed by the data and confirmed by the IE; downgrades follow the rules. | Agreed 2026-12-10 (D4 amended); IE confirmation 2026-12-11 |
+| DEC-30 | **IE reports excess minutes without a skill multiplier.** Payroll combines the bonus with any skill pay. | Agreed 2026-12-10 (D5) |
+| DEC-31 | **Off-standard time is a grant of minutes** per worker and date, with a code and a note, approved by being entered. It has no clock time and no hard cap. Line leaders grant up to `[P 60]` minutes per worker-day; production managers grant any amount. Grants are audited monthly. | Grants agreed 2026-10-21 (TD-31); control revised 2026-12-10 (D6) |
+| DEC-32 | **Paid minutes come from attendance's paid figures** (normal plus approved overtime minutes), the clock payroll pays from. | Agreed 2026-12-10 (review §8) |
+| DEC-33 | **Data problems never block pay or the close.** Unresolved review items stay uncredited and are reported. A scan that reaches Odoo after its period closed is credited in the first open period. A closed period is never recomputed. | Agreed 2026-12-10 (D10) |
+| DEC-34 | **v1 scope:** capture, standards, time, grants, quality, runs and ramp-up, skill, the bonus, periods and the payroll read. Line engineering, targets and plateaus, real-time, valuation from IE's SAM, SAM dispute records and costing come later (§15). | Agreed 2026-12-10 (D12) |
+| DEC-35 | **No maintenance link.** Line leaders raise maintenance requests themselves. | Agreed 2026-10-21 (TD-35) |
+| DEC-36 | **Monthly periods, closed in order.** The close evaluates skill for the next period. Payroll reads only closed records. | Agreed 2026-10-22 (TD-48 checks and order, TD-49) |
+| DEC-37 | **Bundle time and idle time are analytics.** Idle time per worker-day = paid − granted − bundle minutes. It is reported per worker, line and day, and is the evidence leaders use when granting off-standard time. Neither enters pay. | Agreed 2026-12-11 |
+
+### 0.2 Decisions of v0.6 no longer in force
+
+| ID | Was | Now |
+|----|-----|-----|
+| DEC-06 | Skill rewarded through a tier multiplier on the incentive, plus metrics for a special allowance | Superseded by DEC-29 and DEC-30 (2026-12-10) |
+| DEC-17 | One off-standard bucket with three channels (pause, leader entry, repair), each approved, with no overlaps | Superseded by DEC-31 (2026-10-21, 2026-12-10) |
+| DEC-18 | Attendance as master clock with pausing at breaks, a nightly pause job, server timestamps and a blocking exception list | Superseded by DEC-26, DEC-27, DEC-32 and DEC-33 |
+| DEC-20 | Real-time v1 scope RT-1 to RT-7 | Deferred (DEC-34) |
+| DEC-22 | Level O, purely data-based | Withdrawn (DEC-29) |
+| DEC-23 | PF_cap cumulative, no reset, per grade | Superseded by DEC-07 as simplified (one cap) |
+| DEC-24 | Product type on the product category, for plateaus | Deferred with plateaus (DEC-34) |
+
+---
+
+## 1. Purpose and principles
+
+### 1.1 Outputs
+IE produces two things per worker per month:
+
+| Output | Meaning | Used by |
+|--------|---------|---------|
+| **Efficiency bonus suggestion** | Excess minutes: output above a threshold, in standard minutes | Payroll, which decides what it pays (DEC-08) |
+| **Skill certification** | The worker's qualified operation families, and their grade | Payroll (skill pay), production (allocation), HR (training) |
+
+**By-products,** from the same data:
+- worker and line efficiency;
+- lost time by reason;
+- defects by operation, worker and code;
+- idle time per worker, line and day;
+- pace against standard per family and operation.
+
+### 1.2 What IE is not
+- Not pay: payroll holds money (DEC-08).
+- Not attendance: IE reads paid minutes (DEC-32).
+- Not quality inspection: formal inspections stay in the QMS suite. IE's defects are attribution records.
+- Not planning, in v1 (DEC-34).
+
+### 1.3 Design goals
+
+| # | Goal |
+|---|------|
+| G1 | **Explainable:** a worker can follow their own figures on one page. |
+| G2 | **Fair:** no penalty for causes outside the worker's control. |
+| G3 | **Robust:** missing, late or wrong data makes a figure less accurate. It never blocks pay or the close. |
+| G4 | **Light on the floor:** workers scan a bundle when they start it, and again when they finish it if they can; nothing else is asked of them. |
+| G5 | **Manual path:** every automatic step can also be done by hand. |
+| G6 | **IE suggests, payroll decides.** |
+| G7 | **Calibrate before pay:** a shadow period comes first. |
+
+---
+
+## 2. Definitions
+
+| Term | Definition |
+|------|------------|
+| **Library method** | IE's standard operation, shaped like a timeSSD method: code, name, family, and dated SAM versions. Its code is the *library operation code*. |
+| **Operation family** | A generic class of methods, such as "Collar setting". It has a grade (A/B/C) and a *skill-evaluated* flag. Every method belongs to one family. |
+| **SAM** | Standard allowed minutes per piece of a method, from the version in force on a date. |
+| **OB (operation bulletin)** | A style's list of operations, each pointing to a library method. Garment SAM = Σ SAM of its operations. |
+| **Style** | A garment model with its OB. Colour and size variants share their style's OB. |
+| **MO** | The production order for one product variant (per order, or per cut lot), used for stock and valuation. |
+| **Line** | A sewing line. |
+| **Bundle** | A physical group of cut pieces of one MO and one shade, with a quantity and a line fixed when it is generated, and a ticket. |
+| **Coupon** | One code on a bundle's ticket per OB operation. It identifies bundle × operation. |
+| **Terminal** | A scanning station: dedicated to one workstation, or shared. |
+| **Scan** | A worker's record of one coupon, with the terminal's time. |
+| **Start scan, finish scan** | The first scan of a coupon is its start. The same worker scanning it again is its finish (§4.2). |
+| **Credit** | One bundle operation credited to one worker: the bundle quantity × the SAM, on a date. A *production credit* comes from a start scan or is set by hand; a *repair credit* comes from a passed repair (§6.5). |
+| **Bundle time** | The minutes a worker spent on a credited bundle operation: from its start scan to its finish, or to the worker's next start when there is no finish; less calendar breaks; capped (§9.2). |
+| **Idle time** | Paid minutes not covered by grants or bundle time (§7.3). |
+| **Review list** | Scans and bundle operations that need a supervisor's decision (§4.4). |
+| **Paid minutes (A)** | The worker's paid time on a day: normal plus approved overtime minutes, from attendance (§5.1). |
+| **Off-standard minutes (OS)** | Minutes granted for time the worker could not spend on SAM work (§5.2). |
+| **Net available minutes (NAM)** | max(0, A − OS) for a day. |
+| **Gross earned minutes (EM_g)** | Σ quantity × SAM of the worker's credits. |
+| **Defect deduction (DD)** | Σ defective quantity × SAM × k_def, attributed to the worker (§6.3). |
+| **Net earned minutes (EM_n)** | EM_g − DD. |
+| **Leeway (LW)** | The learner leeway in minutes (§10.1). |
+| **Incentive minutes (IM)** | EM_n + LW. |
+| **Threshold minutes (TM)** | Σ over days of θ_day × NAM (§10.2). |
+| **Excess minutes (X)** | max(0, IM − TM) over the period: the bonus suggestion. |
+| **Family efficiency** | A family's net earned minutes ÷ the share of net available minutes that bundle time gives it (§9.2). |
+| **Pace** | Earned minutes ÷ bundle minutes: a diagnostic, never used for pay or skill (§7.3). |
+| **Qualification** | A worker is qualified, or not, in a skill-evaluated family (§9.4). |
+| **Grade** | One grade per worker, G1 to G4, from their qualifications (§9.5). |
+| **Production run** | One style on one line, from its first production day (§8.1). |
+| **Ramp class, ramp curve** | R0 to R3. The curve r(d) is the share of the normal threshold on production day d of a run (§8.3). |
+| **Period** | A calendar month: open or closed, in shadow or live mode (§11). |
+| **Worker-day** | One worker's figures for one date (§7.1). |
+
+---
+
+## 3. Standards
+
+### 3.1 Master data
+- **Methods and families** are IE's own master data, entered by the IE (DEC-09). Their shape follows timeSSD's, so codes and values line up and a file can be loaded with standard import tools. Nothing in IE reads timeSSD or derives a value from it.
+- **A method** has a code, name, family and SAM versions; optionally TST and allowance, for reference.
+- **A family** has a name, a grade (§3.5) and a skill-evaluated flag (DEC-12).
+
+### 3.2 The OB
+Each operation of a style's OB points to one library method. A style's garment SAM on a date = Σ the SAM of its operations on that date.
+
+### 3.3 SAM versions
+- **Each method's SAM is versioned** with an effective date.
+- **A credit uses the version in force on its date.**
+- **A new or corrected version** re-rates the credits of open periods only. Closed periods never change (DEC-33).
+
+### 3.4 Amendments
+A SAM may be amended only for:
+1. **a method or specification change** (new attachment, construction, buyer requirement), effective from the change date;
+2. **a proven standard error,** shown by the IE's verification, effective from the first day of the current period `[P]`.
+
+"The target cannot be reached" is not a reason in itself. Each version records its reason and a note. Formal dispute records come later (§15). Verification is IE practice outside the system: check the method first, and prefer a timeSSD re-analysis of the observed method.
+
+### 3.5 Grades and the skill-evaluated flag
+The IE grades each **family** once, using four questions:
+
+| Factor | Question |
+|--------|----------|
+| Critical | Does a defect here make the garment unsellable or cause a buyer rejection? |
+| Visibility | Is the seam on the face of the garment? |
+| Precision and handling | Curves, matching, ease, several plies, difficult fabric? |
+| Machine | Manual skill machine, or automatic / programmable? |
+
+Guideline `[P]`:
+- **A** = critical **and** (high precision **or** visible).
+- **C** = not critical, hidden and low precision.
+- **B** = everything else.
+
+Families on automatic or programmable machines are graded C and are **not skill-evaluated** (DEC-12). The IE confirms each grade and reviews it when the family's method changes.
+
+---
+
+## 4. Capture
+
+This section states what IE needs from capture. How terminals work, what they show and how they sync is in the MES specification.
+
+### 4.1 Bundles
+- **Generation.** When an MO's cut panels are bundled, its bundles are generated, each with a quantity, a shade and a line. Each gets a ticket with one coupon per OB operation (DEC-25).
+- **Quantity.** A bundle's quantity is fixed when it is generated. The credited quantity of any of its operations is that quantity (DEC-04).
+- **Cancelled bundles.** A cancelled bundle earns nothing, and scans of its coupons go to the review list.
+
+### 4.2 Scanning
+- **Identity.** On a shared terminal the worker scans their badge before each coupon. On a dedicated terminal the identity stays until someone else badges.
+- **Start scan, required.** The worker scans an operation's coupon when they start it. At a station that does several operations, they scan each coupon. The first scan of a coupon credits that worker and starts its bundle time (DEC-26).
+- **Finish scan, encouraged.** When the bundle is done, the worker scans the same coupon again. That ends its bundle time.
+  - It is never required. Without it, the bundle's time runs to the worker's next start scan, within the cap of §9.2.
+  - It matters most before a wait: a finish makes the wait visible as idle time (§7.3), which is the evidence for an off-standard grant.
+  - Forgetting it costs nothing in pay.
+- **Repeats.** A scan of the same coupon within `[P 30 s]` of the start is ignored as an accidental double scan. A scan of a coupon the worker has already finished is ignored: there is no resume.
+- **A stop in the middle of a bundle** (breakdown, material) needs no scan. The leader grants the time (§5.2).
+- **Workers do nothing else.** There is no pause and no undo, and nothing to do at breaks or shift end.
+
+### 4.3 Rules applied when a scan reaches IE
+Scans can arrive hours after they were made (DEC-27). Each is judged when it arrives:
+
+| Situation | Result |
+|-----------|--------|
+| First scan of the coupon | **Start:** credit to the worker, dated by the scan's local date |
+| The same worker scans it again, after the repeat window | **Finish** (§4.2); later scans of it by that worker are ignored |
+| Another worker's scan of it, with an earlier time, is already credited | This scan goes to the **review list** |
+| This scan is earlier than the credited one from another worker | The credit moves to this scan's worker; the later scan goes to the review list |
+| Unknown badge or coupon, cancelled bundle | **Review list** |
+
+- **Order.** A worker's scans are taken in the order of their scan times, whatever order they arrive in.
+- **Device time.** A scan's time is the terminal's clock, which is kept in step with Odoo whenever the terminal is online (FLAG-TECH-16).
+- **Late scans.** A scan whose date falls in a closed period is credited on the first day of the first open period (DEC-33).
+
+### 4.4 The review list
+**It holds:**
+- scans that conflict with another worker's credit;
+- scans with an unknown badge or coupon, or of a cancelled bundle;
+- **unscanned operations:** once a bundle's last OB operation is credited, or its MO is done, each of its operations with no credit.
+
+**What supervisors can do,** in Odoo:
+- move a credit to another worker;
+- credit an operation by hand;
+- dismiss an item.
+
+**The close does not wait for it** (DEC-33). At close, unresolved items are reported, and nothing is credited for them.
+
+### 4.5 Credits set or moved by hand
+- **Recorded.** A credit set or moved by a supervisor records who did it and when.
+- **A credit set by hand** is dated the day it is entered and has no bundle time.
+- **Moving a credit** to another worker keeps its date. It is refused when that date falls in a closed period.
+
+---
+
+## 5. Time
+
+### 5.1 Paid minutes (A)
+- **For a worker-day:** A = normal minutes + approved overtime minutes, as attendance computes them for pay (DEC-32).
+- **Leave days:** A = 0.
+- **Paid breaks the worker did not spend at work** (statutory breaks for women taken at the start or end of the shift) are not in A. Payroll pays them separately.
+- **Provisional days:** until attendance for a day is complete, its A is provisional, using the working calendar's expected minutes.
+  - Each period records the date up to which attendance is complete.
+  - A period closes only once that date has reached the period's last day (§11.2).
+
+### 5.2 Off-standard grants (DEC-31)
+**A grant records** worker, date, code, minutes and note, and who granted it.
+- **Approved by entry.** It counts from the moment it is entered.
+- **Several workers at once.** A line-wide event (meeting, outage) is one entry that creates a grant per worker.
+- **They add up.** Two grants for the same worker and day both count, whatever their codes.
+- **Open periods only.** A grant dated in a closed period is refused.
+
+**Limits by role, instead of a hard cap:**
+- line leaders' grants for one worker and date total at most `[P 60]` minutes;
+- production managers grant any amount: samples, training, off-site work, long outages.
+
+**Bound.** A day's grants beyond its paid minutes have no effect, because NAM cannot go below 0 (§5.3).
+
+**Evidence.** Idle time (§7.3) shows where workers were paid but neither on a bundle nor granted. Leaders use it to see waiting and stops worth granting. A grant is still the leader's decision; idle time never becomes off-standard by itself.
+
+**Audit.** A monthly report shows grants by code, by granting user and by line, as a share of paid minutes.
+
+**Codes,** kept by the IE. Starting list:
+
+| Code | Reason |
+|------|--------|
+| OS-01 | Machine breakdown / mechanic wait |
+| OS-02 | Material wait |
+| OS-03 | Waiting for work |
+| OS-04 | Power or utility outage |
+| OS-06 | Company meeting / organised training |
+| OS-07 | Non-standard assignment (samples, special tasks with no SAM) |
+| OS-08 | Other approved |
+| OS-09 | Style changeover setup |
+| OS-10 | Off-site work |
+
+- **OS-05** (repair) is retired: repairs earn credit (DEC-05). The numbers are kept for continuity.
+- **A statutory break taken mid-shift** is granted under OS-08, or under a code the IE adds for it.
+
+### 5.3 Net available minutes
+NAM = max(0, A − OS), per worker-day.
+
+---
+
+## 6. Quality
+
+### 6.1 Defect records
+QC enters defects in Odoo. Each record has:
+- the bundle;
+- the operation, when the defect can be traced to one;
+- the defect code, from the QMS defect catalog;
+- the defective quantity;
+- the detection point: inline, end of line or final audit;
+- the responsibility: operator, material, cutting, machine or unknown;
+- the detection date and the inspector.
+
+### 6.2 Attribution
+- **Responsibility *operator*, with an operation that has a credit:** the defect is attributed to the credited worker, as at entry. Moving the credit later does not move the defect.
+- **Otherwise** it is attributed to the line, with no worker deduction.
+
+### 6.3 Deduction
+```
+DD = defective quantity × SAM of the credit × k_def        k_def [P 1.0]
+```
+- **When:** booked on the detection date. A defect found after its production period closed reduces the open period.
+- **Which families:** all of them, skill-evaluated or not.
+
+### 6.4 Limit per bundle operation
+The defective quantity recorded against one bundle operation may not exceed the bundle quantity in total. A record that would exceed it is rejected with an error and nothing of it is booked (FLAG-TECH-21).
+
+### 6.5 Repair
+**A repair record has:** the defect, the repairer, the quantity (at most what is still unrepaired), the result (pending, pass or fail) and the result date.
+- **Pass:** a **repair credit** to the repairer of quantity × the defect's SAM, dated on the result date.
+- **Fail:** no credit. The failure is counted as a repairer diagnostic, and the defect stays open for another repair.
+- **Own defects:** repairing your own defect nets to zero. The deduction and the credit cancel; the time spent is your own.
+- **No off-standard time:** repair takes none.
+
+### 6.6 Quality figures
+- **Defect rate** per worker and family = attributed defective quantity ÷ credited pieces.
+- **By line:** the line's defect rate.
+- **Breakdowns:** defects by operation, code and detection point; failed repairs by repairer.
+
+---
+
+## 7. Daily figures and metrics
+
+### 7.1 Worker-days
+IE keeps a worker-day for every date on which a worker in scope (DEC-14) has paid minutes, a credit, a grant or a deduction. Each holds:
+- A, OS by code, and NAM;
+- EM_g: the production and repair credits dated that day;
+- DD: the deductions detected that day; and EM_n;
+- per family: EM_g, credited pieces, DD, defective quantity, bundle minutes, and the family's share of NAM (§9.2);
+- bundle minutes and idle minutes (§7.3);
+- the day's line (§7.2), and whether its figures are provisional (§5.1).
+
+### 7.2 The line of a worker-day
+- **The day's line** is the line where the worker earned the most EM_g that day; a credit's line is its bundle's line.
+- **On a day without credits,** it is the line of the worker's nearest credit in the period, the earlier one first.
+- **Line figures add whole worker-days.**
+
+### 7.3 Metrics
+
+| # | Metric | Formula |
+|---|--------|---------|
+| M1 | Efficiency | EM_n ÷ NAM |
+| M2 | Incentive efficiency | IM ÷ NAM (monthly only) |
+| M3 | Overall efficiency | EM_g ÷ A |
+| M4 | Line efficiency | Σ EM_g ÷ Σ NAM over the line's worker-days |
+| M5 | Off-standard ratio | OS ÷ A, by code |
+| M6 | Pace | EM_g ÷ bundle minutes, by family or operation (production credits with bundle time) |
+| M7 | Coverage | Bundle minutes ÷ NAM |
+| M8 | Idle ratio | Idle minutes ÷ A, where idle minutes = max(0, A − OS − bundle minutes) per worker-day |
+
+- **Ratios of sums.** Days, lines and periods combine by adding the parts and then dividing, never by averaging ratios.
+- **A zero denominator** leaves the ratio empty.
+- **At line level,** M3 = M4 × (1 − M5) exactly, except on a day whose grants exceed its paid minutes.
+- **M6 to M8 are diagnostics** (DEC-37). They depend on scanning discipline and never enter pay or skill.
+  - Pace compares actual work with the standard, to check SAMs and methods.
+  - Coverage shows scanning discipline.
+  - Idle time is the evidence for grants and for balancing lines.
+- **Finish scans make them accurate.** Without finish scans, waiting shows up inside bundle time, up to the cap, rather than as idle time.
+- **Bundle minutes count on the credit's date** (the start scan's date). A day's bundle minutes can therefore exceed its NAM when bundles run into the next day; idle time is then 0.
+
+---
+
+## 8. Production runs and ramp-up
+
+### 8.1 Runs
+- **A production run** is one style on one line.
+- **It starts** on the first day the line has a production credit for that style.
+- **It continues** while the line goes no more than `[P 2]` of its production days without that style.
+- **Ramp days** are numbered in production days of the run: day 1 is its first day.
+- **Not new runs:** colour and size variants, new SAM versions and new versions of the style's OB.
+
+### 8.2 Ramp class
+- **On the style.** Each style carries a ramp class, R0 to R3, set by the IE. A style without one takes the default class `[P R1]`.
+- **Repeats.** A run of a style that this line produced within the `[P 90]` days before the run's first day has no ramp (R0).
+- **Override.** The IE may set a different class for one run, with a reason. The change is recorded with who made it and when.
+- **Reporting.** Class mix and overrides are reported per line and month.
+
+### 8.3 Ramp curves `[P]`
+The curve gives r(d), the share of the normal threshold on run day d. After the curve's last day, r = 1.
+
+| Class | Meaning | r(d), starting values |
+|-------|---------|-----------------------|
+| R0 | Repeat or minor change | no ramp |
+| R1 | Similar style | 0.75 → 0.90 |
+| R2 | New construction | 0.500 → 0.6875 → 0.875 |
+| R3 | Complex: new product type or difficult fabric | 0.40 → 0.55 → 0.70 → 0.85 → 0.95 |
+
+- **Which curves a run uses:** those in force on its first day (DEC-21a).
+- **A report** shows each finished run's observed line efficiency by day against its curve. The IE adjusts the curves by dating new parameter versions; nothing is fitted automatically.
+
+### 8.4 Daily threshold factor
+```
+θ_day = max( θ_floor ,  θ × [ Σ_k s_k × r_k  +  (1 − Σ_k s_k) ] )
+```
+- **k** runs over the runs in ramp-up that the worker earned in that day. **s_k** is the share of the day's EM_g earned in run k. **r_k** is that run's r for the day.
+- **Repair credits** count at r = 1.
+- **A day without EM_g** has θ_day = θ.
+- **θ** `[P 0.70]` must be reachable by a typical qualified worker on an established style. **θ_floor** `[P 0.30]`.
+
+*Examples (θ = 0.70):*
+
+| Day | θ_day |
+|-----|-------|
+| A full day on an R2 run, days 1 / 2 / 3 / 4 | 35.0% / 48.1% / 61.3% / 70.0% |
+| Half the day's EM_g on an R2 run on day 1, the rest established | 52.5% |
+| A full day on an R3 run, day 1: 0.70 × 0.40 = 28.0%, raised to the floor | 30.0% |
+| 30% on an R2 run (day 1), 20% on an R1 run (day 2), 50% established | 58.1% |
+
+---
+
+## 9. Skill
+
+### 9.1 Scope
+Skill applies to skill-evaluated families only (DEC-12). Qualifications and the grade are evaluated at each period close for the next period (§9.6).
+
+### 9.2 Bundle time and family efficiency
+**Bundle time** of a production credit with a start scan:
+- **Runs** from its start scan to the first of:
+  - the worker's finish scan of that coupon;
+  - the worker's next start scan of another coupon.
+- **Bundle minutes** are those elapsed minutes, less any break in the worker's working calendar that falls inside them (lunch, for example), capped at `[P 3]` × the credit's standard minutes (quantity × SAM).
+- **Combined operations.** Start scans of different coupons of the same bundle by one worker within `[P 2 min]` of each other form one group.
+  - The group's time runs from its first start to the worker's finish of any of its coupons, or to their next start outside the group.
+  - The cap applies to the group's total standard minutes.
+  - The group's minutes are split between its credits in proportion to their standard minutes.
+- **No bundle time:** credits set by hand and repair credits.
+- **Bundle minutes count on the credit's date.**
+
+**Family shares, per worker-day:**
+```
+share_f = bundle minutes in family f that day ÷ all bundle minutes that day
+NAM_f   = NAM_day × share_f
+```
+- **All families count in the total,** not-skill-evaluated ones included, so they take their part of the time.
+- **A day with credits but no bundle minutes** (only credits set by hand, for example) shares its NAM by the day's EM_g instead.
+- **A day without credits** gives no family any time. A day without production says nothing about skill. It still counts for the bonus.
+
+**Family efficiency** over a window:
+```
+efficiency_f = (Σ EM_g in f − Σ DD in f) ÷ Σ NAM_f
+```
+
+**Why it is robust:** available time comes from the attended clock, and scans only share it between families.
+- On a day spent in one family, the share is 100% whatever the scans show.
+- On a mixed day, late or missing scans move time from one family to another. They can never add or remove time.
+- Idle time is shared across the day's families in proportion to their bundle time, so it lowers each of them a little rather than vanishing. Waiting that is not the worker's fault should be granted (§5.2). Idle time is the evidence for that.
+
+*Example.* A day with NAM 435: collar setting 200 bundle minutes and 180 net earned; hemming 200 bundle minutes and 150 net earned.
+
+| Scans | Collar NAM_f (min) | Collar efficiency | Hemming NAM_f (min) | Hemming efficiency |
+|-------|--------------|-------------------|---------------|--------------------|
+| As worked | 217.5 | 82.8% | 217.5 | 69.0% |
+| 100 minutes of collar time left unscanned | 145.0 | 124.1% | 290.0 | 51.7% |
+
+The total stays 435. Under-scanning one family raises it only at another family's expense, and never on a single-family day.
+
+### 9.3 Evaluation
+At the close of a period, for each worker and skill-evaluated family, over the window `[P 60 days]` ending on the period's last day:
+- **volume** = EM_g in the family;
+- **efficiency**, as in §9.2;
+- **defect rate** = defective quantity attributed in the family ÷ pieces credited in the family.
+
+The family is **evaluated** only when its volume is at least `[P 600]` minutes and Σ NAM_f > 0. Otherwise its state is kept, with no warning.
+
+### 9.4 Qualification
+**Upgrades are proposed by the data and confirmed by the IE** (DEC-29):
+
+| Situation | Result |
+|-----------|--------|
+| Not qualified; evaluated with efficiency ≥ `[P 80%]` and defect rate ≤ `[P 1.5%]` | **Proposed** |
+| Proposal confirmed by the IE | **Qualified** from the start of the period in which it is confirmed, provided that period is still open |
+| Proposal rejected, or not confirmed by the next close | Lapses. The next evaluation proposes again if the criteria still hold. |
+
+**Downgrades follow the rules:**
+
+| Situation | Result for the next period |
+|-----------|----------------------------|
+| Qualified; evaluated below either criterion for the first time | Still qualified, with a **warning** |
+| Qualified; below for the `[P 2]`nd consecutive evaluation | **Not qualified** |
+| Qualified; no EM_g in the family for `[P 180]` days | **Lapses** (not qualified) |
+| Not evaluated (low volume) | Unchanged |
+
+**Manual path (G5):** an IE may record a test result, or set or remove a qualification by hand, with a reason. It is recorded and applies from the start of the current open period.
+
+### 9.5 Grade `[P]`
+The grade counts the worker's qualified skill-evaluated families:
+
+| Grade | Qualified families | Of which Grade A |
+|-------|-------------------|------------------|
+| G4 | ≥ 6 | ≥ 2 |
+| G3 | ≥ 4 | ≥ 1 |
+| G2 | ≥ 2 | |
+| G1 | otherwise | |
+
+### 9.6 In force
+- **One state per period.** The qualifications that apply to a period are:
+  - those set at the previous close;
+  - plus upgrades the IE confirmed, and qualifications set by hand, while the period is open.
+
+  The grade follows from them.
+- **They apply to the whole period** and are final at its close. Payroll sees one grade per worker per period.
+- **History** of every period is kept.
+
+### 9.7 The start
+At the first shadow period nobody is qualified, so every worker is G1 and the leeway applies widely. It settles over the first evaluations. The IE may record initial qualifications by test (§9.4) to start from known skills.
+
+---
+
+## 10. The bonus
+
+### 10.1 Learner leeway (DEC-07)
+For each skill-evaluated family in which the worker is **not qualified** in the period (§9.6):
+```
+LW_f = (k_learn − 1) × min( EM_g in f this period ,  max(0, cap − EM_g in f before this period) )
+LW   = Σ_f LW_f
+```
+- **k_learn** `[P 1.20]`; **cap** `[P 2,400]` earned minutes per family.
+- **The cap counts** all the worker's EM_g in the family across all periods. It never resets.
+- **Excluded:** families that are qualified or not skill-evaluated.
+
+### 10.2 Threshold
+```
+TM = Σ_days ( θ_day × NAM_day )
+```
+
+### 10.3 Incentive and excess
+```
+IM = EM_n + LW
+X  = max(0, IM − TM)            over the period, never summed per day
+```
+*Example:* a two-day period with IM 250 and 450, NAM 480 each day and no ramp. TM = 672 and X = 28. Summing daily excesses would wrongly give 114.
+
+### 10.4 What IE reports
+- **X, without a skill multiplier** (DEC-30), with the figures behind it (§11.4).
+- **Payroll decides** what X is worth, and how the grade and qualifications enter pay.
+
+### 10.5 Worked example: one worker, one month, no ramp days
+
+| Item | Value |
+|------|-------|
+| Paid minutes A | 26 days × 480 = **12,480** |
+| Grants OS | waiting 300 + breakdown 150 = **450** |
+| NAM | **12,030** |
+| Family X (qualified), SAM 0.80 | 9,000 pieces → 7,200 |
+| Family Y (not qualified, no earlier EM_g), SAM 1.20 | 1,500 pieces → 1,800 |
+| EM_g | **9,000** |
+| Defects in family X | 50 pieces × 0.80 → DD = **40** |
+| EM_n | **8,960** |
+| LW = 0.20 × min(1,800, 2,400) | **360** |
+| IM | **9,320** |
+| M1 = EM_n ÷ NAM | **74.5%** |
+| M2 = IM ÷ NAM | **77.5%** |
+| M3 = EM_g ÷ A | **72.1%** |
+| TM = 0.70 × 12,030 | **8,421** |
+| X | **899** minutes, reported to payroll |
+
+*Leeway carried across periods:* a worker who earned 2,000 minutes in a family last month while not qualified, and earns 1,500 there this month, gets 0.20 × min(1,500, 400) = **80**.
+
+---
+
+## 11. Periods, close and payroll
+
+### 11.1 Periods
+- **A period** is a calendar month, open or closed.
+- **Its mode,** shadow or live, comes from the dated mode parameter in force on its first day. Both modes compute everything the same way.
+
+### 11.2 Close
+A period can be closed when:
+- its last day has passed;
+- every earlier period is closed;
+- attendance is complete through its last day (§5.1).
+
+Open review items do not block it; they are listed (DEC-33). The close then:
+1. makes the period's worker-days and monthly records final;
+2. evaluates skill (§9.3, §9.4) and sets the next period's qualifications and grades;
+3. locks the period.
+
+### 11.3 After close
+- **Nothing in a closed period changes.**
+- **Later items are booked in the open period:** scans per §4.3, defects and repairs by their own dates (§6.3, §6.5).
+- **There is no reopening.**
+
+### 11.4 The monthly record
+One per worker in scope per period:
+- A, OS by code, NAM;
+- EM_g, DD, EM_n, LW, IM, TM, X;
+- M1, M2, M3;
+- the qualifications and grade in force in the period, and those set for the next;
+- the mode, and *payable*, which is true in live mode only.
+
+Daily figures and the review items left unresolved stay available behind it.
+
+### 11.5 Payroll
+- **Payroll reads only closed monthly records.** IE refuses an open period.
+- **The record contains no money.**
+- **What payroll does with X, the grade and the qualifications** is payroll's design (DEC-08).
+
+---
+
+## 12. Parameters
+
+Every `[P]` is a dated parameter (DEC-21). The values are the starting values for shadow mode.
+
+| Parameter | Start value | Group | Read on |
+|-----------|-------------|-------|---------|
+| θ, θ_floor | 0.70, 0.30 | A | period's first day |
+| k_def | 1.0 | A | detection date |
+| k_learn, leeway cap | 1.20, 2,400 | A | period's first day |
+| Efficiency criterion, defect-rate limit | 80%, 1.5% | B | period's first day |
+| Minimum volume, window | 600 minutes, 60 days | B | period's first day |
+| Consecutive failures to lose a qualification, lapse | 2, 180 days | B | period's first day |
+| Grade rules | §9.5 | B | period's first day |
+| Ramp curves R1–R3, default class | §8.3, R1 | B | run's first day |
+| Run break, repeat window | 2 production days, 90 days | B | run's first day |
+| Bundle-time cap, combined-scan gap | 3 × standard, 2 min | B | period's first day |
+| Leader grant limit | 60 minutes per worker-day | C | grant's date |
+| Done-scan debounce | 30 s | C | scan time |
+| Mode (shadow / live) | shadow | C | period's first day |
+| Amendment effective date for standard errors | first day of the current period | C | — |
+
+**Groups:**
+- **A — pay policy,** owned by management;
+- **B — calibrated from data,** owned by the IE;
+- **C — operational,** owned by IE and production;
+- **D — master data** (families, grades, flags, methods, SAM versions, off-standard codes, style ramp classes), owned by the IE.
+
+---
+
+## 13. Interfaces
+
+| Direction | Partner | Data |
+|-----------|---------|------|
+| MES → IE | Capture | Scans: worker badge, coupon (bundle × operation), terminal time, terminal |
+| MRP → IE | Manufacturing | MOs (variant, quantity), styles' OBs, lines, bundles generated from MOs |
+| Attendance → IE | `hr_attendance_day` | Paid minutes per worker-day (normal + approved overtime); expected minutes for provisional days |
+| QMS → IE | Quality | Defect codes from the catalog |
+| IE → Payroll | Payroll | The closed monthly record (§11.4) |
+| IE → Management | Reports | Efficiency, lost time, idle time, defects, pace, grant audit, class mix, review items, proposed qualifications |
+
+**MES note, 2026-12-11:**
+- Terminals write scans only, one way.
+- They may read a small reference set from Odoo, refreshed whenever they are online, to confirm scans and catch obvious errors: the line's workers (badge → name) and its open bundles (coupon → style, operation, quantity).
+- Capture never depends on that set.
+- The MES specification holds this decision and the terminal design.
+
+---
+
+## 14. Calibration and shadow mode
+
+### 14.1 Shadow mode
+Everything is computed (capture, skill, leeway, ramp, excess), but nothing is payable. Shadow mode also:
+- **builds skill history,** so live pay starts from real qualifications;
+- **produces the data** to calibrate groups A and B;
+- **lets scanning discipline settle** before errors cost money;
+- **shows management the projected bonus volume.**
+
+What payroll pays during shadow mode is payroll's decision (OPEN-12).
+
+### 14.2 What is tuned
+- **Efficiency criterion, defect-rate limit, minimum volume and grade rules:** checked against the IE's and line leaders' knowledge of the workers.
+- **Leeway factor and cap:** from workers' first production in new families, on established styles only (ramp days excluded).
+- **Ramp curves:** from the observed curves of runs, using qualified workers' production only.
+- **θ:** checked for reachability by a typical qualified worker.
+
+**Separation rule.** The leeway is tuned without ramp days, and the curves without learners, so the two allowances do not double-count.
+
+### 14.3 Before switching to live `[OPEN-12]`
+- Incentive efficiency on ramp days is comparable to normal days.
+- The share of qualified workers with X > 0 in a normal month is in a sensible range.
+- Projected bonus volume is acceptable to management.
+
+---
+
+## 15. Deferred and out of scope
+
+**Deferred to later phases (DEC-34).** Their v0.6 logic is kept for reference:
+- line engineering: station layouts, balancing, takt and pitch, skill-aware allocation (v0.6 §7.1–7.4);
+- targets, plateaus, learning curves for planning, product types (v0.6 §6.4, §7.5, §7.7.4);
+- real-time monitoring (v0.6 §13.2);
+- valuation from IE's SAM: `mrp_bom_conversion_cost` values MOs meanwhile;
+- SAM dispute records (v0.6 §5.4);
+- costing: CPM, CM cost, E_plan (v0.6 §6);
+- the self-funding check (v0.6 §11.8): payroll plans to provide labour cost per period;
+- analytics beyond the reports named in this spec.
+
+**Out of scope:**
+- money and statutory pay (payroll);
+- attendance rules (attendance);
+- formal quality inspections (QMS);
+- piece pay;
+- cutting standards and incentive (OPEN-07).
+
+---
+
+## 16. Open items and technical flags
+
+### 16.1 Open items
+
+| ID | Item |
+|----|------|
+| OPEN-01 | Parameter values, tuned from shadow-mode data (§14). |
+| OPEN-07 | Standards for cutting and finishing. Cutting stays outside capture and the bonus. |
+| OPEN-10 | A line share, as a later option. |
+| OPEN-12 | Shadow mode: its length, the checks before going live, and what payroll pays meanwhile. |
+| OPEN-16 | Items still marked Proposed in technical design v0.4 that survive this spec: to be reviewed in technical design v1.0. |
+
+**Closed:**
+- OPEN-11 (continuous familiarity model): withdrawn with the familiarity score.
+- OPEN-15 (bundle time outside attendance): closed, since IE no longer intersects scans with attendance.
+
+### 16.2 Technical flags
+Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14.
+
+| ID | Flag |
+|----|------|
+| FLAG-TECH-15 | **Bundles:** generating bundles from an MO, their tickets, and coupon identity (bundle × operation). |
+| FLAG-TECH-16 | **Offline capture:** terminal clocks, idempotent upload, ordering per worker, the rules of §4.3 at arrival, the review list. The terminal side is in the MES specification. |
+| FLAG-TECH-17 | **Bundle time and family shares:**<br>• start and finish scans in scan-time order, calendar breaks, the cap, combined starts;<br>• shares of NAM per worker-day, idle minutes;<br>• recomputed in open periods as late scans arrive. |
+| FLAG-TECH-18 | **Attendance:** paid minutes per worker-day from the attendance module, provisional calendar minutes, the completeness date per period. |
+| FLAG-TECH-19 | **Parameters:** dated values read strictly (0 is a value, a missing value raises), per company. |
+| FLAG-TECH-20 | **Close:** a long-running job, freezing the period, booking late items in the open period. |
+| FLAG-TECH-21 | **Defect limit** per bundle operation (was FLAG-TECH-13). |
+| FLAG-TECH-22 | **Payroll read:** payroll pulls the closed record; no dependency in either direction. |
+| FLAG-TECH-23 | **Grant limits** by role: line leaders and production managers. |
+
+---
+
+## Appendix A. Traceability from v0.6
+
+**Sections**
+
+| v0.6 | v1.1 |
+|------|------|
+| §1 principles | §1.3 |
+| §2 definitions | §2 (production record → credit; operator → worker) |
+| §3 time accounting | §5 (grants instead of the bucket and its channels; paid minutes from attendance) |
+| §4 metrics | §7.3 (M7 coverage kept as a diagnostic; M8 redefined as the worker's idle ratio) |
+| §5 standards | §3 (disputes deferred) |
+| §6 costing | Deferred (§15) |
+| §7.1–7.6 line planning | Deferred (§15) |
+| §7.7 changeover | §8 (familiarity score and fitting dropped) |
+| §8 execution | §4 (single scan, bundles under the MO, offline rules, review list) |
+| §9 quality | §6 (repair credit instead of OS-05) |
+| §10 skill | §9 (family efficiency on the attended clock, shared by bundle time; qualifications confirmed by the IE; one grade instead of ILUO and tiers) |
+| §11 incentive | §10 (one leeway factor, no tier multiplier, no eligibility flag) |
+| §12 interfaces | §13 |
+| §13.1 analytics | Reports named in §5.2, §6.6, §7.3 and §8; more later |
+| §13.2 real-time | Deferred (§15) |
+| §14 calibration | §14 |
+| §15 open items and flags | §16 |
+
+**Technical flags of v0.6**
+
+| Flag | Status |
+|------|--------|
+| 01 Work centre study | Resolved: costing through `mrp_bom_conversion_cost`; lines carry no hourly cost |
+| 02 MO grouping | Replaced by bundles under the MO (DEC-25, FLAG-TECH-15) |
+| 03 Family time from scans | Kept: available time shared by bundle time per worker-day, with no attendance intervals (FLAG-TECH-17) |
+| 04 Bundles across days | Credit dated by the scan's date (DEC-26) |
+| 05 SAM version referencing | §3.3 |
+| 06 Data model approach | Technical design v1.0 |
+| 07 Operator state | A worker's current bundle is their latest start without a finish; no pause states |
+| 08 Library codes | On the OB's operations (§3.2); no longer needed for familiarity |
+| 09 Ramp calendar | Runs and ramp days (§8) |
+| 10 Off-standard bucket | Grants (§5.2, FLAG-TECH-23) |
+| 11 Real-time | Deferred |
+| 12 Parameters | FLAG-TECH-19 |
+| 13 Defect quantity validation | FLAG-TECH-21 |
+| 14 Leeway mechanism | Resolved (§10.1) |
+
+**Pending proposals closed by this version:** fit-gap v0.3 §14, the single-scan note §6 and technical design v0.4 §17. Each item is either in this spec or dropped with the mechanism it concerned.
+
+---
+
+## Change log
+
+| Version | Date | Change |
+|---------|------|--------|
+| 0.1–0.6 | 2026-10-12 to 2026-10-19 | See `IE_Business_Logic_Spec_v0.6.md`. |
+| 1.0 | 2026-12-11 | **New baseline** from the design review (D1–D12, agreed 2026-12-10; D4 amended). Bundles as capture records under the MO; single scan, offline, review list; paid minutes from attendance; grants with role limits; repair credit; skill by pace with qualifications and one grade; one learner leeway; ramp class on the style with fixed curves; excess reported without a multiplier; periods, close and payroll read; v1 scope with deferrals. Decision log restated with status and dates; traceability to v0.6 in Appendix A. |
+| 1.1 | 2026-12-11 | **Bundle time and skill** (Peter, 2026-12-11).<br>• **Scanning:** start scan required, finish scan encouraged; a missing finish falls back to the next start; no pause or resume (DEC-26, §4.2, §4.3).<br>• **Skill:** family efficiency on the attended clock, with available time shared per worker-day by bundle time capped at 3 × standard; replaces pace from the time between scans, with its outlier exclusion (DEC-02, DEC-28, §9.2–9.3).<br>• **Qualifications:** upgrades proposed by the data and confirmed by the IE (DEC-29, §9.4, §9.6).<br>• **Analytics:** bundle time, coverage and idle time as diagnostics, with idle time as the evidence for grants (DEC-37, §5.2, §7.3).<br>• **Leeway:** follows the qualifications that apply to the period (§10.1). |
