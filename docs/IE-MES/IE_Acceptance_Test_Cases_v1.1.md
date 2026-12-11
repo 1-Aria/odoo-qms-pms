@@ -2,8 +2,8 @@
 
 **Version:** v1.1 · 2026-12-11
 **Based on:** `IE_Business_Logic_Spec_v1.1.md` (the rules), `IE_Framework_Rationale_v1.1.md` (the worked numbers), `MES_Specification_v0.1.md` (capture) and `IE_Module_Function_Map_v1.1.md` (the scope).
-**Supersedes:** `IE_Acceptance_Test_Cases_v0.3.md`, kept as history. Appendix A maps every v0.3 case.
-**Companion:** `ie_reference_calc_v1.py`, the reference calculator that computes and checks every calculated case. It replaces `ie_reference_calc.py`, which is kept as history with v0.3.
+**Supersedes:** `Archive/IE_Acceptance_Test_Cases_v0.3.md`, kept as history. Appendix A maps every v0.3 case.
+**Companion:** `ie_reference_calc_v1.py`, the reference calculator that computes and checks every calculated case. It replaces `Archive/ie_reference_calc.py`, which is kept as history with v0.3.
 **Purpose:** The rules turned into input → expected-output cases. **The Odoo implementation is correct when it reproduces them.** If this document and the spec disagree, the spec wins and this document is corrected.
 
 ---
@@ -765,5 +765,5 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 
 | Version | Date | Change |
 |---------|------|--------|
-| 0.1–0.3 | 2026-10-18 to 2026-10-19 | See `IE_Acceptance_Test_Cases_v0.3.md`. |
+| 0.1–0.3 | 2026-10-18 to 2026-10-19 | See `Archive/IE_Acceptance_Test_Cases_v0.3.md`. |
 | 1.1 | 2026-12-11 | Rewritten for spec v1.1 and the MES specification v0.1.<br>• **New areas:** capture (TC-CAP) and periods (TC-PER).<br>• **Skill** rewritten around family efficiency on the attended clock, IE-confirmed qualifications and grades.<br>• **Bonus** without a multiplier and with one leeway factor.<br>• **Ramp-up** with the class on the style.<br>• **P3 cases deferred** with their functions.<br>• **64 cases** (25 P1, 39 P2). The calculator `ie_reference_calc_v1.py` computes or checks 45 of them. Appendix A maps every v0.3 case. |

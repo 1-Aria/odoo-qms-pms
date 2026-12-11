@@ -181,8 +181,8 @@ decides the implementation, business and technical, with Peter's confirmation.
 - **The design is complete; no module is built yet.** Next is building, starting with `mes_capture`'s
   module doc. The TD decisions of technical design v1.0 are still Proposed.
 
-**Documents** (`docs/IE-MES/`). Each is a versioned file, and older versions stay as history;
-read the latest.
+**Documents** (`docs/IE-MES/`). Each is a versioned file. Superseded versions and earlier steps
+(spec v0.6, fit-gap, roadmap, technical design v0.4, …) are kept in `docs/IE-MES/Archive/`.
 
 | Document | Role |
 |---|---|

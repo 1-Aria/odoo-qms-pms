@@ -10,8 +10,8 @@ the BoM's minutes × the rate in force on the valuation date. The MO keeps the r
 Core adds the amount to the finished goods' value.
 
 `ie_valuation` later reads the same rates and takes the minutes from IE's standards for the products it
-covers. This module's minutes remain the source for the rest. Design: `docs/IE-MES/IE_Technical_Design_v0.4.md`
-TD-52, building on `IE_Fit_Gap_v0.3.md` §9 (FG-06, FG-07).
+covers. This module's minutes remain the source for the rest. Design: `docs/IE-MES/Archive/IE_Technical_Design_v0.4.md`
+TD-52, building on `docs/IE-MES/Archive/IE_Fit_Gap_v0.3.md` §9 (FG-06, FG-07).
 
 ## Steps
 

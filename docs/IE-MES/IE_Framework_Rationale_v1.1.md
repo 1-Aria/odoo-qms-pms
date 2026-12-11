@@ -2,7 +2,7 @@
 
 **Version:** v1.1 · 2026-12-11
 **Companion to:** `IE_Business_Logic_Spec_v1.1.md` (the rules). This document contains no new rules. If the two disagree, the spec wins and this document is corrected.
-**Supersedes:** `IE_Framework_Rationale_v0.6.md`, kept as history. There is no v1.0: the spec's v1.0 lasted a day, and this rationale explains v1.1.
+**Supersedes:** `Archive/IE_Framework_Rationale_v0.6.md`, kept as history. There is no v1.0: the spec's v1.0 lasted a day, and this rationale explains v1.1.
 **Purpose:** Explains what the framework is, why its parts fit together and how the numbers add up, for human review. Where v1.1 departs from v0.6, it says what changed and why.
 
 > **About the numbers.** All figures come from one fictional running example (§2) and are illustrative. Parameter values (the 70% threshold, the leeway factor and cap, the ramp curves, the qualification criteria) are the spec's starting values `[P]`, to be calibrated in shadow mode. They are not proposals. Every figure here was checked by script. Currency is VND.
@@ -571,5 +571,5 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 
 | Version | Date | Change |
 |---------|------|--------|
-| 0.1–0.6 | 2026-10-13 to 2026-10-19 | See `IE_Framework_Rationale_v0.6.md`. |
+| 0.1–0.6 | 2026-10-13 to 2026-10-19 | See `Archive/IE_Framework_Rationale_v0.6.md`. |
 | 1.1 | 2026-12-11 | Rewritten for spec v1.1:<br>• capture with bundles under the MO, start and optional finish scans, offline rules;<br>• paid minutes from attendance, grants with limits by role, idle time as evidence;<br>• repair credit;<br>• skill as family efficiency on the attended clock, with the gaming test, IE-confirmed upgrades and one grade;<br>• bonus with one leeway and no multiplier, including C's case;<br>• ramp class on the style with the repeat rule;<br>• close that never blocks;<br>• alternatives and watch list updated.<br>Figures checked by script. |

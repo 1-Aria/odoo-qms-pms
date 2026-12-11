@@ -1,7 +1,7 @@
 # IE and MES — Technical Design
 
 **Version:** v1.0 (draft) · 2026-12-11
-**Supersedes:** `IE_Technical_Design_v0.4.md`, kept as history. §0.2 reviews every decision of v0.4 (spec OPEN-16).
+**Supersedes:** `Archive/IE_Technical_Design_v0.4.md`, kept as history. §0.2 reviews every decision of v0.4 (spec OPEN-16).
 **Based on:**
 - `IE_Business_Logic_Spec_v1.1.md` (the rules), `IE_Framework_Rationale_v1.1.md`, `MES_Specification_v0.1.md`, `IE_Module_Function_Map_v1.1.md`, `IE_Acceptance_Test_Cases_v1.1.md` with `ie_reference_calc_v1.py`;
 - the Odoo core and OCA code the instance runs, and the modules already built here (`hr_attendance_day`, `base_time_parameter_strict`, `qms_catalog`, `mrp_bom_conversion_cost`), read 2026-12-11.
@@ -1050,6 +1050,6 @@ Data and configuration, not design:
 
 | Version | Date | Change |
 |---------|------|--------|
-| 0.1–0.4 | 2026-10-21 to 2026-11-06 | See `IE_Technical_Design_v0.4.md`. |
+| 0.1–0.4 | 2026-10-21 to 2026-11-06 | See `Archive/IE_Technical_Design_v0.4.md`. |
 | 1.0 | 2026-12-11 | Rewritten for spec v1.1 and the MES specification v0.1.<br>• **Modules:** seven, in one dependency chain, with a build order and readiness per step.<br>• **MES:** bundles under the MO, tickets with Code 128 coupons, terminals with persistent keys on bearer routes, the scan journal, credits, order-independent judging, the review list, the sync endpoint and reference set, company settings, and the PWA.<br>• **IE:** master data without machine classes; IE fields on credits with booking dates; runs with the class on the style; grants with limits by role; bundle minutes from start and finish scans; worker-days with paid minutes from `hr_attendance_day`; defects and repairs; skill evaluation, qualifications with IE confirmation, and grades; leeway, θ per day and excess; the monthly record; the payroll read.<br>• **Also:** close, reports, security, schedule, volumes, test strategy, setup, effects on payroll.<br>• **v0.4 reviewed** decision by decision (§0.2). TD-53 to TD-65 proposed. |
 | 1.0 | 2026-12-11 (security) | **Security, with the MES specification §9.2.** TD-56 rewritten: per-terminal MES tokens instead of Odoo API keys, since a global API key also opens Odoo's general external API. New TD-66 (network allow-list in the module, behind the reverse proxy) and TD-67 (limits and refusal logging). Terminal group and users removed (§3.1). Token fields and actions on the register (§3.4); endpoint checks (§3.10); settings (§3.12); app shell, HTTPS and refusals (§4); security summary (§12); route tests (§14.3); setup (§15). |

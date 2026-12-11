@@ -1,7 +1,7 @@
 # IE Module — Function Map
 
 **Version:** v1.1 · 2026-12-11 · **v1 scope**
-**Supersedes:** `IE_Module_Function_Map.md` (v0.8, 2026-10-19), kept as history. From this version the map is saved as versioned files, like the spec and the rationale. It takes the spec's version number so the set reads as one: spec, rationale and map v1.1.
+**Supersedes:** `Archive/IE_Module_Function_Map.md` (v0.8, 2026-10-19), kept as history. From this version the map is saved as versioned files, like the spec and the rationale. It takes the spec's version number so the set reads as one: spec, rationale and map v1.1.
 **Aligned with:** `IE_Business_Logic_Spec_v1.1.md` (the rules), `IE_Framework_Rationale_v1.1.md` (the reasoning) and `MES_Specification_v0.1.md` (capture).
 **Purpose:** The scope index. Every function of IE v1, with the spec section that holds its rules; what comes later and why; and what was removed. Item numbers from v0.8 are kept for traceability; new items get new numbers.
 
@@ -22,12 +22,12 @@
 | `IE_Framework_Rationale_v1.1.md` | Why the rules work, with worked numbers. Paired with the spec. | Current |
 | `IE_Module_Function_Map_v1.1.md` (this file) | v1 scope index | Current |
 | `MES_Specification_v0.1.md` | Shop-floor capture: terminals, bundles, tickets, scans, offline, review list | Current |
-| `IE_Acceptance_Test_Cases_v1.1.md` and `ie_reference_calc_v1.py` | Expected results. The code is correct when it reproduces them. | Current. v0.3 and `ie_reference_calc.py` are kept as history |
+| `IE_Acceptance_Test_Cases_v1.1.md` and `ie_reference_calc_v1.py` | Expected results. The code is correct when it reproduces them. | Current. v0.3 and `Archive/ie_reference_calc.py` are kept as history |
 | `IE_Technical_Design_v1.0.md` | Models, fields, computations, modules and build order, for IE and MES | Current. v0.1–v0.4 kept as history |
 | `IE_Design_Review_v0.1.md` | The ground-up review whose decisions (D1–D12) v1.0 is built on | Input, kept |
 | `IE_Research_Brief_v0.1.md`, `IE_Research_Findings_v0.1.md` | Industry practice | Input, kept |
-| `IE_Fit_Gap_v0.3.md`, `IE_Design_Note_Single_Scan_v0.1.md`, `IE_Roadmap_to_Development.md` | Earlier steps | History; their findings still hold where the spec cites them |
-| Spec, rationale and tests v0.1–v0.6, technical design v0.1–v0.4, function map v0.8 | Earlier versions | History |
+| `Archive/IE_Fit_Gap_v0.3.md`, `Archive/IE_Design_Note_Single_Scan_v0.1.md`, `Archive/IE_Roadmap_to_Development.md` | Earlier steps | History; their findings still hold where the spec cites them |
+| Spec v0.6 and v1.0, rationale v0.6, tests v0.3, technical design v0.1–v0.4, fit-gap v0.1–v0.3, function map v0.8 | Earlier versions, all in `Archive/` | History |
 
 ### Workflow
 1. **Decide, then write:** decide → spec → rationale → this map. A change goes through all three, in that order.
@@ -211,5 +211,5 @@ Rules in spec §4; the terminal and back office in the MES specification.
 
 | Version | Date | Change |
 |---------|------|--------|
-| 0.1–0.8 | 2026-10-12 to 2026-10-19 | See `IE_Module_Function_Map.md`. |
+| 0.1–0.8 | 2026-10-12 to 2026-10-19 | See `Archive/IE_Module_Function_Map.md`. |
 | 1.1 | 2026-12-11 | Rewritten to the v1.1 scope, aligned with spec and rationale v1.1 and the MES specification v0.1. First versioned file of the map.<br>• **Document set and workflow** updated, with the same-day decision-log rule.<br>• **Areas 1, 2, 4.5, 5, 6 and 7** revised.<br>• **New:** area 10 (periods and close); items 5.3, 5.4, 8.11 and 8.12; idle-time analysis (8.10) moved into v1.<br>• **Removed** and **later** tables updated.<br>• **Spec references** on every item. |
