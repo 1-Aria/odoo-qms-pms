@@ -1,0 +1,769 @@
+# IE Module — Acceptance Test Cases
+
+**Version:** v1.1 · 2026-12-11
+**Based on:** `IE_Business_Logic_Spec_v1.1.md` (the rules), `IE_Framework_Rationale_v1.1.md` (the worked numbers), `MES_Specification_v0.1.md` (capture) and `IE_Module_Function_Map_v1.1.md` (the scope).
+**Supersedes:** `IE_Acceptance_Test_Cases_v0.3.md`, kept as history. Appendix A maps every v0.3 case.
+**Companion:** `ie_reference_calc_v1.py`, the reference calculator that computes and checks every calculated case. It replaces `ie_reference_calc.py`, which is kept as history with v0.3.
+**Purpose:** The rules turned into input → expected-output cases. **The Odoo implementation is correct when it reproduces them.** If this document and the spec disagree, the spec wins and this document is corrected.
+
+---
+
+## How to use this document
+
+**Case format:** an ID, the spec sections it tests, a type, a priority, then *Given → Then*.
+
+| Type | Meaning |
+|------|---------|
+| **Calc** | Numeric. The expected values are computed and checked by `ie_reference_calc_v1.py`. |
+| **Rule** | Behaviour: what the system allows, refuses, records or lists. Checked by a functional test, or by hand. Some rule cases also have checks in the calculator. |
+| ⚠ **Provisional** | Depends on an item not yet decided. The expected result follows the current spec and may change. |
+
+| Priority | Meaning | Cases |
+|----------|---------|-------|
+| **P1** | Capture, the core pay chain, skill evaluation and the close. **Must pass before shadow mode starts.** | 25 |
+| **P2** | Edge cases, the rest of skill and ramp-up, the payroll refusal. Built early in shadow mode; **must pass before pay goes live.** | 39 |
+
+P1 checklist:
+- **Capture:** TC-CAP-01, 03, 05, 10
+- **Time:** TC-TA-01, 02, 05, 06
+- **Earned minutes:** TC-EM-01, 03, 06, 07
+- **Metrics:** TC-MET-01
+- **Skill:** TC-SK-01, 02, 08
+- **Bonus:** TC-INC-01, 02, 03, 04, 07, 09, 11
+- **Periods and payroll:** TC-PER-01, TC-PAY-01
+
+**Running the reference calculator:**
+```
+python3 ie_reference_calc_v1.py                                        # all calculated cases
+python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also checks this document shows the same values
+```
+
+**Conventions**
+1. **Parameters:** every case uses parameter set **P1** (fixture F4), the spec's starting values (spec §12). A case that uses another value says so.
+2. **Precision:** full precision in calculations, rounding for display. A result passes when it rounds to the value shown, within half a unit of the last digit.
+3. **Times** are local factory times (UTC+7) on the terminal's corrected clock.
+4. **A period** is one calendar month. The fixture month has 26 working days of 480 paid minutes.
+5. **Changes:** when a rule changes, the spec, the rationale, this document and the calculator change in the same batch.
+
+---
+
+## Common fixtures
+
+### F1 · Style PS-01 (polo shirt), sewing OB
+
+| # | Operation | Family | Grade | Skill-evaluated | SAM |
+|---|-----------|--------|-------|-----------------|-----|
+| 1 | Placket attach | Placket setting | A | yes | 1.60 |
+| 2 | Shoulder join | Seam join | C | yes | 0.60 |
+| 3 | Collar attach | Collar setting | A | yes | 1.80 |
+| 4 | Sleeve attach | Sleeve setting | B | yes | 1.40 |
+| 5 | Side seam | Seam join | C | yes | 1.20 |
+| 6 | Sleeve hem | Hemming | C | yes | 0.90 |
+| 7 | Bottom hem | Hemming | C | yes | 0.80 |
+| 8 | Buttonhole and button sew | Buttonholing | C | **no** (automatic) | 1.70 |
+| | **Garment SAM** | | | | **10.00** |
+
+### F2 · Line 1 and its calendar
+30 workers. Working hours 08:00–12:00 and 13:00–17:00, with lunch 12:00–13:00 unpaid: **480** paid minutes a normal day.
+
+### F3 · Workers
+
+| Worker | Qualified at the period's start | Grade |
+|--------|---------------------------------|-------|
+| A, steady | Seam join, Hemming | G2 |
+| B, learner | Hemming. Sleeve setting not qualified, with no earlier earned minutes in it | G1 |
+| C, floater | Placket, Collar, Sleeve, Pocket, Cuff setting, Hemming (2 Grade A). Also runs the buttonhole machine (not skill-evaluated) | G4 |
+
+### F4 · Parameter set P1 (spec §12)
+
+| Parameter | Value | Parameter | Value |
+|-----------|-------|-----------|-------|
+| θ, θ_floor | 0.70, 0.30 | k_def | 1.0 |
+| k_learn, leeway cap | 1.20, 2,400 minutes per family | Efficiency criterion, defect-rate limit | 80%, 1.5% |
+| Minimum volume, window | 600 minutes, 60 days | Failures to lose, lapse | 2, 180 days |
+| Grades | G4 ≥ 6 (≥ 2 A); G3 ≥ 4 (≥ 1 A); G2 ≥ 2 | Ramp R1 / R2 / R3 | 0.75, 0.90 / 0.500, 0.6875, 0.875 / 0.40, 0.55, 0.70, 0.85, 0.95 |
+| Default class, repeat window, run break | R1, 90 days, 2 production days | Bundle-time cap, combined-scan gap | 3 × standard, 2 min |
+| Repeat-scan window, undo window | 30 s, 60 s | Leader grant limit | 60 minutes per worker-day |
+| Dedicated-terminal identity timeout | 2 h | | |
+
+---
+
+## Coverage index
+
+| Area | Cases | Function map |
+|------|-------|--------------|
+| 1. Capture | TC-CAP-01 … 10 | 5.1–5.4 |
+| 2. Time | TC-TA-01 … 07 | 5.5, 5.7, 6.1, 7.6 |
+| 3. Earned minutes, defects, repair, SAM | TC-EM-01 … 09 | 2.2, 2.3, 5.6, 6.2, 7.5 |
+| 4. Metrics | TC-MET-01 … 03 | 6.3, 8.10 |
+| 5. Skill | TC-SK-01 … 14 | 6.4, 6.5, 7.7 |
+| 6. Bonus | TC-INC-01 … 12 | 6.6, 6.7, 7.1–7.3 |
+| 7. Ramp-up | TC-CO-01 … 05 | 4.5, 8.8 |
+| 8. Periods and payroll | TC-PER-01 … 02, TC-PAY-01 … 02 | 7.8, 10.1–10.3 |
+
+---
+
+## 1. Capture
+
+### TC-CAP-01 · Start and finish scans; credits do not depend on the finish
+**Spec:** §4.2, §9.2 · **Type:** Calc · **Priority:** P1
+- **Given:** Worker A, side-seam bundles of 20 pieces (standard 20 × 1.20 = 24.0 minutes each).
+  - 08:02: start bundle 101.
+  - 08:27: finish bundle 101.
+  - 08:28: start bundle 102.
+  - A finishes bundle 102 at 08:51 but does not scan the finish.
+  - 09:11: start bundle 103.
+- **Then:**
+  - Each start credits **24.0**; three bundles credit **72.0**, with or without finish scans.
+  - Bundle 101: **25** minutes.
+  - Bundle 102 without a finish: 08:28–09:11 = **43** minutes, under the cap of 72.
+  - Variant, with a finish scanned at 08:51: bundle 102 = **23** minutes, and the **20**-minute gap to 09:11 is idle time.
+
+### TC-CAP-02 · Repeats and scans after a finish
+**Spec:** §4.2, §4.3 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - A scans a coupon at 08:02:00, and again at 08:02:10 → the second scan is ignored as a double scan (within 30 s).
+  - The same coupon again at 08:02:45 → **finish**.
+  - Any later scan of that coupon by A → ignored. There is no resume.
+
+### TC-CAP-03 · Two workers, one coupon, offline terminals
+**Spec:** §4.3, MES §6 · **Type:** Rule · **Priority:** P1
+- **Given:**
+  - X scans coupon *bundle 205 · op 5* at 09:00 on terminal 1, which is offline.
+  - Y scans the same coupon at 09:05 on terminal 2, which is online.
+  - Terminal 1 syncs at 11:00.
+- **Then:**
+  - At 09:05, Y is credited.
+  - At 11:00, the credit moves to X, the earlier scan, and Y's scan goes to the review list.
+  - Both scans are kept with what Odoo did with each.
+
+### TC-CAP-04 · Undo of the last scan
+**Spec:** §4.2, MES-12 · **Type:** Rule · **Priority:** P2
+- **Given:** A scans the neighbouring coupon (op 4 instead of op 5) at 10:00:00, sees "Sleeve attach" on the screen, and presses Undo.
+- **Then:**
+  - **Undo at 10:00:40:** the scan is dropped, with its credit. The worker who does op 4 later is credited normally, and nothing goes to the review list.
+  - **Undo at 10:01:15** (past 60 s): not offered. The scan stands, and a later conflicting scan goes to the review list.
+  - **Only the last scan** on the terminal can be undone, and only on that terminal.
+
+### TC-CAP-05 · Unscanned operations and credits set by hand
+**Spec:** §4.4, §4.5 · **Type:** Rule · **Priority:** P1
+- **Given:** Bundle 310's operation 8 is credited, the last OB operation, but operation 4 never was.
+- **Then:**
+  - Operation 4 appears on the review list.
+  - A supervisor credits it by hand to worker Z on 14 November.
+    - The credit is dated **14 November**, the day it is entered, and has no bundle time.
+    - It records the supervisor and the time.
+  - An item left open at the close stays uncredited and is reported. The close is not blocked.
+
+### TC-CAP-06 · A scan that arrives after its month closed
+**Spec:** §4.3, §11.3 · **Type:** Rule · **Priority:** P2
+- **Given:** A terminal offline since 31 October syncs on 3 November, after October closed. One scan is dated 31 October 16:20.
+- **Then:** Its credit is dated **1 November**. October's figures do not change.
+
+### TC-CAP-07 · Combined operations at one station
+**Spec:** §9.2 · **Type:** Calc · **Priority:** P2
+- **Given:** A worker starts sleeve hem and bottom hem of one 20-piece bundle within 2 minutes, and their next start comes 38 minutes after the first.
+- **Then:**
+  - The group's standard = 18 + 16 = **34.0** minutes.
+  - Its 38 minutes are split **20.1** (sleeve hem) and **17.9** (bottom hem).
+
+### TC-CAP-08 · The cap, overnight, and lunch
+**Spec:** §9.2 · **Type:** Calc · **Priority:** P2
+- **Given:**
+  - (a) A side-seam bundle (standard 24) started at 16:50, with no finish; the worker's next start is 07:35 the next morning.
+  - (b) A bundle started at 11:50 and finished at 13:10.
+- **Then:**
+  - (a) Elapsed **885** minutes. The cap is 3 × 24 = **72.0**, so **72.0** count, on the start day; the rest shows as idle time.
+  - (b) 80 minutes elapsed, less the 60-minute lunch, = **20**.
+
+### TC-CAP-09 · Identity on a dedicated terminal
+**Spec:** MES §5.1, MES-11 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - A badges at 07:28 and scans coupons all morning → each scan is A's.
+  - No scan between 12:00 and 14:05 → at 14:00 (2 h) the identity clears. The next coupon is refused with "Scan your badge first".
+  - The identity also clears at the day change.
+  - B badging at any time replaces A.
+
+### TC-CAP-10 · Shared terminal: badge, then coupon
+**Spec:** §4.2, MES §5.1 · **Type:** Rule · **Priority:** P1
+- **Given / Then:**
+  - A coupon without a badge → "Scan your badge first", and nothing is saved.
+  - A badge, then a coupon within 30 s → saved as that worker's.
+  - A badge, then nothing for 30 s → the identity clears.
+
+---
+
+## 2. Time
+
+### TC-TA-01 · A normal day with two grants
+**Spec:** §5.2, §5.3 · **Type:** Calc · **Priority:** P1
+- **Given:** A = 480. The leader grants A 25 minutes OS-01 (breakdown) and 20 minutes OS-03 (waiting for work).
+- **Then:** OS = **45**, NAM = **435**. Both grants record code, minutes, note and the granting user.
+
+### TC-TA-02 · A day of pure downtime
+**Spec:** §5.2 · **Type:** Calc · **Priority:** P1
+- **Given:** A = 480. A production manager grants 480 minutes OS-04 (power outage).
+- **Then:** NAM = **0**. The day adds nothing to the month's numerator or denominator, and its threshold is 0.
+
+### TC-TA-03 · Grant limits by role
+**Spec:** §5.2, DEC-31 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** For one worker and day, a line leader grants 40 minutes, then another 30.
+- **Then:**
+  - The second grant is **refused**: leader grants would total **70**, above 60.
+  - A production manager can grant the 30, or 120, for the same day.
+
+### TC-TA-04 · Grants above paid minutes
+**Spec:** §5.2, §5.3 · **Type:** Calc · **Priority:** P2
+- **Given:** A half day, A = 300, with 360 minutes granted for a meeting that ran over.
+- **Then:** NAM = **0**, never negative.
+
+### TC-TA-05 · Paid minutes from attendance
+**Spec:** §5.1, DEC-32 · **Type:** Calc + Rule · **Priority:** P1
+- **Given:** The worker scanned in at 07:10 for a 08:00 start, out at 18:20, with 60 minutes of overtime approved.
+- **Then:**
+  - A = 480 normal + 60 approved overtime = **540**. The early arrival and the unapproved extra stay are not counted, exactly as payroll counts them.
+  - **Before attendance is complete for the day:** A is provisional at the calendar's **480**.
+  - A period does not close until attendance is complete through its last day.
+
+### TC-TA-06 · Idle time
+**Spec:** §7.3, DEC-37 · **Type:** Calc · **Priority:** P1
+- **Given:** A = 480, OS = 45, bundle minutes from A's scans = 390.
+- **Then:**
+  - Idle = 480 − 45 − 390 = **45** minutes; idle ratio M8 = **9.4%**.
+  - If A never scanned a finish, bundle minutes would fill to 435 and idle would be **0**. Pay is the same either way.
+
+### TC-TA-07 · Grants in a closed period
+**Spec:** §5.2 · **Type:** Rule · **Priority:** P2
+- **Given / Then:** On 4 November, after October closed, a leader enters a grant dated 30 October → **refused**.
+
+---
+
+## 3. Earned minutes, defects, repair and SAM versions
+
+### TC-EM-01 · Earned minutes with a defect found today from yesterday's work
+**Spec:** §2, §6.3 · **Type:** Calc · **Priority:** P1
+- **Given:** A credits 14 side-seam bundles of 20 pieces (280 pieces, SAM 1.20). QC today records 3 defective pieces from A's side seam of yesterday, responsibility *operator*.
+- **Then:**
+  - EM_g = **336.0**.
+  - DD = 3 × 1.20 × 1.0 = **3.6**, booked **today**.
+  - EM_n = **332.4**.
+  - Yesterday's figures are unchanged.
+
+### TC-EM-02 · A defect found after month end
+**Spec:** §6.3, §11.3 · **Type:** Rule · **Priority:** P2
+- **Given:** October is closed. On 3 November QC finds 5 defective pieces from an October bundle, credited to A.
+- **Then:** The deduction is booked in **November**. October is not reopened.
+
+### TC-EM-03 · Defects cannot exceed the bundle
+**Spec:** §6.4 · **Type:** Calc · **Priority:** P1
+- **Given:** A bundle of 20, side seam (SAM 1.20), credited to A. Defect record 1: 15 pieces. Record 2: 10 pieces.
+- **Then:**
+  - Record 1 is accepted: **15** pieces, DD **18.0**.
+  - Record 2 is **rejected with an error** (15 + 10 > 20), and nothing of it is booked.
+  - Corrected to 5 pieces, it is accepted, and the total DD = 20 × 1.20 = **24.0**.
+
+### TC-EM-04 · Defects not attributable to a worker
+**Spec:** §6.2 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - **Responsibility *material*:** no worker deduction; counted in quality reports.
+  - **A final-audit defect with no operation:** attributed to the line, with no worker deduction.
+  - **Responsibility *operator* on an operation nobody is credited for:** attributed to the line.
+
+### TC-EM-05 · Deduction on work that is not skill-evaluated
+**Spec:** §6.3 · **Type:** Calc · **Priority:** P2
+- **Given:** 5 defective buttonholes (SAM 1.70), attributed to C.
+- **Then:** DD = **8.5**.
+
+### TC-EM-06 · Repair credit
+**Spec:** §6.5, DEC-05 · **Type:** Calc + Rule · **Priority:** P1
+- **Given:** B repairs the 3 pieces of TC-EM-01.
+- **Then:**
+  - **Pass:** B gets a repair credit of 3 × 1.20 = **3.6**, dated the result date. A's DD stays **3.6**.
+  - **Fail:** no credit. One failed repair is counted against B, and the defect stays open for another repair.
+  - **Variant, A repairs it:** A's deduction and credit net to **0.0**.
+  - No off-standard time results in any case.
+
+### TC-EM-07 · SAM versions
+**Spec:** §3.3, §3.4 · **Type:** Calc · **Priority:** P1
+- **Given:**
+  - Sleeve attach SAM 1.40.
+  - A standard error is proven on 12 November, giving a new version of 1.55 effective 1 November (the current period).
+  - Credits: 100 pieces on 30 October (October closed) and 100 pieces on 5 November.
+- **Then:**
+  - October's credit stays **140.0**.
+  - November's credit is re-rated to **155.0**.
+  - **Variant, a method change dated 20 November:** the 5 November credit stays 140.0, and only credits from 20 November use 1.55.
+
+### TC-EM-08 · Credit date from the start scan, in local time
+**Spec:** §4.3, DEC-26 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - A bundle started at 23:50 on 5 November and finished at 00:20 on 6 November → credited on **5 November**, with all its bundle minutes on 5 November.
+  - A scan at 06:30 local time (23:30 UTC the day before) → dated by the **local** date.
+
+### TC-EM-09 · Moving a credit
+**Spec:** §4.5, §6.2 · **Type:** Rule · **Priority:** P2
+- **Given:** X is credited bundle 412 op 3 on 10 November, and a defect on it was attributed to X on 11 November. On 12 November a supervisor moves the credit to Y.
+- **Then:**
+  - The credit is now Y's, still dated 10 November. The move records the supervisor and the time.
+  - **The defect stays with X,** because attribution is fixed at entry.
+  - **Moving a credit dated in a closed period** is refused.
+
+---
+
+## 4. Metrics
+
+### TC-MET-01 · Worker A's day
+**Spec:** §7.3 · **Type:** Calc · **Priority:** P1
+- **Given:** A = 480, OS = 45, NAM = 435, EM_g = 336.0, EM_n = 332.4 (TC-TA-01, TC-EM-01). Bundle minutes from scans = 390.
+- **Then:**
+
+| Metric | Expected |
+|--------|----------|
+| M1 efficiency (EM_n ÷ NAM) | **76.4%** |
+| M3 overall (EM_g ÷ A) | **70.0%** |
+| On NAM, gross (EM_g ÷ NAM) | **77.2%** |
+| M5 off-standard ratio | **9.4%** |
+| M6 pace (EM_g ÷ bundle minutes) | **86.2%** |
+| M7 coverage (bundle minutes ÷ NAM) | **89.7%** |
+| M8 idle ratio | **9.4%** |
+| Identity: 77.2% × (1 − 9.4%) = M3 | **70.0%** |
+
+### TC-MET-02 · Missing finish scans change only the diagnostics
+**Spec:** §7.3, DEC-02, DEC-37 · **Type:** Calc · **Priority:** P2
+- **Given:** The same day as TC-MET-01, but A scanned no finishes, so bundle minutes fill to 435.
+- **Then:**
+  - **The diagnostics move:** M6 = **77.2%**, M7 = **100.0%**, M8 = **0.0%**.
+  - **Pay does not:** M1 stays **76.4%**, and the bonus is unchanged.
+
+### TC-MET-03 · Line reconciliation (A, B and C, one month)
+**Spec:** §7.3 · **Type:** Calc · **Priority:** P2
+- **Given:** The monthly figures of TC-INC-02, TC-INC-03 and TC-INC-04.
+- **Then:**
+
+| | Expected |
+|--|----------|
+| Σ A | **38,640** |
+| Σ OS | **950** |
+| Σ NAM | **37,690** |
+| Σ EM_g | **27,740** |
+| Σ DD | **110** |
+| Σ EM_n | **27,630** |
+| M4 line (gross) | **73.6%** |
+| Workers' pooled M1 (net) | **73.3%** |
+| M3 overall | **71.8%** |
+| M5 off-standard ratio | **2.46%** |
+| Identity M4 × (1 − M5) | **71.8%** |
+
+---
+
+## 5. Skill
+
+### TC-SK-01 · Family efficiency: worker B's month
+**Spec:** §9.2–9.4 · **Type:** Calc · **Priority:** P1
+- **Given:** B's month (TC-INC-03), with every day the same mix of families, so the month's shares equal each day's.
+  - NAM 12,180.
+  - Hemming: 6,300 EM, no defects, 6,800 bundle minutes.
+  - Sleeve setting: 2,660 EM, 40 defective pieces (DD 56), 3,800 bundle minutes.
+- **Then:**
+
+| | Hemming | Sleeve setting |
+|--|---------|----------------|
+| Share of NAM | **64.15%** | **35.85%** |
+| NAM_f | **7,813.6** | **4,366.4** |
+| Efficiency | **80.6%** | **59.6%** |
+| Defect rate | 0% | **2.11%** |
+| Result | Stays qualified | Not proposed: below 80% and above 1.5% |
+
+- The family shares add back to B's NAM, and their weighted efficiency is B's M1 of **73.1%**.
+
+### TC-SK-02 · A day spent in one family is measured exactly
+**Spec:** §9.2 · **Type:** Calc · **Priority:** P1
+- **Given:** A day with NAM 435, all in collar setting. One version of the scans shows 300 bundle minutes; another, with every finish scanned late, shows 435.
+- **Then:** NAM_collar = **435** both times. The family's efficiency does not depend on the scans.
+
+### TC-SK-03 · On a mixed day, scans only move time between families
+**Spec:** §9.2, DEC-28 · **Type:** Calc · **Priority:** P2
+- **Given:** A day with NAM 435. Collar setting: 200 bundle minutes and 180 net earned. Hemming: 200 bundle minutes and 150 net earned.
+- **Then:**
+
+| Scans | Collar NAM_f | Collar efficiency | Hemming NAM_f | Hemming efficiency |
+|-------|--------------|-------------------|---------------|--------------------|
+| As worked | **217.5** | **82.8%** | 217.5 | **69.0%** |
+| 100 collar minutes not scanned | **145.0** | **124.1%** | **290.0** | **51.7%** |
+
+- The total stays **435**: raising one family costs the other.
+
+### TC-SK-04 · Work that is not skill-evaluated takes its share
+**Spec:** §9.2, DEC-12 · **Type:** Calc · **Priority:** P2
+- **Given:** Worker D, NAM 12,000.
+  - Collar setting: 4,500 EM in 6,000 bundle minutes.
+  - Buttonholing: 3,400 EM in 4,000 bundle minutes.
+- **Then:**
+  - Collar setting's share = **60.0%**, NAM_collar = **7,200**, efficiency **62.5%**.
+  - Buttonholing gets no qualification, but its 40% share is not counted towards collar setting.
+
+### TC-SK-05 · A day with credits but no bundle time
+**Spec:** §9.2 · **Type:** Calc · **Priority:** P2
+- **Given:** NAM 480. Only credits set by hand that day: collar setting 200 EM, hemming 100 EM.
+- **Then:** The shares follow EM_g: NAM_collar = **320**, NAM_hem = **160**.
+
+### TC-SK-06 · A day without credits
+**Spec:** §9.2 · **Type:** Rule · **Priority:** P2
+- **Given:** NAM 480, a whole day of an ungranted meeting, no credits.
+- **Then:** No family gets any of that day's time, and skill figures are unaffected. The day still counts for the bonus.
+
+### TC-SK-07 · Minimum volume
+**Spec:** §9.3 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** In the window, the worker has only **500** EM in seam join, at 40% efficiency if qualified, or 90% if not.
+- **Then:** No evaluation. The state is kept, with no warning and no proposal.
+
+### TC-SK-08 · Upgrade proposed, then confirmed by the IE
+**Spec:** §9.4, §9.6, DEC-29 · **Type:** Rule · **Priority:** P1
+- **Given:** At the October close, B's sleeve setting shows 83% efficiency and a 1.0% defect rate on 1,200 EM.
+- **Then:**
+  - B is **proposed**, not yet qualified.
+  - **The IE confirms on 5 November:** B is qualified in sleeve setting for **all of November**. The leeway stops for that family in November, and B's grade for November counts it.
+  - **The IE does not confirm before the November close:** the proposal lapses. The November evaluation proposes again if the criteria still hold.
+  - **The IE rejects it:** the same as not confirming.
+
+### TC-SK-09 · Downgrade grace
+**Spec:** §9.4 · **Type:** Rule · **Priority:** P2
+- **Given:** Qualified in hemming. Evaluation 1: 75% efficiency, 1.0% defect rate. Evaluation 2, the next month: 76%, 1.0%. Volume is enough both times.
+- **Then:** After evaluation 1: still qualified, with a **warning**. After evaluation 2: **not qualified**.
+
+### TC-SK-10 · Lapse
+**Spec:** §9.4 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - Qualified, **179** days without EM_g in the family → still qualified.
+  - **180** days → lapses.
+  - Coming back means qualifying again, by proposal and confirmation.
+
+### TC-SK-11 · The defect rate gates qualification
+**Spec:** §9.4 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - Not qualified, 96% efficiency, 2.0% defect rate → **not proposed**.
+  - Qualified, the same figures → still qualified, with a **warning**.
+
+### TC-SK-12 · Grades
+**Spec:** §9.5 · **Type:** Rule (checked by the calculator) · **Priority:** P2
+
+| Worker | Qualified skill-evaluated families | Grade A | Grade |
+|--------|-----------------------------------|---------|-------|
+| A | Seam join, Hemming | 0 | **G2** |
+| B | Hemming (sleeve setting not yet) | 0 | **G1** |
+| C | 6: Placket, Collar, Sleeve, Pocket, Cuff, Hemming; buttonholing ignored | 2 | **G4** |
+| C without Hemming | 5 | 2 | **G3** |
+| 4 families, 1 Grade A, all on one machine type | 4 | 1 | **G3** (there is no machine-class rule) |
+| Qualified in Buttonholing and Hemming only | 1 (buttonholing does not count) | 0 | **G1** |
+
+### TC-SK-13 · The manual path
+**Spec:** §9.4 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - On 8 November an IE records a test that qualifies C in collar setting, with a reason → it applies from 1 November, the open period, and is recorded with the IE and the reason.
+  - An IE removing a qualification by hand works the same way.
+
+### TC-SK-14 · One state per period
+**Spec:** §9.6 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - The November record shows the qualifications set at the October close, plus November's confirmed upgrades and hand settings.
+  - Those apply to the whole of November, and payroll sees one grade per worker for it.
+  - Nothing confirmed after November closes changes November.
+
+---
+
+## 6. Bonus
+
+### TC-INC-01 · The spec's worked example (§10.5)
+**Spec:** §10 · **Type:** Calc · **Priority:** P1
+- **Given:**
+  - A = 26 × 480 = 12,480; grants 450 (waiting 300, breakdown 150).
+  - Family X, qualified: 9,000 pieces × 0.80.
+  - Family Y, not qualified, no earlier EM: 1,500 pieces × 1.20.
+  - Defects: 50 pieces in family X. No ramp days.
+- **Then:**
+
+| | Expected |
+|--|----------|
+| NAM | **12,030** |
+| EM_g | **9,000** |
+| DD | **40** |
+| EM_n | **8,960** |
+| LW = 0.20 × min(1,800, 2,400) | **360** |
+| IM | **9,320** |
+| M1 | **74.5%** |
+| M2 | **77.5%** |
+| M3 | **72.1%** |
+| TM = 0.70 × NAM | **8,421** |
+| X | **899** |
+
+### TC-INC-02 · Worker A's month with overtime
+**Spec:** §10.3, §10.4 · **Type:** Calc · **Priority:** P1
+- **Given:**
+  - A = 12,480 normal + 1,200 approved overtime = **13,680**.
+  - Grants 400 (OS-03 150, OS-01 250).
+  - Side seam, qualified: 7,800 pieces in normal time and 950 in overtime, SAM 1.20.
+  - Defects 30 pieces.
+- **Then:**
+
+| | Expected |
+|--|----------|
+| NAM | **13,280** |
+| EM_g | **10,500** |
+| DD | **36** |
+| EM_n | **10,464** |
+| M1 | **78.8%** |
+| IM | **10,464** |
+| TM | **9,296** |
+| X | **1,168**, reported without a skill multiplier |
+
+- Overtime minutes and output count like any others. Nothing is split by time category.
+
+### TC-INC-03 · The learner (worker B)
+**Spec:** §10.1 · **Type:** Calc · **Priority:** P1
+- **Given:**
+  - A 12,480; grants 300.
+  - Hemming, qualified: 6,300 EM.
+  - Sleeve setting, not qualified, no earlier EM: 2,660 EM.
+  - DD 56.
+- **Then:**
+
+| | Expected |
+|--|----------|
+| NAM | **12,180** |
+| EM_g | **8,960** |
+| LW = 0.20 × min(2,660, 2,400) | **480** |
+| IM | **9,384** |
+| TM | **8,526** |
+| X | **858** |
+| X without the leeway | **378** |
+| M1 (untouched by the leeway) | **73.1%** |
+| M2 | **77.0%** |
+
+### TC-INC-04 · The floater below threshold (worker C)
+**Spec:** §10.3 · **Type:** Calc · **Priority:** P1
+- **Given:**
+  - A 12,480; grants 250.
+  - Collar 1,500 × 1.80; placket 1,600 × 1.60; buttonhole 1,200 × 1.70; sleeve 700 × 1.40.
+  - Qualified everywhere it applies; defects 10 collar pieces.
+- **Then:**
+  - NAM **12,230**, EM_g **8,280**, IM **8,262**, TM **8,561**.
+  - C is **299** short, so X = **0**, never negative.
+  - C's grade G4 and qualifications are still reported for payroll's skill pay.
+
+### TC-INC-05 · The leeway carries across periods
+**Spec:** §10.1, DEC-07 · **Type:** Calc · **Priority:** P2
+- **Given:** Last month the worker earned 2,000 EM in sleeve setting while not qualified. This month, still not qualified, 1,500 EM.
+- **Then:**
+  - The leeway applies to the remaining 400: LW = **80.0**, and the family's IM = **1,580.0**.
+  - Had the full 2,400 already been used, the leeway would be **0**.
+  - The cap never resets.
+
+### TC-INC-06 · Leeway and ramp stack without double counting
+**Spec:** §10.1, §8.4 · **Type:** Calc · **Priority:** P2
+
+| Worker performing as expected | Established style | New R2 style, day 1 |
+|-------------------------------|-------------------|---------------------|
+| Qualified | 80% against a 70% bar: **+10.0** points | 40% against a **35.0%** bar: **+5.0** points |
+| Learner (factor 1.20) | **58.3%** × 1.20 = **70.0%**: at the bar | **29.2%** × 1.20 = **35.0%**: at the bar |
+
+### TC-INC-07 · The daily threshold factor
+**Spec:** §8.4 · **Type:** Calc · **Priority:** P1
+
+| Day | θ_day |
+|-----|-------|
+| A full day on an R2 run, day 1 (r 0.500) | **35.0%** |
+| Day 2 (r 0.6875) | **48.1%** |
+| Day 3 (r 0.875) | **61.3%** |
+| Day 4 and after | **70.0%** |
+| Half the day's EM_g on an R2 run on day 1, the rest established | **52.5%** |
+| A full day on an R3 run, day 1: raw 0.70 × 0.40 = **28.0%**, raised to the floor | **30.0%** |
+| 30% on an R2 run (day 1), 20% on an R1 run (day 2, r 0.90), 50% established | **58.1%** |
+
+- s_k is the worker's share of the day's **EM_g**, not of time.
+
+### TC-INC-08 · A month with two R2 changeovers
+**Spec:** §8.4 · **Type:** Calc · **Priority:** P2
+- **Given:** 26 days, NAM 465 a day. The worker performs at 79% on normal days. Two R2 changeovers give 6 ramp days, at 40%, 55% and 70% twice.
+- **Then:**
+
+| | Normal month | Two changeovers, flat θ | Two changeovers, ramp θ |
+|--|--------------|-------------------------|-------------------------|
+| IM | **9,551.1** | **8,881.5** | 8,881.5 |
+| TM | **8,463.0** | 8,463.0 | **7,852.7** |
+| X | **1,088.1** | **418.5** (**-61.5%**) | **1,028.8** (**94.6%** of normal) |
+
+- The system must produce the ramp column.
+
+### TC-INC-09 · Excess is over the month, not per day
+**Spec:** §10.3 · **Type:** Calc · **Priority:** P1
+- **Given:** A two-day period: IM 250 on day 1 and 450 on day 2; NAM 480 each day; no ramp.
+- **Then:**
+  - TM = **672**, X = max(0, 700 − 672) = **28**.
+  - Summing daily excesses would wrongly give **114**.
+
+### TC-INC-10 · Parameter versions ⚠ Provisional (DEC-21a)
+**Spec:** DEC-21, DEC-21a · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** A's month (TC-INC-02) is November. θ is changed from 0.70 to 0.72 from 1 December, and the same inputs are calculated for December.
+- **Then:**
+  - **November** still gives X = **1,168**.
+  - **December** uses 0.72: TM = **9,561.6**, X = **902.4**.
+  - The parameter's history shows who changed θ, when, and from which date it applies.
+  - A version dated 15 December would apply from January.
+
+### TC-INC-11 · Shadow mode ⚠ Provisional (OPEN-12, for what payroll pays)
+**Spec:** §11.1, §14.1, DEC-16 · **Type:** Rule · **Priority:** P1
+- **Given:** The mode parameter is *shadow* from 1 October.
+- **Then:**
+  - October's figures are computed exactly as in live mode: credits, skill, leeway, ramp threshold, excess.
+  - The monthly record's *payable* is **false**.
+  - Switching to live is a new dated version of the mode parameter, effective from a period's first day.
+
+### TC-INC-12 · Who gets the leeway
+**Spec:** §10.1 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - No leeway on qualified families.
+  - No leeway on families that are not skill-evaluated (buttonholing).
+  - Leeway on a skill-evaluated family where the worker is not qualified in the period, as it stands after any upgrade confirmed in that period (TC-SK-08).
+
+---
+
+## 7. Ramp-up
+
+### TC-CO-01 · Class on the style, and the repeat rule
+**Spec:** §8.2 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** Style S has class R2.
+- **Then:**
+  - **First run on Line 1:** R2, day-1 bar **35.0%**.
+  - **S returns to Line 1** 60 days after its last production day there: R0, bar **70.0%**.
+  - **S returns after 120 days:** R2 again.
+  - **A style with no class set:** the default R1, day-1 bar **52.5%**.
+
+### TC-CO-02 · Ramp days count production days of the style on the line
+**Spec:** §8.1 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** Line 1 makes new R2 style S on Monday and Tuesday, another style on Wednesday and Thursday, and S again on Friday.
+- **Then:**
+  - **The run continues:** the break is 2 production days, so Friday is ramp day 3, with a full-day bar of **61.3%**.
+  - **Variant, a 3-day break:** the run ends, and Friday starts a new run. S ran on the line within 90 days, so the new run is R0, with a bar of **70.0%**.
+
+### TC-CO-03 · Not new runs
+**Spec:** §8.1 · **Type:** Rule · **Priority:** P2
+- **Given / Then:** None of these starts a run or restarts the ramp count:
+  - Line 1 switches PS-01 from navy to white;
+  - a new SAM version on PS-01;
+  - a new version of PS-01's OB.
+
+### TC-CO-04 · Override by the IE
+**Spec:** §8.2 · **Type:** Rule · **Priority:** P2
+- **Given:** A repeat run of S would be R0, but the IE sets R1 because the fabric is difficult this time.
+- **Then:** R1 applies to that run only. The override records the IE, the date and the reason, and appears in the class-mix report per line and month.
+
+### TC-CO-05 · Curves are read on the run's first day
+**Spec:** §8.3, DEC-21a · **Type:** Rule · **Priority:** P2
+- **Given:** A run starts on 3 November with R2 as it then is. On 5 November the IE dates a new R2 curve from 5 November.
+- **Then:** The running run keeps its curve to the end. Runs starting from 5 November use the new one. The observed-curve report shows the finished run against the curve it used.
+
+---
+
+## 8. Periods and payroll
+
+### TC-PER-01 · Close
+**Spec:** §11.2 · **Type:** Rule · **Priority:** P1
+- **Given / Then:**
+  - **Refused** while the month has not ended, an earlier month is open, or attendance is not complete through the month's last day.
+  - **Not blocked** by open review items: they are listed, and the close goes ahead.
+  - **The close** makes the worker-days and monthly records final, evaluates skill (proposals for the IE, downgrades, lapses), sets the next period's qualifications and grades, and locks the period.
+
+### TC-PER-02 · After close
+**Spec:** §11.3 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - Nothing in a closed period changes: grants and credit moves dated in it are refused (TC-TA-07, TC-EM-09).
+  - Late scans, defects and repairs are booked in the open period (TC-CAP-06, TC-EM-02).
+  - There is no reopening.
+
+### TC-PAY-01 · Monthly record for worker A
+**Spec:** §11.4 · **Type:** Calc + Rule (values from TC-INC-02) · **Priority:** P1
+- **Then:** one record per worker per period, containing at least:
+
+| Field | Value |
+|-------|-------|
+| A | **13,680** |
+| OS by code | OS-03 150; OS-01 250 |
+| NAM | **13,280** |
+| EM_g / DD / EM_n | **10,500** / **36** / **10,464** |
+| LW | 0 |
+| IM | **10,464** |
+| TM | **9,296.00** |
+| X | **1,168.00** |
+| M1 / M2 | **78.8%** / **78.8%** |
+| Qualifications in force | Seam join, Hemming |
+| Grade | G2 |
+| Mode, payable | live, true (shadow: false, TC-INC-11) |
+
+- The record contains **no money**, and payroll's figures carry 2 decimals.
+
+### TC-PAY-02 · Payroll and open periods
+**Spec:** §11.5 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - **Payroll asks for November while it is open** → refused with "IE period 2026-11 is not closed".
+  - **After the close** → the record of TC-PAY-01.
+  - **A worker outside IE scope** in a closed period → an empty record, whose figures read as 0.
+
+---
+
+## 9. Not covered
+
+- **Deferred functions** (function map, *Later additions*): line engineering, targets and plateaus, real-time, valuation from IE's SAM, the self-funding check, SAM dispute records.
+- **Master-data screens and imports** (function map 1.1, 1.2): data entry, checked during setup.
+- **Terminal screens, sounds and offline storage** (MES §5.3–5.4): checked by hand on the devices. Their rules are in TC-CAP-02, 04, 09 and 10.
+- **The reports** (function map area 8): each report's totals must match the cases above. For example, grants by code match TC-MET-03's lost time.
+- **The checks before switching to live** (spec §14.3): OPEN-12.
+
+---
+
+## Appendix A. The v0.3 cases
+
+| v0.3 | v1.1 | Note |
+|------|------|------|
+| TC-TA-01 | TC-TA-01 | Same numbers; grants instead of channels |
+| TC-TA-02 | TC-TA-02 | Granted by a production manager |
+| TC-TA-03 Unapproved pause | — | No pauses (DEC-31) |
+| TC-TA-04 Overlaps | — | Grants have no clock time |
+| TC-TA-05 Off-standard inside attendance | TC-TA-04 | Replaced by the NAM floor |
+| TC-TA-06 Exception list | TC-CAP-03, TC-CAP-05 | Review list that never blocks (DEC-33) |
+| TC-TA-07 Nightly pause job | — | Nothing to pause |
+| TC-TA-08 Bundle across lunch | TC-CAP-08 (b) | Calendar breaks taken out |
+| TC-EM-01 to 05, 07 | TC-EM-01 to 05, 07 | Same |
+| TC-EM-06 Repair is neutral | TC-EM-06 | Repair credit on pass (DEC-05) |
+| TC-EM-08 Date from the finish | TC-EM-08 | Date from the start scan (DEC-26) |
+| TC-EM-09 Reassignment | TC-EM-09 | Credit moved by a supervisor; defects stay |
+| TC-MET-01, 03 | TC-MET-01, 03 | M8 idle ratio added |
+| TC-MET-02 Sloppy scanning | TC-MET-02 | Missing finish scans |
+| TC-SK-01 | TC-SK-01 | Qualification instead of levels |
+| TC-SK-02 Minimum volume | TC-SK-07 | |
+| TC-SK-03 Downgrade grace | TC-SK-09 | |
+| TC-SK-04 Dormancy | TC-SK-10 | One lapse instead of one level per 180 days |
+| TC-SK-05 Level O | — | No expert level (DEC-29); the defect-rate gate is TC-SK-11 |
+| TC-SK-06 Tiers | TC-SK-12 | Grades without machine classes |
+| TC-SK-07 Not-skill-evaluated share | TC-SK-04 | |
+| TC-SK-08 Fixed for the period | TC-SK-14 | Plus confirmation (TC-SK-08) |
+| TC-INC-01 to 04 | TC-INC-01 to 04 | No multiplier; leeway factor 1.20; §10.5 example |
+| TC-INC-05, 06 | TC-INC-05, 06 | Leeway 1.20 |
+| TC-INC-07 to 09 | TC-INC-07 to 09 | Same |
+| TC-INC-10 Eligibility | — | Payroll reads attendance itself |
+| TC-INC-11 Parameter versioning | TC-INC-10 | |
+| TC-INC-12 Shadow mode | TC-INC-11 | |
+| TC-CO-01 Familiarity score | TC-CO-01 | Class on the style, repeat rule (DEC-13) |
+| TC-CO-02, 03 | TC-CO-02, 03 | |
+| TC-CO-04 Fitting, TC-CO-05 Observed r(d) | TC-CO-05 | No fitting; curves read on the run's first day; report only |
+| TC-CO-06 Override | TC-CO-04 | |
+| TC-BAL-01 to 03, TC-RT-01 to 05, TC-SF-01 | — | Deferred (DEC-34) |
+| TC-PAY-01 | TC-PAY-01 | Qualifications and grade; no multiplier |
+
+---
+
+## Change log
+
+| Version | Date | Change |
+|---------|------|--------|
+| 0.1–0.3 | 2026-10-18 to 2026-10-19 | See `IE_Acceptance_Test_Cases_v0.3.md`. |
+| 1.1 | 2026-12-11 | Rewritten for spec v1.1 and the MES specification v0.1.<br>• **New areas:** capture (TC-CAP) and periods (TC-PER).<br>• **Skill** rewritten around family efficiency on the attended clock, IE-confirmed qualifications and grades.<br>• **Bonus** without a multiplier and with one leeway factor.<br>• **Ramp-up** with the class on the style.<br>• **P3 cases deferred** with their functions.<br>• **64 cases** (25 P1, 39 P2). The calculator `ie_reference_calc_v1.py` computes or checks 45 of them. Appendix A maps every v0.3 case. |

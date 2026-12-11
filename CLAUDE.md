@@ -15,9 +15,9 @@ e-invoice and payroll modules:
   starting work on any of its modules. It describes the intended models, fields, relationships
   and delivery phases, and §9 records the design decisions with their rationale and
   the alternatives that were rejected.
-- **IE-MES**, Industrial Engineering for garment sewing lines (standards, time accounting,
-  skill and incentive metrics), with shop-floor capture (MES). Its documents are in
-  `docs/IE-MES/`; see *The IE-MES suite* below.
+- **IE-MES**, Industrial Engineering for garment sewing lines: a suggested efficiency bonus and a
+  skill certification per worker per month, from bundles scanned on the shop floor (MES). Its
+  documents are in `docs/IE-MES/`; see *The IE-MES suite* below.
 - **VN e-invoices**, Vietnamese e-invoices read from their XML and checked against the tax
   portal's list. Its documents are in `docs/Accounting/`; see *The VN e-invoice modules* below.
 - **VN payroll**, Vietnamese payroll on OCA `payroll`: pay components, SI, OT and PIT, the monthly run,
@@ -94,7 +94,7 @@ its intent can also turn out wrong once the code is read.
 Never silently follow a design document over the code, or quietly work around it.
 Say the discrepancy out loud, then propose the fix: usually a correction to the
 document. When the discrepancy touches intent, the dependencies between modules, or a
-recorded decision (the QMS plan's §9; the IE documents' DEC, FG and TD tables), Peter decides.
+recorded decision (the QMS plan's §9; the IE documents' DEC, MES and TD tables), Peter decides.
 
 ---
 
@@ -165,41 +165,63 @@ is a supporting integration outside the phases.
 
 ## The IE-MES suite
 
-Industrial Engineering for garment sewing lines: SAM standards from timeSSD, time accounting,
-earned minutes, defects, the skill matrix and the incentive metrics that payroll pulls. MES is the
-shop-floor capture interface, designed in its own phase. Claude decides the implementation, business
-and technical, with Peter's confirmation.
+Industrial Engineering for garment sewing lines. Per worker per month, IE produces two things:
+- a **suggested efficiency bonus**: excess minutes, output above a threshold;
+- a **skill certification**: qualified operation families and one grade.
+
+Payroll decides what both are worth. **MES** is the shop-floor capture that feeds IE: bundles under the
+MO, terminals where workers scan a bundle when they start it (and finish it), offline first. Claude
+decides the implementation, business and technical, with Peter's confirmation.
+
+**State (2026-12-11).** On 2026-12-10 Peter reopened the whole design for a ground-up review:
+- **IE comes before payroll,** and payroll plans around it.
+- **The design was rebuilt** from the review's decisions into a new document set (below). The earlier
+  documents (spec v0.6, fit-gap, technical design v0.4) are history; their findings still hold where the
+  new documents cite them.
+- **The design is complete; no module is built yet.** Next is building, starting with `mes_capture`'s
+  module doc. The TD decisions of technical design v1.0 are still Proposed.
 
 **Documents** (`docs/IE-MES/`). Each is a versioned file, and older versions stay as history;
 read the latest.
 
 | Document | Role |
 |---|---|
-| `IE_Business_Logic_Spec_v*.md` | The business rules of record (DEC, OPEN, FLAG-TECH) |
-| `IE_Framework_Rationale_v*.md` | The reasoning, with worked numbers |
-| `IE_Module_Function_Map.md` | The v1 scope, and the workflow for changing the business documents |
-| `IE_Acceptance_Test_Cases_v*.md`, `ie_reference_calc.py` | Expected results. The implementation is correct when it reproduces them. |
-| `IE_Roadmap_to_Development.md` | The steps before development |
-| `IE_Fit_Gap_v*.md` | Fit-gap against CE 18 and the step 5 prototype (FG decisions) |
-| `IE_Technical_Design_v*.md` | Models, fields and rules per module (TD decisions), written in chunks. Its chunk table says where the design stands. |
-| `IE_Design_Note_*.md` | One design question worked out before it is folded into the technical design |
+| `IE_Business_Logic_Spec_v1.1.md` | The business rules of record (DEC, OPEN, FLAG-TECH) |
+| `IE_Framework_Rationale_v1.1.md` | The reasoning, with worked numbers; paired with the spec |
+| `IE_Module_Function_Map_v1.1.md` | The v1 scope, the document set and the workflow for changing it |
+| `MES_Specification_v0.1.md` | Shop-floor capture: terminals, bundles and tickets, scans, offline sync, the review list, security (MES decisions) |
+| `IE_Acceptance_Test_Cases_v1.1.md`, `ie_reference_calc_v1.py` | Expected results; the code is correct when it reproduces them. Run `python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md` |
+| `IE_Technical_Design_v1.0.md` | Models, fields and computations per module, the build order, security, tests and setup (TD decisions) |
+| `IE_Design_Review_v0.1.md`, `IE_Research_Brief_v0.1.md`, `IE_Research_Findings_v0.1.md` | The ground-up review (decisions D1–D12) and the industry research behind it |
 
-- The business documents (spec, rationale, function map, test cases) change only through the
-  function map's workflow. The fit-gap and the technical design list their proposed changes, which are
-  applied in batches once Peter confirms. Until then, a technical design that departs from the spec
-  says so.
-- Planned modules, in build order for shadow mode: `mes_capture` (credited worker, scan journal, scan
-  rules), `ie_base` (master data, SAM versions, periods, production records), `ie_time` (off-standard
-  grants, time accounting, exceptions), `ie_quality` (defects, repair), `ie_skill`. Then `ie_line`,
-  `ie_incentive`, `ie_valuation`, `ie_realtime`. The technical design's §1 holds the current map.
-- `mrp_bom_conversion_cost` comes before the suite and sits outside it (technical design TD-52). When an MO
-  is done, it sets the MO's *Extra Unit Cost* to the BoM's conversion minutes × the company's approved
-  conversion cost rate in force on the valuation date, and the MO keeps the rate and minutes it used.
-  Finished goods therefore carry a conversion cost before `ie_valuation` exists.
+- **Changing the business documents** (spec, rationale, function map, cases) follows the function map's
+  workflow: decide → spec → rationale → map, one document at a time with Peter's review in between.
+- **Decisions are recorded the same day** as a dated row in the decision log of the document that owns
+  them (spec §0, MES specification §0, technical design §0). Memory only points to the documents.
+- **The calculator is a `.py` under `addons/`:** saving it restarts the server through auto-reload. Write
+  and test it in the scratchpad, then copy it once.
+- **Modules,** in build order for shadow mode (technical design §1). Each step must pass its acceptance
+  cases before the next:
+  1. `mes_capture`: bundles and tickets, terminals and their tokens, scans, credits, judging, review list, the sync endpoint;
+  2. `mes_terminal`: the offline web app at `/mes`;
+  3. `ie_base`: master data, SAM versions, IE fields on credits, production runs, periods, parameters;
+  4. `ie_time`: grants, bundle minutes, worker-days;
+  5. `ie_quality`: defects and repair;
+  6. `ie_skill`: qualifications and grades;
+  7. `ie_incentive`: threshold, leeway, excess, the monthly record, the payroll read.
+
+  Later: `ie_line`, `ie_valuation`, `ie_realtime`.
+- **Payroll's design** still reads IE units and an attainment from IE. IE v1 provides excess minutes
+  and the grade instead, so payroll's design is to be updated through payroll's own workflow (technical
+  design §16).
+- `mrp_bom_conversion_cost` comes before the suite and sits outside it (technical design v0.4 TD-52, kept in
+  v1.0). When an MO is done, it sets the MO's *Extra Unit Cost* to the BoM's conversion minutes × the
+  company's approved conversion cost rate in force on the valuation date, and the MO keeps the rate and
+  minutes it used. Finished goods therefore carry a conversion cost before `ie_valuation` exists.
   - Rates (`mrp.conversion.cost.rate`) are dated, approved by accounting administrators and locked once
     approved.
-  - `ie_valuation` will depend on it and read the same rates. For products with an IE standard it supplies
-    the minutes from IE's SAM; the BoM's minutes stay for the rest.
+  - `ie_valuation` (deferred) will depend on it and read the same rates. For products with an IE standard
+    it supplies the minutes from IE's SAM; the BoM's minutes stay for the rest.
   - Spec: `docs/modules/mrp_bom_conversion_cost.md`.
 
 ---
@@ -564,7 +586,7 @@ the module doc named.
 
 **Ask rather than assume** when a choice would change the architecture, add a
 dependency between modules, or alter a recorded decision (the QMS plan's §9; the IE
-documents' DEC, FG and TD tables).
+documents' DEC, MES and TD tables).
 
 **Decide alone** on ordinary implementation: method names, file organisation,
 view layout, helper structure.

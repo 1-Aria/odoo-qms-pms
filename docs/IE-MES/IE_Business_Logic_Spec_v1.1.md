@@ -11,11 +11,11 @@
 **Scope:** The business rules of IE v1: definitions, formulas, rules and parameters. Technical implementation is out of scope and only flagged (`FLAG-TECH`, §16). The shop-floor capture interface (MES) has its own specification; this one states what IE needs from it.
 
 **Companion documents:**
-- **Rationale** (to be written, paired with this version): the reasoning, with worked numbers.
-- **Function map** (to be revised to this scope).
-- **Acceptance cases and reference calculator** (to be regenerated).
-- **MES specification** (to be written).
-- **Technical design v1.0.**
+- **Rationale v1.1** (`IE_Framework_Rationale_v1.1.md`): the reasoning, with worked numbers.
+- **Function map v1.1** (`IE_Module_Function_Map_v1.1.md`): the v1 scope index.
+- **Acceptance cases v1.1 and reference calculator** (`IE_Acceptance_Test_Cases_v1.1.md`, `ie_reference_calc_v1.py`).
+- **MES specification** (`MES_Specification_v0.1.md`).
+- **Technical design v1.0** (`IE_Technical_Design_v1.0.md`).
 
 **Status:** Business baseline v1.1, draft for Peter's review.
 - A change follows the document workflow: decide → spec → rationale → scope.
@@ -219,7 +219,8 @@ This section states what IE needs from capture. How terminals work, what they sh
   - Forgetting it costs nothing in pay.
 - **Repeats.** A scan of the same coupon within `[P 30 s]` of the start is ignored as an accidental double scan. A scan of a coupon the worker has already finished is ignored: there is no resume.
 - **A stop in the middle of a bundle** (breakdown, material) needs no scan. The leader grants the time (§5.2).
-- **Workers do nothing else.** There is no pause and no undo, and nothing to do at breaks or shift end.
+- **Undo.** The last scan made on a terminal can be undone there within `[P 60 s]`, for a wrong coupon (MES specification, MES-12).
+- **Workers do nothing else.** There is no pause, and nothing to do at breaks or shift end.
 
 ### 4.3 Rules applied when a scan reaches IE
 Scans can arrive hours after they were made (DEC-27). Each is judged when it arrives:
@@ -231,6 +232,7 @@ Scans can arrive hours after they were made (DEC-27). Each is judged when it arr
 | Another worker's scan of it, with an earlier time, is already credited | This scan goes to the **review list** |
 | This scan is earlier than the credited one from another worker | The credit moves to this scan's worker; the later scan goes to the review list |
 | Unknown badge or coupon, cancelled bundle | **Review list** |
+| Undo of a scan (MES-12) | The scan is dropped, with its credit or finish |
 
 - **Order.** A worker's scans are taken in the order of their scan times, whatever order they arrive in.
 - **Device time.** A scan's time is the terminal's clock, which is kept in step with Odoo whenever the terminal is online (FLAG-TECH-16).
@@ -239,7 +241,7 @@ Scans can arrive hours after they were made (DEC-27). Each is judged when it arr
 ### 4.4 The review list
 **It holds:**
 - scans that conflict with another worker's credit;
-- scans with an unknown badge or coupon, or of a cancelled bundle;
+- scans with an unknown badge or coupon, of a cancelled bundle, or with an unverified terminal clock (MES specification §5.5);
 - **unscanned operations:** once a bundle's last OB operation is credited, or its MO is done, each of its operations with no credit.
 
 **What supervisors can do,** in Odoo:
@@ -640,7 +642,7 @@ Every `[P]` is a dated parameter (DEC-21). The values are the starting values fo
 | Run break, repeat window | 2 production days, 90 days | B | run's first day |
 | Bundle-time cap, combined-scan gap | 3 × standard, 2 min | B | period's first day |
 | Leader grant limit | 60 minutes per worker-day | C | grant's date |
-| Done-scan debounce | 30 s | C | scan time |
+| Repeat-scan window | 30 s | C | scan time |
 | Mode (shadow / live) | shadow | C | period's first day |
 | Amendment effective date for standard errors | first day of the current period | C | — |
 
@@ -765,7 +767,7 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | §6 costing | Deferred (§15) |
 | §7.1–7.6 line planning | Deferred (§15) |
 | §7.7 changeover | §8 (familiarity score and fitting dropped) |
-| §8 execution | §4 (single scan, bundles under the MO, offline rules, review list) |
+| §8 execution | §4 (start and optional finish scans, bundles under the MO, offline rules, review list) |
 | §9 quality | §6 (repair credit instead of OS-05) |
 | §10 skill | §9 (family efficiency on the attended clock, shared by bundle time; qualifications confirmed by the IE; one grade instead of ILUO and tiers) |
 | §11 incentive | §10 (one leeway factor, no tier multiplier, no eligibility flag) |
@@ -805,3 +807,4 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 0.1–0.6 | 2026-10-12 to 2026-10-19 | See `IE_Business_Logic_Spec_v0.6.md`. |
 | 1.0 | 2026-12-11 | **New baseline** from the design review (D1–D12, agreed 2026-12-10; D4 amended). Bundles as capture records under the MO; single scan, offline, review list; paid minutes from attendance; grants with role limits; repair credit; skill by pace with qualifications and one grade; one learner leeway; ramp class on the style with fixed curves; excess reported without a multiplier; periods, close and payroll read; v1 scope with deferrals. Decision log restated with status and dates; traceability to v0.6 in Appendix A. |
 | 1.1 | 2026-12-11 | **Bundle time and skill** (Peter, 2026-12-11).<br>• **Scanning:** start scan required, finish scan encouraged; a missing finish falls back to the next start; no pause or resume (DEC-26, §4.2, §4.3).<br>• **Skill:** family efficiency on the attended clock, with available time shared per worker-day by bundle time capped at 3 × standard; replaces pace from the time between scans, with its outlier exclusion (DEC-02, DEC-28, §9.2–9.3).<br>• **Qualifications:** upgrades proposed by the data and confirmed by the IE (DEC-29, §9.4, §9.6).<br>• **Analytics:** bundle time, coverage and idle time as diagnostics, with idle time as the evidence for grants (DEC-37, §5.2, §7.3).<br>• **Leeway:** follows the qualifications that apply to the period (§10.1). |
+| 1.1 | 2026-12-11 (later) | Amendments from the MES specification (MES-12 and §5.5, agreed 2026-12-11): undo of the last scan (§4.2, §4.3); scans with an unverified clock on the review list (§4.4). Repeat-scan window renamed (§12); Appendix A wording; the rationale named among the companions. |

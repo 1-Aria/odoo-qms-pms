@@ -1,0 +1,413 @@
+# MES — Shop-Floor Capture Specification
+
+**Version:** v0.1 (draft) · 2026-12-11
+**Status:** For Peter's review. Every decision is marked **Agreed** with the date Peter decided it.
+**Purpose:** Everything known about MES in one place, so it stops drifting between conversations. It covers:
+- what MES is for and its v1 scope;
+- the premises Peter has stated since October 2026;
+- the station protocol, bundles, tickets, scans and offline work;
+- what the terminal reads from Odoo;
+- the back office in Odoo;
+- the ideas that were considered and dropped, and why;
+- open questions.
+
+**Companions:**
+- `IE_Business_Logic_Spec_v1.1.md`. Its §4 states what IE needs from capture; this document owns how MES delivers it.
+- `IE_Framework_Rationale_v1.1.md`.
+- `IE_Research_Findings_v0.1.md` (practice in shop-floor systems).
+- The technical design (to be rewritten as v1.0), which will specify models and code.
+
+**Conventions:**
+- `[P]` is a configurable parameter. `FLAG-TECH` is a technical question for the technical design.
+- "Odoo" means the server.
+- A **terminal** is the device a worker scans at.
+- The **back office** is MES's screens in Odoo.
+
+---
+
+## 0. Decision log
+
+| ID | Decision | Status |
+|----|----------|--------|
+| MES-01 | **MES v1 is the capture interface for IE:** it records which worker did which bundle operation, and when. Only workers scan. QC, line leaders and managers work in Odoo. | Agreed 2026-12-10 |
+| MES-02 | **MES is a custom Odoo module serving a web app (PWA) at `/mes`.** The terminal is a thin pipe: Odoo validates and stores, and the terminal only records and forwards. | Premise 2026-10-20; confirmed 2026-12-10 |
+| MES-03 | **Hardware-agnostic.** Any device with a browser and a barcode reader. Two terminal modes: *dedicated* (one workstation, badge once) and *shared* (badge before every scan). | Agreed 2026-12-10 |
+| MES-04 | **Station protocol:** who, then what. A badge identifies the worker, then a coupon identifies the bundle operation. On a dedicated terminal the identity stays until another badge; on a shared one it clears after each coupon. | Agreed 2026-10-21 (TD-34); dedicated mode 2026-12-10 |
+| MES-05 | **Offline first.** Scans are stored on the terminal and sent when possible. A whole day can be captured offline and transferred at its end. Real time is the default, but nothing depends on it. | Agreed 2026-12-10 |
+| MES-06 | **Data access:** terminals write one way, scan events only. They read a small reference set from Odoo, refreshed when online, to confirm scans and catch obvious errors. Capture never depends on that set. Never direct database access. Worker figures on terminals come later. | Agreed 2026-12-11 |
+| MES-07 | **Bundles are records under the MO,** generated at cutting, each with a ticket carrying one coupon per OB operation. | Agreed 2026-12-10 (IE DEC-25) |
+| MES-08 | **Start scan, plus a finish scan when the bundle is done.** The finish is encouraged, never required. No pause or resume. | Agreed 2026-12-11 (IE DEC-26) |
+| MES-09 | **Odoo judges each scan when it arrives.** The earlier scan of a coupon keeps the credit, and doubtful scans go to a review list that never blocks pay or the close. | Agreed 2026-12-10 (IE DEC-27, DEC-33) |
+| MES-10 | **No off-standard entry, maintenance call or breakdown button at terminals** in v1. Grants are entered in Odoo; leaders raise maintenance requests themselves. | Agreed 2026-10-21 (TD-31, TD-35); v1 2026-12-10 |
+| MES-11 | **A dedicated terminal's identity clears** after `[P 2 h]` without a scan and at the day change, so each shift starts with a badge. | Agreed 2026-12-11 |
+| MES-12 | **Undo of the last scan** on the same terminal within `[P 60 s]`, for a wrong coupon. It reverses the decision of 2026-10-21 that there is no undo (§5.6). | Agreed 2026-12-11 |
+| MES-13 | **The reference set** holds all badged employees and all open bundles of the company, not just the terminal's line. | Agreed 2026-12-11 |
+| MES-14 | **Manual transfer:** a terminal exports its unsent scans to a file, which a supervisor uploads in the back office. The same rules apply as to a live upload. **Low priority:** automatic sync on reconnecting covers the realistic cases (§2.2), so it is built last or later. | Agreed 2026-12-11 |
+| MES-15 | **Terminals authenticate with a per-terminal MES token,** accepted only by the sync endpoint. Devices hold no Odoo user or password, and there are no terminal users. A token is issued and revoked from the terminal register. | Agreed 2026-12-11 |
+| MES-16 | **Network allow-list.** The app and its endpoint answer only requests from the networks listed in the company's MES settings: the factory's fixed public IP when Odoo is hosted online (today), the factory network when hosted on site. An empty list means no restriction, which the back office flags as unsafe for an online server. | Agreed 2026-12-11 |
+| MES-17 | **Limits:** HTTPS only; at most `[P 500]` events per sync; refusals are logged. | Agreed 2026-12-11 |
+| MES-18 | **Company-owned devices,** locked to the app (kiosk mode). No personal devices. A lost or replaced device has its token revoked. | Agreed 2026-12-11 |
+| MES-19 | **Monitoring:** each terminal shows its last address, last sync and refused requests. Requests with an unknown or revoked token, or from outside the allow-list, are refused and logged. | Agreed 2026-12-11 |
+| MES-20 | **Two-factor login** (core's `auth_totp`) for users who can move credits or change IE parameters: MES supervisors and IE managers. | Proposed |
+
+---
+
+## 1. Purpose and scope
+
+### 1.1 What MES is for
+MES turns physical work into records IE can trust: **this worker started (and finished) this operation of this bundle at this time.** Everything IE computes about output, skill and bundle time rests on those records.
+
+### 1.2 v1 scope
+- **Bundles and tickets:** generating bundles from an MO, printing tickets with one coupon per operation.
+- **Terminals:** identifying the worker, recording start and finish scans, confirming them, working offline, syncing.
+- **Odoo side:**
+  - receiving scans and turning them into credits;
+  - the review list, manual credits and reassignment;
+  - the terminal register and its sync monitoring.
+
+### 1.3 Not in v1
+- **Entering at terminals:** off-standard grants, defects, repairs, maintenance requests. All of these are done in Odoo.
+- **Showing workers their figures** (pieces, earned minutes, progress), and line boards and real-time alerts. These come later, with IE's real-time phase.
+- **Leader and QC functions at terminals.**
+- **Piece pay, and cutting-room capture.**
+
+### 1.4 What IE needs (IE spec §4)
+- A credit per bundle operation: worker, bundle, operation, date.
+- The start time and, when scanned, the finish time.
+- The review list for conflicts and unscanned operations.
+- Manual credits and reassignment, with who and when.
+
+---
+
+## 2. Premises and context
+
+### 2.1 Peter's premises
+**From 2026-10-20:**
+- MES is the shop-floor capture interface. It is a custom Odoo module serving a PWA.
+- Scans go to Odoo straight away, possibly through a client queue for resilience.
+- Validation happens in Odoo. MES stays a simple data pipeline.
+- Timestamps need care, because Odoo stores UTC.
+- Peter plans to spread the scanning load on the MES side.
+
+**From 2026-12-10:**
+- The answers recorded as MES-01, MES-03, MES-05 and MES-07.
+- The bundle workflow: MOs are created from sales orders; when the cut order is in, the planner forms bundles and prints tickets that travel with the cut panels.
+
+**From 2026-12-11:** MES-06 (what terminals read) and MES-08 (start and finish scans).
+
+### 2.2 Context
+- **Volume** (reported 2026-10-20): about 4,000 garments a day on about 5 lines of 20–30 workers. Bundles of about 50 pieces, 15–25 operations per garment.
+  - That is about **80 bundles and 1,200–2,000 bundle operations a day**.
+  - Scans: one start each, plus finishes where workers scan them, so **2,000–4,000 a day**.
+  - There is a burst at shift start.
+- **Server:** 8 GB RAM, 4 vCPU, `workers = 2`.
+  - Offline-first capture means a worker never waits for the server: confirmation comes from the terminal's reference set.
+  - Uploads can be batched, so the two workers are a throughput question, not a question of how long a worker waits.
+- **Hosting and connectivity** (Peter, 2026-12-11). Odoo may be hosted on site or online; today's instance is online.
+  - **On site:** terminals reach Odoo over the factory network, so being offline is not expected.
+  - **Online:** an internet outage is the offline case. The terminal keeps scanning and syncs by itself once it is connected again. In practice, giving the terminal internet even briefly is simpler than a manual transfer, which is why MES-14 is low priority.
+- **Workers are employees without Odoo users.** They are identified by badge only.
+- **Badges:** core's employee *Badge ID* (`hr.employee.barcode`): letters and digits, at most 18 characters, unique (`odoo/addons/hr/models/hr_employee.py:145, 186, 441-446`).
+  - Core can generate badge IDs (`generate_random_barcode`, `:625-627`) and print badge cards (the *Print Badge* report, `odoo/addons/hr/report/hr_employee_badge.xml`).
+  - No employee had a badge when checked on 2026-12-09.
+- **Line leaders** (6 in October) have no Odoo users yet. Supervisors who work the review list need one.
+- **Time zone:** the factory is UTC+7 with no daylight saving. Odoo stores UTC, and IE dates by the local date.
+
+### 2.3 Practice (research findings)
+- Shop-floor systems put a terminal at each workstation, tag each bundle, and record each operation against the worker (A1, A2).
+- Bundles are created at cutting, per lay, under the order (A4).
+- A vendor running its own floor keeps days of scans offline on the device (A2).
+
+---
+
+## 3. Architecture
+
+```
+ Terminal (PWA in a browser)                        Odoo (MES module)
+ ┌──────────────────────────────┐                  ┌───────────────────────────────────┐
+ │ scanner input (badge, coupon)│  scan events ──► │ receive, deduplicate, judge (§6)  │
+ │ local queue of scans         │  (batched,       │ credits, review list              │
+ │ reference set (cache)        │   idempotent)    │ bundles, tickets, terminals       │
+ │ clock offset                 │ ◄── replies:     │ back office screens               │
+ │ screen + sound feedback      │   acks, server   │                                   │
+ └──────────────────────────────┘   time, set      └───────────────┬───────────────────┘
+                                                                    │ credits
+                                                                    ▼
+                                                                   IE
+```
+
+- **One way for data.** The terminal sends scan events and undo events (MES-12). Nothing else.
+- **Replies.** Odoo answers with:
+  - an acknowledgement per event;
+  - its server time, for the clock offset;
+  - a refreshed reference set, when the terminal asks for it.
+- **Never direct database access.** Everything goes through one Odoo endpoint, which checks the terminal's token and network before doing anything (§9.2).
+- **Served by Odoo.** The PWA is part of the MES module at `/mes`. It is installed on the device (service worker and offline storage), so it starts and works with no network.
+
+---
+
+## 4. Bundles and tickets
+
+### 4.1 Generating bundles
+- **When:** when an MO's cut panels are bundled, the planner generates its bundles in the back office.
+- **Per bundle:** a number within the MO, a quantity, a shade (free text, advisory), and a line.
+  - Quantities either follow a bundle size `[P 50]`, with the last bundle taking the remainder, or are typed per bundle from the cut.
+  - The line is the MO's planned line by default, changeable per bundle.
+- **Quantity:** fixed once tickets are printed, because every credit of the bundle uses it.
+- **No check against the MO:** the bundles' total is not required to equal the MO quantity. A difference is shown, not refused.
+- **Cancelling:** a bundle can be cancelled with a reason. A bundle with credits cannot be deleted.
+- **MO events:**
+  - **Cancelled MO:** its bundles are cancelled.
+  - **MO done:** its bundles stay valid for late scans, and their unscanned operations go to the review list (IE spec §4.4).
+  - **Split MO:** what happens to its bundles is FLAG-TECH-M1.
+
+### 4.2 Tickets
+- **One ticket per bundle,** printed by the planner or the cutting room when the bundles are generated. Reprints carry the same codes.
+- **Header:** style, size and colour, MO, bundle number, quantity, shade, line.
+- **One coupon per OB operation,** in sequence. Each coupon shows:
+  - the operation's sequence and name, large;
+  - the bundle number and quantity, small;
+  - the barcode.
+- **Coupons stay on the ticket.** They are scanned in place, not torn off, because the finish scan uses the same coupon.
+- **Layout against wrong scans.** Coupons are spaced and labelled so that the neighbouring coupon is hard to scan by mistake (§5.6).
+- **Long OBs.** A 25-operation OB may need a two-part ticket (for example preparation and assembly). That is a printing choice (OPEN-M3).
+- **The coupon code** identifies the bundle and the operation, and cannot be confused with a badge (FLAG-TECH-M2).
+
+### 4.3 Badges
+- **Every worker who scans** has a Badge ID and a printed badge card from core's tools.
+- **Badges and coupons** use distinct code formats, so a terminal always knows which one it has read.
+
+---
+
+## 5. The terminal
+
+### 5.1 Modes
+
+| | Dedicated | Shared |
+|---|---|---|
+| Where | One workstation | Several workstations, or a line |
+| Identity | Set by a badge scan; stays until another badge, or the timeout of MES-11 | Set by a badge scan; clears after the next coupon, or after `[P 30 s]` with no coupon |
+| One trip | Coupon | Badge, then coupon |
+| A finish | One scan | Two scans (badge, coupon) |
+
+A terminal's mode and default line are set in the terminal register (§8.4).
+
+### 5.2 Scanning
+- **Start:** a worker scans an operation's coupon when they start it. At a station that does several operations, they scan each coupon.
+- **Finish:** when the bundle is done, the worker scans the same coupon again. This is encouraged, never required (MES-08).
+- **Repeats:** a repeat within `[P 30 s]` of the start is an accidental double scan and is ignored.
+- **No more scans after a finish:** a scan of a coupon the worker has already finished is ignored; there is no resume.
+- **Nothing else:** no pause, nothing at breaks or shift end, no quantities.
+
+### 5.3 What the worker sees
+From the reference set, at once, whether online or not:
+
+| Scan | Screen | Sound / colour |
+|------|--------|----------------|
+| Badge | The worker's name, or "Badge 041…" if not in the set | Short beep |
+| Start | "Started: *style · operation · quantity*" | Beep, green |
+| Finish | "Finished: *operation* · *minutes* (standard *s*)" | Beep, green |
+| Repeat within 30 s | "Already started" | Soft beep |
+| Coupon not in the set | "Unknown ticket, saved for checking" | Warning tone, amber |
+| Coupon of a cancelled bundle | "Bundle cancelled, saved for checking" | Warning, amber |
+| Started by someone else on this terminal | "Started by *name*, saved for checking" | Warning, amber |
+| Coupon without a worker (shared mode) | "Scan your badge first" | Error tone, red; not saved |
+
+- **Every scan with a worker is saved,** whatever the screen says (MES-06). Odoo makes the final judgement (§6).
+- **The screen always shows** the current worker (dedicated mode), the number of unsent scans, the time of the last sync, and whether the terminal is online.
+- **Language:** the screens are in Vietnamese, with large text and colours. They need no reading beyond the name and the operation.
+
+### 5.4 The queue and sync
+- **Each scan is stored with:**
+  - a unique ID, the terminal's ID and its app version;
+  - the badge and the coupon as read;
+  - the device time and the clock offset known at that moment.
+- **Sending:** scans are sent in order, in batches, whenever the terminal is online. Odoo acknowledges each by its ID. A scan is kept until acknowledged and can be sent any number of times: Odoo applies each ID once.
+- **Refreshing:** the reference set is refreshed every `[P 5 min]` while online, and on demand.
+- **Capacity:** the terminal keeps at least `[P 7 days]` of unsent scans. It warns when unsent scans are older than `[P 4 h]`.
+- **Manual transfer (MES-14):** for a day with no network at all, the terminal exports its unsent scans to a file. A supervisor uploads the file in the back office, and the same rules apply as to a live upload. Sending the same scans again does nothing.
+  - It is a last resort, for a terminal that cannot be connected at all. Normally a terminal syncs by itself once it has any connection (§2.2).
+  - Building it costs little, because uploads are idempotent anyway. It comes last in MES v1, or later.
+
+### 5.5 Time
+- **Clock offset.** Every reply from Odoo carries its time, and the terminal keeps the offset between its own clock and Odoo's.
+- **A scan's time** is its device time corrected by that offset (IE DEC-27).
+- **Unverified clocks.** A scan made before the terminal has ever synced since starting has an unverified clock. Odoo uses the device time and marks the scan.
+- **Dates.** Odoo stores UTC; IE takes the local date in the factory's time zone.
+
+### 5.6 Wrong scans
+The most likely mistake is scanning the neighbouring coupon on a ticket of 15–25 coupons. Without an undo, the wrong scan keeps the credit, the right worker's later scan goes to the review list, and a supervisor has to move the credit.
+
+**Agreed (MES-12, 2026-12-11):**
+- An **Undo** on the terminal cancels the last scan made on it, within `[P 60 s]`.
+- It sends an undo event that refers to the scan's ID, and Odoo drops that scan.
+- Only the last scan can be undone, and only on the terminal that made it.
+
+This reverses the decision of 2026-10-21 that there is no undo. That decision was taken when a wrong scan was to be refused at the station in real time, which offline capture no longer allows.
+
+---
+
+## 6. Odoo: judging scans
+
+When a scan arrives, Odoo applies the rules of IE spec §4.3. Summary:
+
+| Situation | Result |
+|-----------|--------|
+| First scan of the coupon | Start: a credit to the worker, dated by the scan's local date |
+| The same worker again, after the repeat window | Finish; later scans of it by that worker are ignored |
+| Another worker's earlier scan holds the credit | This scan goes to the review list |
+| This scan is earlier than another worker's credited scan | The credit moves to this worker; the other scan goes to the review list |
+| Unknown badge or coupon, cancelled bundle | Review list |
+| Undo of a scan (MES-12) | The scan is dropped, along with its credit or finish |
+| A scan dated in a closed IE period | Credited on the first day of the open period |
+
+- **Order:** scans are applied in each worker's scan-time order, whatever order they arrive in.
+- **Records:** every event is kept with what Odoo did with it.
+
+---
+
+## 7. The review list
+
+**It holds:**
+- scans that conflict with another worker's credit;
+- unknown badges and coupons, scans of cancelled bundles and scans with an unverified clock;
+- unscanned operations: once a bundle's last OB operation is credited, or its MO is done, each of its operations with no credit.
+
+**Supervisors, in the back office, can:**
+- move a credit to another worker;
+- credit an operation by hand;
+- dismiss an item with a note.
+
+**Every action** records who did it and when.
+
+**It never blocks the IE close** (IE DEC-33). Items left open are reported and stay uncredited.
+
+---
+
+## 8. The back office
+
+### 8.1 Planners
+- Generate an MO's bundles; print and reprint tickets; change a bundle's line; cancel a bundle.
+- See an MO's bundles with their progress: operations credited out of all operations.
+
+### 8.2 Supervisors
+- Work the review list (§7).
+- Credit an operation by hand; move a credit.
+- Upload a manual transfer file (§5.4).
+
+### 8.3 Badges
+HR gives each worker a Badge ID and prints the card with core's tools. The MES back office lists scanning workers without a badge.
+
+### 8.4 Terminals
+- **The register:** name, mode, default line, active, last sync, unsent scans reported, app version.
+- **Setting up a device:** a supervisor issues the terminal's token and scans the setup code into the device, once (§9.2). Issuing a new token invalidates the old one.
+- **Security fields:** last address, refused requests and the time of the last refusal (§9.2).
+- **Monitoring:** during working hours, the back office lists terminals that have not synced for `[P 1 h]`.
+
+---
+
+## 9. Roles, access and security
+
+### 9.1 Roles
+
+| Role | Who | Can |
+|------|-----|-----|
+| Terminal | A registered company device holding its terminal token. No Odoo user. | Send scan events (and undo events); read the reference set. Nothing else, and only from the allowed networks. |
+| Planner | Production planning, cutting room | Bundles and tickets |
+| Supervisor | Line leaders with Odoo users, production managers | Review list, manual credits, credit moves, manual transfer, terminal register and tokens |
+| IE user | IE, payroll officers | Read bundles, scans and credits |
+
+- **Workers have no Odoo users.** They are identified by their badge at the terminal.
+- **A lost badge** is replaced by giving the worker a new Badge ID. The old one becomes unknown and goes to the review list.
+- **Badge sharing** (scanning another worker's badge) cannot be prevented by the system. Leaders watch for it, and the records show which terminal each scan came from.
+
+### 9.2 Security
+**What must not happen:** someone outside the factory using the app, sending scans or reading data; a copied terminal credential opening anything beyond scanning; a lost device staying usable.
+
+**Who can reach the app (MES-16).**
+- The app's page (`/mes`) and its endpoint answer only requests from the networks in the company's MES settings. Everyone else gets a refusal with no data.
+- **Online hosting (today):** the list holds the factory's fixed public IP. Terminals work in the factory and nowhere else.
+- **On-site hosting:** the list holds the factory network, or stays empty if the server is reachable only inside it.
+- **An empty list** means no restriction. The terminal register shows a warning while it is empty.
+- The check uses the client's real address, which Odoo receives from the reverse proxy (`proxy_mode`, on today). An nginx restriction on the same paths can be added as extra protection; it is configuration, not part of MES.
+
+**What a terminal holds (MES-15).**
+- One token per terminal, issued by a supervisor in the register. It is shown once, as a setup code the device scans, and never again. Odoo keeps only a hash of it.
+- The token works only on the MES sync endpoint. It is not an Odoo user, password or API key, so it cannot open Odoo's screens or Odoo's general API.
+- Issuing a new token, or revoking it, invalidates the old one at once.
+- **If a token leaks,** it can send scans and read the reference set (names, badge IDs and open bundles) from an allowed network only, until it is revoked.
+
+**Limits (MES-17).**
+- HTTPS only. The offline app needs it anyway: browsers allow offline web apps only on secure sites. On-site hosting therefore needs a certificate too.
+- At most `[P 500]` events per sync; larger requests are refused.
+- Refused requests are logged with time, address and reason.
+
+**Devices (MES-18).**
+- Terminals are company-owned devices, locked to the app (kiosk or screen pinning), so the browser's own tools, other sites and the stored token are out of reach.
+- No personal phones or computers.
+- **A lost, stolen or replaced device:** revoke its token. Scans it had not yet sent are lost with it.
+
+**Monitoring (MES-19).**
+- Each terminal shows its last address, last sync, and refused requests with the last refusal's time and reason.
+- Refusals from unknown tokens or outside addresses go to the server log.
+- Supervisors review terminals with refusals, and stale terminals (§8.4).
+
+**Back-office accounts (MES-20, Proposed).** Supervisors and IE managers can move credits and change IE parameters, so their Odoo logins should use two-factor authentication (core's `auth_totp`).
+
+**What stays an accepted risk:** someone at a real terminal, inside the factory, scanning a colleague's badge or a photocopied ticket. One credit per coupon, the review list, the terminal recorded on every scan, and supervision on the floor cover it.
+
+---
+
+## 10. Considered and dropped
+
+| Idea | When | Why dropped |
+|------|------|-------------|
+| Odoo work-order timers (`button_start` and `button_finish` per scan) | Fit-gap, prototype, 2026-10-21 | The line's state collided under concurrent scans; calendar leaves and time rows for every bundle; replaced by MES's own records |
+| The work order's barcode as the coupon (`<MO>/<id>`) | TD v0.3 | Bundles moved under the MO (MES-07) |
+| Start, pause with a reason, resume, finish | Spec v0.6, TD v0.2 | Pause approvals, overlap rules and automatic pauses; grants replace pauses (IE DEC-31) |
+| Single scan only | 2026-10-21 | Bundle time included waits, idle time invisible; kept as the fallback when a finish is missing (MES-08) |
+| Leader command cards (leader badge → card with a reason and minutes → worker badge) | 2026-10-21, same day | Grants became a plain back-office screen; any later scan form is MES configuration |
+| A CLEAR card to remove a worker from a bundle | 2026-10-21, same day | Credit moves are a back-office action by an authorised user |
+| A breakdown button that starts OS-01 and a maintenance call | Single-scan note R-9 | No maintenance link (MES-10) |
+| Refusing a scan at the station, in real time | TD v0.3 §4.4 | Offline capture: Odoo judges on arrival; the terminal warns from its reference set |
+| Server time for prompt scans, device time only for queued ones | TD-08 | One rule: device time corrected by the learned offset |
+| A "running long" list of workers on their current bundle | Single-scan note R-11 | Deferred with real-time |
+| Workers seeing their own figures at the terminal | Spec v0.6 RT-4 | Later: needs privacy rules on shared terminals and IE's daily figures |
+| Coupons torn off and collected (paper piece-rate practice) | Research | The finish scans the same coupon, and the scans replace paper collection |
+| Direct database access from terminals | 2026-12-11 | Bypasses Odoo's rules and audit (MES-06) |
+| Odoo API keys for terminals (first draft of technical design v1.0) | 2026-12-11 | A global Odoo API key also works as a password for Odoo's general external API (`odoo/odoo/addons/base/models/res_users.py:2306-2330`), so a key copied off a device would open far more than scanning. Replaced by MES tokens (MES-15) |
+
+---
+
+## 11. Open items and technical flags
+
+### 11.1 Open items
+
+| ID | Item |
+|----|------|
+| OPEN-M2 | Devices and how many: tablets or PCs with HID scanners, phones with cameras; the mix of dedicated and shared terminals per line. Setup, not design. |
+| OPEN-M3 | Ticket printing: a label printer or A4 sheets; one ticket or two parts for long OBs; who prints (planner or cutting room). |
+| OPEN-M4 | Bundle quantities: a fixed size with a remainder, or typed per bundle from the cut. Both are offered (§4.1); which is the norm is practice. |
+| OPEN-M5 | The scanning test (viability gate V5): now a test of batch sync and throughput with `workers = 2`, since the worker no longer waits for Odoo. |
+
+### 11.2 Technical flags
+
+| ID | Flag |
+|----|------|
+| FLAG-TECH-M1 | What happens to bundles when an MO is split, merged or its quantity changes. |
+| FLAG-TECH-M2 | Coupon and badge code formats: symbology (Code 128 or QR), content (bundle and operation IDs), telling them apart, and length for small printers. |
+| FLAG-TECH-M3 | The PWA: offline app shell, local storage, scanner input as keyboard events, camera scanning optional, HTTPS. |
+| FLAG-TECH-M4 | Endpoints: batch upload with idempotency by scan ID, the reference-set download, server time in every reply; thin routes with the logic in model methods, tested without `HttpCase`. |
+| FLAG-TECH-M5 | Judging scans in worker scan-time order as late batches arrive, including moving a credit when an earlier scan turns up. |
+| FLAG-TECH-M6 | Terminal tokens (issue, hash, revoke), the network allow-list behind the reverse proxy, limits and refusal logging (§9.2). |
+| FLAG-TECH-M7 | Modules: `mes_capture` (bundles, scans, credits, review list, terminals, endpoints), with the PWA in it or in a separate module. |
+
+---
+
+## Change log
+
+| Version | Date | Change |
+|---------|------|--------|
+| 0.1 | 2026-12-11 | First version. Gathers every MES premise and decision since 2026-10-20: scope; architecture; bundles and tickets; terminal modes, scanning, feedback, queue, sync and time; Odoo's judging rules; the review list; the back office; roles; dropped ideas with their reasons; open items and technical flags. MES-11 to MES-14 proposed. |
+| 0.1 | 2026-12-11 (later) | MES-11 to MES-14 agreed by Peter. Hosting and connectivity context added (§2.2), and manual transfer marked low priority (MES-14, §5.4). OPEN-M1 closed. |
+| 0.1 | 2026-12-11 (security) | §9 becomes *Roles, access and security*. New §9.2 covers who can reach the app, terminal tokens, limits, devices, monitoring and back-office accounts. MES-15 to MES-19 agreed by Peter (fixed factory IP, online hosting today, company-owned devices). MES-20 (two-factor login) proposed. Terminal users replaced by tokens (§3, §8.4, FLAG-TECH-M6). |

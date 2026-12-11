@@ -1,0 +1,215 @@
+# IE Module — Function Map
+
+**Version:** v1.1 · 2026-12-11 · **v1 scope**
+**Supersedes:** `IE_Module_Function_Map.md` (v0.8, 2026-10-19), kept as history. From this version the map is saved as versioned files, like the spec and the rationale. It takes the spec's version number so the set reads as one: spec, rationale and map v1.1.
+**Aligned with:** `IE_Business_Logic_Spec_v1.1.md` (the rules), `IE_Framework_Rationale_v1.1.md` (the reasoning) and `MES_Specification_v0.1.md` (capture).
+**Purpose:** The scope index. Every function of IE v1, with the spec section that holds its rules; what comes later and why; and what was removed. Item numbers from v0.8 are kept for traceability; new items get new numbers.
+
+**Markers**
+- *(new)*: not in v0.8.
+- *(rev.)*: changed in v1.1.
+- *(v1 light)*: in v1 in a reduced form.
+
+---
+
+## Document set and workflow
+
+### Documents
+
+| Document | Role | Status |
+|----------|------|--------|
+| `IE_Business_Logic_Spec_v1.1.md` | **The rules of record.** Where documents disagree, the spec wins. | Current |
+| `IE_Framework_Rationale_v1.1.md` | Why the rules work, with worked numbers. Paired with the spec. | Current |
+| `IE_Module_Function_Map_v1.1.md` (this file) | v1 scope index | Current |
+| `MES_Specification_v0.1.md` | Shop-floor capture: terminals, bundles, tickets, scans, offline, review list | Current |
+| `IE_Acceptance_Test_Cases_v1.1.md` and `ie_reference_calc_v1.py` | Expected results. The code is correct when it reproduces them. | Current. v0.3 and `ie_reference_calc.py` are kept as history |
+| `IE_Technical_Design_v1.0.md` | Models, fields, computations, modules and build order, for IE and MES | Current. v0.1–v0.4 kept as history |
+| `IE_Design_Review_v0.1.md` | The ground-up review whose decisions (D1–D12) v1.0 is built on | Input, kept |
+| `IE_Research_Brief_v0.1.md`, `IE_Research_Findings_v0.1.md` | Industry practice | Input, kept |
+| `IE_Fit_Gap_v0.3.md`, `IE_Design_Note_Single_Scan_v0.1.md`, `IE_Roadmap_to_Development.md` | Earlier steps | History; their findings still hold where the spec cites them |
+| Spec, rationale and tests v0.1–v0.6, technical design v0.1–v0.4, function map v0.8 | Earlier versions | History |
+
+### Workflow
+1. **Decide, then write:** decide → spec → rationale → this map. A change goes through all three, in that order.
+2. **Same day:** every decision gets a dated row in the decision log of the document that owns it (spec §0, MES specification §0). Memory notes only point to documents; the documents hold the decisions.
+3. **Spec and rationale are a pair.** Neither is final without the other.
+4. **New versions are new files.** Earlier versions are kept.
+5. **One document at a time,** with Peter's review in between.
+6. **Proposed changes are stated and confirmed** before a document is edited.
+
+---
+
+## Design principles
+
+1. **Two outputs:** an efficiency bonus suggestion and a skill certification, per worker per month. **IE suggests; payroll decides** (DEC-08).
+2. **Minutes are the common unit.** Output, time, skill and the bonus are all in standard minutes.
+3. **Earned minutes stay pure:** pieces × SAM. Pay adjustments live in the leeway and the threshold (DEC-10).
+4. **Output over the attended clock.** Pay and skill rest on credited output against paid time less granted time. Scan times never enter pay; they only share time between families and feed analytics (DEC-02, DEC-28).
+5. **Robust to bad data.** Missing, late or wrong data makes figures less accurate; it never blocks pay or the close (DEC-33).
+6. **Light on the floor.** Workers scan a bundle at the start, and at the finish when they can (DEC-26).
+7. **A manual path** for every automatic step.
+8. **Calibrate before pay:** shadow mode first (DEC-16).
+
+---
+
+## 1. Standards: master data
+
+| # | Function | Description | Spec |
+|---|----------|-------------|------|
+| 1.1 | **Operation library** *(rev.)* | Library methods: code, name, family, dated SAM versions; TST and allowance for reference. IE's own master data. | §3.1 |
+| 1.2 | **Data entry in timeSSD's shape** *(rev.)* | The IE enters methods as built in timeSSD. Same codes and values, so a file can be loaded with standard import tools. No feed from timeSSD, and nothing derived from it. | §3.1, DEC-09 |
+| 1.4 | **Grading** | Grade A/B/C per family by the rubric: critical, visibility, precision, machine. | §3.5, DEC-11 |
+| 1.6 | **Operation families** *(rev.)* | Generic classes of methods, each with a grade and a skill-evaluated flag. Families on automatic machines are not skill-evaluated. The flag now sits on the family. | §3.1, DEC-12 |
+
+## 2. Operation bulletin and standards control
+
+| # | Function | Description | Spec |
+|---|----------|-------------|------|
+| 2.1 | **Operation bulletin (OB)** *(v1 light)* | A style's operations, each pointing to a library method. Garment SAM = Σ SAM. Precedence and flow charts come with line engineering. | §3.2 |
+| 2.2 | **SAM versions** | Dated per method. A credit uses the version in force on its date. A change re-rates open periods only. | §3.3 |
+| 2.3 | **SAM amendments** *(v1 light)* | Only for a method or specification change, or a proven standard error. Each version records its reason and a note. Formal dispute records come later. | §3.4 |
+
+## 3. Costing
+
+*Not in v1 (§15). Finished goods are valued with a conversion cost (BoM minutes × an approved, dated rate) by `mrp_bom_conversion_cost`, live since 2026-11-06. Valuation from IE's SAM comes later.*
+
+## 4. Line engineering
+
+*Not in v1 (§15), except 4.5 for pay.*
+
+| # | Function | Description | Spec |
+|---|----------|-------------|------|
+| 4.5 | **Production runs and ramp-up** *(rev.)* | A run = one style on one line. The ramp class (R0–R3) is set on the style by the IE, with a default. A repeat within 90 days has no ramp; the IE can override per run. Fixed curves, adjusted by dated versions. The threshold is lowered on ramp days. No familiarity score and no automatic fitting. Plateaus and planning curves come later. | §8, DEC-13 |
+
+## 5. Shop-floor capture (MES)
+
+Rules in spec §4; the terminal and back office in the MES specification.
+
+| # | Function | Description | Spec |
+|---|----------|-------------|------|
+| 5.1 | **Bundles and tickets** *(rev.)* | Bundles are records under the MO, generated at cutting (quantity, shade, line). Tickets carry one coupon per OB operation. One worker per bundle operation, credited the whole quantity; nobody types quantities. | §4.1, DEC-25; MES §4 |
+| 5.2 | **Start and finish scans** *(rev.)* | The start scan credits the worker. The finish scan (the same coupon again) is encouraged, never required. No pause or resume. Undo of the last scan within 60 s. | §4.2, DEC-26; MES §5 |
+| 5.3 | **Terminals, offline** *(new)* | Dedicated or shared terminals. Scans are queued on the device and synced when online, idempotently. Clock offset; a small reference set for confirmation. Manual transfer as a last resort. | MES §5, MES-03 to MES-06, MES-11 to MES-14 |
+| 5.4 | **Judging scans and the review list** *(new)* | Odoo applies the rules on arrival: the earlier scan wins; conflicts, unknown codes and unscanned operations go to a review list. Supervisors move credits, credit by hand or dismiss. It never blocks the close. | §4.3–4.5, DEC-27, DEC-33; MES §6–7 |
+| 5.5 | **Off-standard grants** *(rev.)* | Minutes per worker and date, with a code and a note, approved by entry. Line leaders up to 60 min per worker-day; managers unlimited. Several workers at once; monthly audit. | §5.2, DEC-31 |
+| 5.6 | **Defects, repair, re-inspection** *(rev.)* | QC enters defects in Odoo against a bundle operation, attributed to its credited worker and deducted on the detection date. A repair is credited to the repairer when it passes. Limited to the bundle quantity. | §6, DEC-05 |
+| 5.7 | **Paid minutes from attendance** *(rev.)* | Normal plus approved overtime minutes per worker-day, the clock payroll pays. Provisional from the calendar until attendance is complete. | §5.1, DEC-32 |
+
+## 6. Figures and skill
+
+| # | Function | Description | Spec |
+|---|----------|-------------|------|
+| 6.1 | **Time accounting** *(rev.)* | Per worker-day: paid minutes, grants by code, net available minutes, bundle minutes, idle minutes. | §5, §7.1 |
+| 6.2 | **Earned minutes** | Gross = Σ credits × SAM (production and repair). Net = gross − defect deductions. | §2, §6.3 |
+| 6.3 | **Metrics** *(rev.)* | Efficiency, incentive efficiency, overall and line efficiency, off-standard ratio, plus the diagnostics pace, coverage and idle ratio. All are ratios of sums. | §7.3 |
+| 6.4 | **Skill: family efficiency and qualifications** *(rev.)* | Family efficiency on the attended clock, with available time shared per worker-day by bundle time. A qualification per skill-evaluated family: proposed by the data, confirmed by the IE. Downgrade after two failures; lapse after 180 days. IE test or hand setting as the manual path. | §9.2–9.4, DEC-28, DEC-29 |
+| 6.5 | **Worker grade** *(rev.)* | One grade, G1–G4, from the number of qualified families and how many are Grade A. Replaces tiers. | §9.5 |
+| 6.6 | **Shadow mode** | Everything is computed and nothing is payable. Calibration data, skill history, projected bonus volume. | §14, DEC-16 |
+| 6.7 | **Parameters** | Every `[P]` configurable and dated, read on the period's first day (pay, skill) or the run's first day (ramp). | §12, DEC-21 |
+
+## 7. Bonus and payroll
+
+| # | Function | Description | Spec |
+|---|----------|-------------|------|
+| 7.1 | **Individual scheme and scope** | On the worker's own output. In scope = anyone with a credit or deduction in the period. A line share stays a later option. | DEC-01, DEC-14 |
+| 7.2 | **Learner leeway** *(rev.)* | One factor (1.20) on earned minutes in families not yet qualified, up to 2,400 minutes per family over the worker's history. | §10.1, DEC-07 |
+| 7.3 | **Threshold and excess** | Threshold = Σ θ_day × NAM, with θ lowered on ramp days. Excess = max(0, IM − threshold) over the month. | §10.2–10.3 |
+| 7.5 | **Defect deduction** | From the credited worker, at the credit's SAM, on the detection date. | §6.3 |
+| 7.6 | **Off-standard protection** | Grants are excluded from available time. | §5.3 |
+| 7.7 | **Skill certification for payroll** *(rev.)* | Qualifications and grade per worker per period. Payroll decides any skill pay. | §9, §11.4 |
+| 7.8 | **Payroll feed** *(rev.)* | One closed monthly record per worker: time, earned minutes, leeway, threshold, excess, metrics, qualifications and grade, mode and payable flag. No money. Payroll pulls closed periods only. | §11.4–11.5, DEC-36 |
+
+## 8. Analytics (v1 reports)
+
+| # | Function | Description | Spec |
+|---|----------|-------------|------|
+| 8.1 | **Pace against standard** | Pace per operation and family from bundle time, to check SAMs and methods. | §7.3 |
+| 8.3 | **Lost-time analysis** | Grants by code, line and worker. | §5.2, §7.3 |
+| 8.4 | **Quality analytics** | Defect rate per worker and family; defects by operation, code and detection point; failed repairs by repairer. | §6.6 |
+| 8.6 | **Incentive health** *(v1 light)* | Projected bonus volume, the share of qualified workers above threshold, incentive efficiency on ramp days against normal days, for the shadow-mode checks. | §14 |
+| 8.8 | **Changeover report** *(rev.)* | Class mix and overrides per line and month; each finished run's observed efficiency against its curve. | §8.2–8.3 |
+| 8.9 | **Grant audit** *(rev.)* | Grants by code, granting user and line, as a share of paid time. | §5.2 |
+| 8.10 | **Idle-time analysis** *(rev.; was a later addition)* | Idle minutes per worker, line and day: paid − granted − bundle time. The evidence for grants and line balancing. | §7.3, DEC-37 |
+| 8.11 | **Skill review** *(new)* | Proposed qualifications for the IE to confirm; warnings and lapses; grade changes. | §9.4 |
+| 8.12 | **Capture monitoring** *(new)* | Review list volume and age; coverage and finish-scan share by line; terminals not synced. | §4.4; MES §8.4 |
+
+## 9. Real-time monitoring
+
+*Not in v1 (§15).*
+
+## 10. Periods and close *(new)*
+
+| # | Function | Description | Spec |
+|---|----------|-------------|------|
+| 10.1 | **Periods** | Calendar months, open or closed, shadow or live by a dated parameter. | §11.1 |
+| 10.2 | **Close** | When the month has ended, earlier months are closed and attendance is complete. Makes figures final, evaluates skill, proposes upgrades, locks. Never blocked by review items. | §11.2, DEC-33, DEC-36 |
+| 10.3 | **Late items** | Scans, defects and repairs dated in a closed month are booked in the open month. No reopening. | §11.3 |
+
+---
+
+## Integration
+
+| Partner | Direction | Data |
+|---------|-----------|------|
+| MES (capture) | → IE | Credits with start and finish times; the review list (spec §4, MES specification) |
+| Manufacturing (MRP) | → IE | MOs, styles' OBs, lines; bundles generated from MOs |
+| Attendance (`hr_attendance_day`) | → IE | Paid minutes per worker-day; expected minutes for provisional days |
+| Quality (QMS) | → IE | Defect codes |
+| Payroll | ← IE | The closed monthly record: excess minutes, qualifications, grade, figures |
+| Valuation (`mrp_bom_conversion_cost`) | — | Independent in v1; IE's SAM may supply its minutes later |
+| Maintenance | — | No link (DEC-35) |
+
+---
+
+## Later additions (not in v1)
+
+| Origin | Function | Why later |
+|--------|----------|-----------|
+| 1.1 / 1.2 | Extended operation attributes; automated timeSSD import | v1 needs code, family and SAM; entry in timeSSD's shape is enough |
+| 2.3 | SAM dispute records with evidence and approval | The version's reason and note suffice to start |
+| 2.4 | Alternative machine options | No v1 logic depends on it |
+| 3.x | Costing stream: CPM, CM cost, E_plan, order load, machine requisition, actual labour cost | Serves quotation, not execution or pay; conversion cost covers valuation |
+| 3.x | Valuation from IE's SAM | `mrp_bom_conversion_cost` values MOs meanwhile |
+| 4.1–4.4, 4.6 | Line engineering: layouts, takt and pitch, balance metrics, skill-aware allocation, daily targets and headcount, plateaus, product types | Planning, not pay; comes after shadow mode |
+| 4.7 | Changeover checklist | Process tool; setup time is granted under OS-09 |
+| 5.x | Off-standard entry, defect entry or worker figures at terminals | v1 keeps terminals to scanning; figures need privacy rules |
+| 7.9 | Self-funding check | Needs payroll's labour cost per period, which payroll plans to provide |
+| 8.2 | Line efficiency progression against planning curves | Needs plateaus (line engineering) |
+| 8.5 | Skill coverage report per line | Easy once skill data runs |
+| 9.x | Real-time: hourly board, alerts, running-long list, operator figures feed, WIP flags, live bottleneck, station pace | Needs line engineering's layouts and settled data |
+| — | Re-balancing suggestions | Needs optimisation and mature skill data |
+| — | A line share of the bonus (OPEN-10) | Kept as an option |
+
+---
+
+## Removed
+
+| Item | Removed in | Why |
+|------|-----------|-----|
+| 1.3 Time study tool, 1.5 Style breakdown templates, 2.5 Thread consumption | v0.6 | Outside IE: verification is IE practice; OBs come from timeSSD; thread is purchasing |
+| 5.1 "Bundle = MO" | v1.0 | Bundles became records under the MO (DEC-25) |
+| Pause channel and approvals of the off-standard bucket | v0.3 TD / v1.0 | Grants replace it (DEC-31) |
+| 7.4 Tier multiplier | v1.0 | Skill is certified separately; the multiplier would pay skill twice (DEC-30) |
+| ILUO levels (four per family) and tiers by machine class | v1.0 | One qualification per family and one grade (DEC-29) |
+| Eligibility flag (minimum attendance) | v1.0 | Payroll reads attendance itself |
+| 9.3 Breakdown call to maintenance | TD v0.3 | No maintenance link (DEC-35) |
+| Familiarity score, automatic ramp-profile fitting | v1.0 | Class on the style with a repeat rule; curves adjusted by the IE |
+| Skill from pace | v1.1 | Pace can be gamed by scan timing; it stays a diagnostic |
+| Blocking data-quality exceptions | v1.0 | Review list that never blocks (DEC-33) |
+
+---
+
+## Decisions and open items
+
+- **Decisions:** spec §0 (DEC-xx) and MES specification §0 (MES-xx).
+- **Open items:** spec §16.1 (OPEN-01, 07, 10, 12, 16) and MES specification §11.1 (OPEN-M2 to M5).
+- **Technical flags:** spec §16.2 (FLAG-TECH-15 to 23) and MES specification §11.2 (FLAG-TECH-M1 to M7).
+
+---
+
+## Change log
+
+| Version | Date | Change |
+|---------|------|--------|
+| 0.1–0.8 | 2026-10-12 to 2026-10-19 | See `IE_Module_Function_Map.md`. |
+| 1.1 | 2026-12-11 | Rewritten to the v1.1 scope, aligned with spec and rationale v1.1 and the MES specification v0.1. First versioned file of the map.<br>• **Document set and workflow** updated, with the same-day decision-log rule.<br>• **Areas 1, 2, 4.5, 5, 6 and 7** revised.<br>• **New:** area 10 (periods and close); items 5.3, 5.4, 8.11 and 8.12; idle-time analysis (8.10) moved into v1.<br>• **Removed** and **later** tables updated.<br>• **Spec references** on every item. |

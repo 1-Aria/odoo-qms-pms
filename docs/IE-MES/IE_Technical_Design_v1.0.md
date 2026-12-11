@@ -1,0 +1,1055 @@
+# IE and MES — Technical Design
+
+**Version:** v1.0 (draft) · 2026-12-11
+**Supersedes:** `IE_Technical_Design_v0.4.md`, kept as history. §0.2 reviews every decision of v0.4 (spec OPEN-16).
+**Based on:**
+- `IE_Business_Logic_Spec_v1.1.md` (the rules), `IE_Framework_Rationale_v1.1.md`, `MES_Specification_v0.1.md`, `IE_Module_Function_Map_v1.1.md`, `IE_Acceptance_Test_Cases_v1.1.md` with `ie_reference_calc_v1.py`;
+- the Odoo core and OCA code the instance runs, and the modules already built here (`hr_attendance_day`, `base_time_parameter_strict`, `qms_catalog`, `mrp_bom_conversion_cost`), read 2026-12-11.
+
+**Purpose:** The models, fields, rules and computations that implement the spec and the MES specification, module by module, with the build order. It contains no code. Each module gets its code-level specification in `docs/modules/<module>.md` when it is built; there the code leads and this design is corrected against it.
+
+**Conventions**
+- **Status:** **Agreed** (confirmed by Peter, with the date) or **Proposed** (designed here, awaiting Peter).
+- **Source references** are `path:line`, relative to `Odoo-Build/`.
+- `[P]` is a parameter (spec §12) or a company setting (§2).
+- "Worker" is an `hr.employee` doing SAM work.
+
+---
+
+## 0. Decisions
+
+### 0.1 Decisions of this version
+
+| ID | Decision | Status |
+|----|----------|--------|
+| TD-53 | **Seven modules.** `mes_capture` (bundles, terminals, scans, credits, review list, endpoints) and `mes_terminal` (the PWA), then `ie_base`, `ie_time`, `ie_quality`, `ie_skill`, `ie_incentive`, in one dependency chain (§1). | Proposed |
+| TD-54 | **The credit is the record.** `mes.credit` holds one row per credited bundle operation. IE adds its own fields to it (method, SAM, earned minutes, booking date, run, bundle minutes); there is no separate IE production record. | Proposed |
+| TD-55 | **A coupon's credit is a function of its scans.** On every arrival or undo, the coupon's accepted scans are re-read in scan-time order: the first worker holds the credit, their next scan after the repeat window is the finish, and other workers' scans are conflicts. The result is the same whatever order scans arrive in. A credit set or moved by a supervisor is fixed against later scans. | Proposed |
+| TD-56 | **Terminals authenticate with a per-terminal MES token** (MES-15), not an Odoo user.<br>• **Storage:** Odoo stores a hash of the token on the terminal's register entry.<br>• **Use:** the device sends it as `Authorization: Bearer <token>` to one route, `auth='public'`. The route checks the network and the token before anything else, then runs the MES methods with elevated rights.<br>• **Why not an Odoo API key** (the first draft of this version): a global API key also works as a password for Odoo's general external API (`odoo/odoo/addons/base/models/res_users.py:2306-2330`, `odoo/odoo/service/common.py:23-29`). A key copied off a device would read whatever its user can. | Agreed 2026-12-11 (MES-15) |
+| TD-57 | **Coupon code** `M<bundle id>-<operation id>`, printed as Code 128 through core's barcode route (`odoo/addons/web/controllers/report.py:56-59`). A badge can never look like one: core allows only letters and digits in a Badge ID (`odoo/addons/hr/models/hr_employee.py:441-446`). | Proposed |
+| TD-58 | **MES knows nothing of IE.** Rules about IE periods (booking dates, refusing changes in closed periods) are added by `ie_base` through a hook on `mes.credit`. | Proposed |
+| TD-59 | **Bundle minutes are derived by IE,** not stored by capture. Capture keeps start and finish times; `ie_time` computes each credit's bundle minutes from the worker's scans (§6.3). | Proposed |
+| TD-60 | **Paid minutes come from `hr.employee._attendance_days()`** (`addons/hr_attendance_day/models/hr_employee.py:43`): (normal + overtime hours) × 60 on days up to the period's completeness date, expected hours × 60 after it. IE reads no attendance intervals. Calendar breaks for bundle minutes come from the contract-aware `_employee_attendance_intervals(…, lunch=True)` (`odoo/addons/hr_contract/models/hr_employee.py:225-232`). | Proposed (spec DEC-32 Agreed) |
+| TD-61 | **Parameters through `base_time_parameter_strict`** (`_strict_get(code, date, company)`, `addons/base_time_parameter_strict/models/base_time_parameter.py:14`), created per company by a Settings action that never overwrites. IE managers edit only parameters whose code starts with `ie.`, through a record rule. | Proposed; closes v0.4 TD-OPEN-02 and payroll PTD-OPEN-01 |
+| TD-62 | **MES settings are company settings,** not dated parameters: the repeat and undo windows, the identity timeout, refresh and alert intervals. They govern capture, not pay figures (convention of v0.4 §2). | Proposed |
+| TD-63 | **Bundles of an MO marked done with a backorder** that have no credit on their last operation move to the backorder MO. | Proposed |
+| TD-64 | **Odoo work orders are left alone.** Capture never calls `button_start` or `button_finish`. The MO's close finishes them with expected durations (`odoo/addons/mrp/models/mrp_production.py:2129`); IE never reads them. Lines keep `costs_hour = 0`. | Proposed (follows TD-28) |
+| TD-65 | **Ramp classes on the product template** (`ie_ramp_class`), since a style is the product template and runs are per style (spec §8.1). | Proposed |
+| TD-66 | **Network allow-list in the module** (MES-16).<br>• **The setting:** a company setting lists the allowed networks (IP addresses or CIDR ranges).<br>• **Where it applies:** every `/mes` route checks the client address against it: the app's page, the service worker and the sync endpoint.<br>• **The client address:** read through the reverse proxy. `proxy_mode` is on (`/etc/odoo/odoo.conf`), nginx sends `X-Forwarded-For` (`images/odoo/nginx.conf`), and Odoo applies werkzeug's ProxyFix (`odoo/odoo/http.py:184-185, 2555`).<br>• **Hosting:** the same setting serves online and on-site hosting. An nginx rule on the same paths is optional extra protection, outside the module. | Agreed 2026-12-11 (MES-16) |
+| TD-67 | **Limits and refusal logging** (MES-17, MES-19).<br>• At most `[P 500]` events per sync.<br>• Every refusal is written to the server log with address and reason: outside the allow-list, unknown or revoked token, inactive terminal, oversized batch.<br>• When the terminal is known, the refusal is also counted on its register entry. | Agreed 2026-12-11 |
+
+### 0.2 Review of v0.4's decisions (spec OPEN-16)
+
+| v0.4 | Subject | In v1.0 |
+|------|---------|---------|
+| TD-01 | Naming `ie_*`, `mes_*` | Kept (Agreed 2026-10-21) |
+| TD-02 | `ie.period` | Kept (Agreed) |
+| TD-03 | Groups | IE's four groups kept (Agreed); MES groups revised (§3.1) |
+| TD-04 | Cadence: built by jobs, frozen at close | Kept (Agreed) |
+| TD-05 | Production record layer | Superseded by TD-54 |
+| TD-06 | Scan journal | Kept, revised (`mes.scan`, §3.5) |
+| TD-08 | Event time rule | Superseded: device time + learned offset (MES §5.5) |
+| TD-10 | Line on the MO | Superseded: line on the bundle |
+| TD-11 | Credit date = local date of the credit | Kept (Agreed), from the start scan |
+| TD-12 | SAM versions per method | Kept |
+| TD-13 | IE's own parameter helper | Superseded by TD-61 |
+| TD-14 | Badges resolved with elevated rights | Kept |
+| TD-19 | Time accounting per worker-day | Kept, revised (§6.4) |
+| TD-20 | `attendance_through` on the period | Kept |
+| TD-21 | Bundle time inside attendance intervals | Superseded (spec v1.1: no intervals) |
+| TD-22 | Blocking exceptions | Superseded by the review list (§3.8) |
+| TD-24 | Defects with DD at the credited SAM | Kept, against the credit (§7.1) |
+| TD-25 | Repair credit on pass | Kept (spec DEC-05 Agreed) |
+| TD-26 | QC users record defects and repairs | Kept |
+| TD-27 | Single scan | Superseded by start + finish scans (spec DEC-26) |
+| TD-28 | No Odoo timer | Kept, extended by TD-64 |
+| TD-29 | One stretch per work order | Superseded by TD-59 |
+| TD-30 | Worker field edit on the work order | Superseded by credit moves in the back office (§3.9) |
+| TD-31 | Grants of minutes | Kept (Agreed) |
+| TD-32 | Daily cap | Superseded by limits by role (spec DEC-31) |
+| TD-33 | Bundle time ignores grants | Kept |
+| TD-34 | Station protocol | Kept (MES-04) |
+| TD-35 | No maintenance link | Kept (Agreed) |
+| TD-36 | R5: BoM lines not assigned to operations | Withdrawn: nothing calls `button_finish` any more |
+| TD-37 | IE's own master data in timeSSD's shape | Kept (Agreed) |
+| TD-38 | Machine principle for tiers | Superseded: no machine classes |
+| TD-39 | Scope changes of chunk 3 | Kept: runs in `ie_base`, `ie_incentive` in the shadow-mode build |
+| TD-40 | Daily figures, ratios of sums | Kept, revised (§6.4) |
+| TD-41 | IE scope per period | Kept (spec DEC-14) |
+| TD-42 | Skill evaluated at close | Kept, revised to qualifications (§8) |
+| TD-43 | Learner factor per family per month | Kept, simplified to one factor (§9.2) |
+| TD-44 | Production runs | Revised: class on the style, repeat rule (§5.7) |
+| TD-45 | Fitted profiles shown | Superseded: observed-curve report only |
+| TD-46 | θ per day, excess per month | Kept (Agreed) |
+| TD-47 | Monthly record | Kept, revised (`ie.worker.period`) |
+| TD-48 | Close: checks, order, background job, no reopen | Kept. No reopen is in spec DEC-33; the background job is Proposed |
+| TD-49 | Payroll pulls the closed record | Kept (Agreed); refusing open periods is in spec §11.5 |
+| TD-50 | Eligibility | Superseded: dropped |
+| TD-51 | Parameter dates | Still Proposed (spec DEC-21a) |
+| TD-52 | Conversion cost before `ie_valuation` | Kept; the hand-over is deferred with valuation |
+
+---
+
+## 1. Modules, dependencies and build order
+
+| # | Module | Holds | Depends on |
+|---|--------|-------|------------|
+| 1 | `mes_capture` | Bundles and tickets, terminals and their tokens, scans, credits, judging, the review list, the sync endpoint with its network and token checks, MES groups and settings | `mrp`, `hr` |
+| 2 | `mes_terminal` | The PWA at `/mes`: shell, service worker, local queue, reference set, scanner input, feedback, undo, setup | `mes_capture` |
+| 3 | `ie_base` | Families, methods, SAM versions; IE fields on BoM operations, product templates, work centres and credits; credit enrichment; production runs; periods and the close framework; parameters; IE groups | `mes_capture`, `base_time_parameter_strict` |
+| 4 | `ie_time` | Off-standard codes and grants; completeness date; bundle minutes; worker-days with paid, granted and net minutes, earned minutes, family shares and idle time | `ie_base`, `hr_attendance_day` |
+| 5 | `ie_quality` | Defects and repairs; deductions and repair credits on worker-days | `ie_time`, `qms_catalog`, `quality_control_oca` |
+| 6 | `ie_skill` | Skill evaluation, qualifications and their confirmation, grades, the monthly record (skill part), the close's skill step | `ie_quality` |
+| 7 | `ie_incentive` | θ per day, threshold, leeway, excess, the monthly record (pay part), mode and payable, the payroll read | `ie_skill` |
+
+- **Not built in v1:** `ie_line`, `ie_valuation`, `ie_realtime` (spec §15).
+- **Dependencies are additive.** `mes_capture` depends only on core. Every IE rule about MES records is added by inheritance (TD-58).
+- `hr_attendance_day` brings `hr_contract`; `qms_catalog` brings `mgmtsystem`. All are installed on the instance.
+
+**Build order and readiness:**
+
+| Step | Module | Ready when |
+|------|--------|-----------|
+| 1 | `mes_capture` | TC-CAP-01, 03, 05 to 08 pass as model tests; the sync route answers `curl` |
+| 2 | `mes_terminal` | The manual terminal checks pass on a dedicated and a shared device, online and offline (§14.3); the sync test (V5) is run |
+| 3 | `ie_base` | Credits carry method, SAM and earned minutes; TC-EM-07 and the run cases TC-CO-01 to 05 pass |
+| 4 | `ie_time` | TC-TA-01 to 07, TC-CAP-01 and TC-CAP-08 (bundle minutes), TC-MET-01, 02 pass |
+| 5 | `ie_quality` | TC-EM-01 to 06, 09 pass |
+| 6 | `ie_skill` | TC-SK-01 to 14 pass |
+| 7 | `ie_incentive` | TC-INC-01 to 12, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
+
+Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is done.
+
+---
+
+## 2. Conventions
+
+| Topic | Rule |
+|-------|------|
+| Names | `name` is `Char(required=True, translate=True)` on master data; generated names (bundles) are not translated. |
+| Codes | `code` is `Char(required=True)`, unique per table (SQL constraint). |
+| Minutes, SAM | `Float(digits=(16, 4))`. Full precision; rounding for display only. |
+| Quantities | The *Product Unit of Measure* precision. |
+| Datetimes | UTC, as Odoo stores them. |
+| Local dates | Stored `Date` fields in the timezone of the company's working calendar (`company.resource_calendar_id.tz`, Asia/Ho_Chi_Minh on the instance). Every grouping by day or period uses them. |
+| Company | Business records carry `company_id`. Master data (families, methods, SAM versions, codes) is shared. |
+| Writes by the system | Builders, jobs and the judging code run with elevated rights; user actions run as the user. |
+| Settings and parameters | Values that pay or skill figures use are dated parameters (TD-61). Values that govern capture or data entry are company settings (TD-62). |
+| Chatter | Models with a chatter are created with `mail_create_nolog` (`odoo/addons/mail/models/mail_thread.py:315`), so creation writes no message. |
+| Tests | `TransactionCase`. Fixtures creating core records (`product.*`, `res.partner`, `res.users`) are `post_install`. No `HttpCase` on this image: routes stay thin and their logic lives in model methods. |
+| Scripts | Scripts run through `odoo shell` live outside `addons/`, since auto-reload restarts the server for any `.py` under it. |
+
+---
+
+## 3. `mes_capture`
+
+### 3.1 Groups and access
+
+| Group | Implies | Who | Holds |
+|-------|---------|-----|-------|
+| `mes_capture.group_mes_supervisor` | `mrp.group_mrp_user` | Production managers, line leaders with Odoo users | The review list, credits set or moved by hand, the terminal register and terminal tokens |
+
+- **Planners** use core's `mrp.group_mrp_user`: bundles, tickets, generation.
+- **Terminals are not users.** They hold a token (TD-56) that only the sync endpoint accepts; MES has no terminal group.
+
+| Model | MRP user | Supervisor | MRP manager |
+|-------|----------|------------|-------------|
+| `mes.bundle` | read, write, create | as MRP user | all |
+| `mes.terminal` | read (no token fields) | read, write, create | all |
+| `mes.scan` | read | read | read |
+| `mes.credit` | read | read, write, create | read, write |
+| `mes.review` | read | read, write | read, write |
+
+- **Credits are written** only by the judging code and by supervisors' actions (§3.9). Their fields are read-only in views.
+- **Nobody deletes** scans or credits; undone and superseded credits are archived (§3.6).
+
+### 3.2 `mes.bundle`
+`_inherit = ["mail.thread"]`.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `name` | Char | Computed and stored: `<MO name>-<number, 2 digits>`, e.g. `WH/MO/00412-03` |
+| `production_id` | Many2one `mrp.production` | Required, index, `ondelete='restrict'` |
+| `number` | Integer | Within the MO. Unique `(production_id, number)` |
+| `product_id`, `product_tmpl_id` | Many2one | Related from the MO, stored. `product_tmpl_id` is the style |
+| `qty` | Float | Required, > 0. Refused on write once the ticket is printed or a credit exists |
+| `shade` | Char | Advisory |
+| `line_id` | Many2one `mrp.workcenter` | Required. Default: the MO's last bundle line, else empty |
+| `state` | Selection | `open` / `cancelled` |
+| `cancel_reason` | Char | Required to cancel |
+| `printed_at` | Datetime | First ticket print |
+| `operation_count`, `credited_count` | Integer | Non-stored: the MO's BoM operations, and those with an active credit |
+| `company_id` | Many2one | Related from the MO, stored |
+
+**Rules:**
+- **Operations** are the MO's BoM operations: `production_id.bom_id.operation_ids`, ordered by `sequence`. The last operation is the highest sequence.
+- **Generation** (`mes.bundle.generate`, transient), for one MO:
+  - mode *by size*: a bundle size, default from the setting `[P 50]`, with the last bundle taking the remainder of the MO quantity not yet bundled;
+  - mode *list*: quantities typed per bundle;
+  - shade and line for all; numbering continues after the MO's highest number.
+  - The difference between the bundled total and the MO quantity is shown, not refused.
+- **Cancelling** needs a reason. A bundle with an active credit cannot be cancelled until its credits are moved or removed (§3.9).
+- **MO hooks** (by inheritance, calling super first):
+  - `action_cancel` (`odoo/addons/mrp/models/mrp_production.py:1748`) cancels the MO's open bundles, reason "MO cancelled";
+  - marking done with a backorder (`mrp_production.py:2126-2131`) moves open bundles without a credit on their last operation to the backorder MO (TD-63).
+- **Deleting** a bundle with any scan or credit is refused.
+- **Merging MOs** that have bundles is refused, by extending `action_merge` (`mrp_production.py:2439`).
+
+### 3.3 Tickets and codes
+- **Report:** `mes_capture.action_report_bundle_ticket`, QWeb PDF on `mes.bundle`, one ticket per bundle.
+  - Header: style and variant, MO, bundle number, quantity, shade, line.
+  - Then one coupon per operation in sequence, showing the operation's sequence and name, large; the bundle number and quantity; and the barcode.
+- **Barcode:** Code 128 through `/report/barcode/Code128/<value>` (`odoo/addons/web/controllers/report.py:56-59`). The value is `M<bundle id>-<operation id>` (TD-57).
+- **Paper format:** the report's own format, editable in Odoo (TD-OPEN-11).
+- **Printing** sets `printed_at` once. Reprints show the same codes.
+- **Badges:** core's employee *Badge ID* and *Print Badge* report (`odoo/addons/hr/models/hr_employee.py:145, 625-627`; `odoo/addons/hr/report/hr_employee_badge.xml`).
+
+### 3.4 `mes.terminal`
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `name` | Char | e.g. "Line 3 – station 12" |
+| `mode` | Selection | `dedicated` / `shared` |
+| `line_id` | Many2one `mrp.workcenter` | Default line, for display |
+| `token_index` | Char, index | The token's first 8 characters, for look-up |
+| `token_hash` | Char | SHA-256 of the token. Never shown; readable by supervisors' code only (`groups`) |
+| `token_set_at`, `token_set_by` | Datetime, Many2one `res.users` | |
+| `active` | Boolean | |
+| `last_sync_at`, `queued_count`, `app_version` | Datetime, Integer, Char | From each sync (§3.10) |
+| `stale` | Boolean, non-stored | No sync for `[P 60 min]` during the company calendar's working hours |
+| `last_ip` | Char | Address of the last accepted sync |
+| `refused_count`, `last_refused_at`, `last_refused_reason` | Integer, Datetime, Char | Refusals of requests carrying this terminal's token (TD-67) |
+| `company_id` | Many2one | |
+
+**Terminal token** (supervisor actions, TD-56):
+- **New token:**
+  - It generates a random token (`secrets.token_urlsafe(32)`) and stores only `token_index` and `token_hash`, replacing any earlier token at once.
+  - It shows the token once, as a setup QR holding the server URL, the terminal's ID and the token. It is never shown again.
+- **Revoke** empties `token_index` and `token_hash`.
+- **Look-up:** the endpoint finds the terminal by `token_index` and compares the hash with `hmac.compare_digest`. An archived terminal is refused.
+
+### 3.5 `mes.scan`: the journal
+One row per event received. Rows are append-only, except the result fields the judging code updates.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `uuid` | Char | Client event ID. Unique, required |
+| `event_type` | Selection | `scan` / `undo` |
+| `undo_uuid` | Char | For `undo`: the scan it cancels |
+| `terminal_id` | Many2one `mes.terminal` | Required |
+| `badge`, `coupon` | Char | As read |
+| `device_time` | Datetime | Converted to UTC |
+| `clock_offset_ms` | Integer | Server minus device, as known when the scan was made |
+| `clock_verified` | Boolean | False when the terminal had not synced since starting |
+| `scan_time` | Datetime | `device_time + clock_offset_ms`, indexed |
+| `received_at` | Datetime | |
+| `employee_id` | Many2one `hr.employee` | From the badge, with elevated rights (`hr_employee.py:145`, readable by HR officers only) |
+| `bundle_id`, `operation_id` | Many2one | From the coupon |
+| `result` | Selection | `start`, `finish`, `ignored`, `conflict`, `review`, `undone`, `undo_applied`, `undo_refused` |
+| `message` | Char | |
+| `credit_id` | Many2one `mes.credit` | |
+| `company_id` | Many2one | The terminal's |
+
+**Indexes:** `(employee_id, scan_time)`; `(bundle_id, operation_id)`.
+
+### 3.6 `mes.credit`
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `bundle_id` | Many2one `mes.bundle` | Required, index |
+| `operation_id` | Many2one `mrp.routing.workcenter` | Required |
+| `production_id` | Many2one | Related from the bundle, stored |
+| `line_id` | Many2one `mrp.workcenter` | The bundle's line when the credit was created; not changed afterwards |
+| `qty` | Float | The bundle quantity, copied |
+| `employee_id` | Many2one `hr.employee` | Required, index |
+| `source` | Selection | `scan` / `manual` |
+| `fixed` | Boolean | Set by a supervisor's credit or move. The judging code no longer changes the worker |
+| `start_scan_id`, `finish_scan_id` | Many2one `mes.scan` | |
+| `date_start` | Datetime | The start scan's time, or the moment it was set by hand |
+| `date_finish` | Datetime | The finish scan's time, if any |
+| `credit_date` | Date | Local date of `date_start` (TD-11) |
+| `set_by_id`, `set_at` | Many2one `res.users`, Datetime | For credits set or moved by hand |
+| `active` | Boolean | False for undone or superseded credits |
+| `company_id` | Many2one | |
+
+- **Uniqueness:** a partial unique index on `(bundle_id, operation_id)` where `active`.
+- **Index:** `(employee_id, date_start)`.
+- **Hook** `_mes_can_change()` returns True. `ie_base` overrides it to refuse changes to credits booked in closed IE periods (TD-58).
+
+### 3.7 Judging (TD-55)
+`mes.scan._mes_receive(events, terminal)` handles a batch in order and returns one acknowledgement per event:
+
+1. **Duplicate:** an event whose `uuid` already exists returns its stored result, and nothing else happens.
+2. **Store** the event with its times (§3.5).
+3. **Undo:**
+   - It is applied when its target exists, was made on the same terminal, and the gap between the two device times is within the undo setting `[P 60 s]`.
+   - The target becomes `undone`, this event `undo_applied`, and the target's coupon is re-judged (step 6).
+   - Otherwise this event is `undo_refused`.
+4. **Resolve:**
+   - the badge to an active employee of the terminal's company;
+   - the coupon (`^M(\d+)-(\d+)$`) to a bundle of that company and one of its operations.
+
+   An unknown badge or coupon, or a cancelled bundle, gives `review` and a review item.
+5. **Unverified clock:** the scan is judged normally, plus a review item (spec §4.4).
+6. **Re-judge the coupon.** Take its scans with result in (`start`, `finish`, `ignored`, `conflict`), sorted by `scan_time`.
+   - **If the coupon has a `fixed` credit,** its worker stands. Their scans are judged as below, and every other worker's scan is `conflict`.
+   - **Otherwise** the first scan's worker holds the credit, and that scan is `start`.
+   - **The holder's first scan more than the repeat setting `[P 30 s]` after the start** is `finish`. Their other scans are `ignored`.
+   - **Other workers' scans** are `conflict`.
+   - **The active credit** is created or updated to match: worker, start, finish, `credit_date`. When it changes, `_mes_can_change()` is checked first; if it refuses, the new scan becomes `conflict`.
+   - **Review items** of type `conflict` are opened for conflicting scans, and resolved for scans no longer in conflict.
+   - **If no scan remains** (all undone), the credit is archived.
+7. **Messages** for the terminal: "Started", "Finished", "Already started", "Credited to another worker, saved for checking", and so on.
+
+**Concurrency:** the coupon's rows are locked (`SELECT … FOR UPDATE` on the bundle) while it is re-judged, so two batches touching one coupon are applied one after the other.
+
+### 3.8 `mes.review`: the review list
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `review_type` | Selection | `conflict`, `unknown_badge`, `unknown_coupon`, `cancelled_bundle`, `clock`, `unscanned` |
+| `scan_id` | Many2one `mes.scan` | For scan items |
+| `bundle_id`, `operation_id` | Many2one | |
+| `employee_id` | Many2one | The scanning worker, when known |
+| `date` | Date | Local date of the scan, or of detection |
+| `state` | Selection | `open` / `resolved` / `dismissed` |
+| `resolved_by`, `resolved_at`, `note` | | |
+| `company_id` | Many2one | |
+
+- **Uniqueness:** `(review_type, scan_id)` for scan items; `(review_type, bundle_id, operation_id)` for `unscanned`.
+- **Unscanned detection:** a scheduled job, every `[P 15 min]`. For each open bundle whose last operation has an active credit, or whose MO is done, every operation without an active credit gets an `unscanned` item. An item resolves itself when a credit appears.
+- **Dismissing** needs a note. Every action records the user and time.
+
+### 3.9 Supervisor actions
+In the back office, on the review list or the bundle:
+- **Credit by hand:** pick the bundle operation and the worker. This creates a `manual`, `fixed` credit with `date_start` = now, `set_by_id` and `set_at`.
+- **Move a credit:** pick another worker. The credit becomes `fixed` and keeps its `date_start` and `credit_date`. `_mes_can_change()` must allow it.
+- **Remove a credit:** archive it, with a note; `_mes_can_change()` must allow it.
+- **Notes on the bundle.** Each action posts a note in the bundle's chatter: the operation, the old and new worker, the user and the reason.
+- **Manual transfer upload** (MES-14, low priority): a file of events is passed to `_mes_receive`, for a terminal chosen on upload.
+
+### 3.10 The sync endpoint
+- **Route:** `POST /mes/api/sync`, `type='json'`, `auth='public'`. It checks, in this order:
+  1. the client address against the allow-list (TD-66);
+  2. the `Authorization: Bearer` token against an active terminal (TD-56);
+  3. the batch size (TD-67).
+
+  It refuses with no data on the first failure and logs it. Otherwise it delegates to `mes.terminal._mes_sync(terminal, params)` with elevated rights.
+- **The terminal** is the one the token belongs to. Any terminal ID in the payload is ignored.
+- **Parameters:** `app_version`, `queued_count`, `events` (see below), `reference_hash`.
+- **Each event carries** `uuid`, `type`, `badge`, `coupon`, `device_time`, `clock_offset_ms`, `clock_verified`, and `undo_uuid` for an undo.
+- **The reply holds:**
+  - `server_time`;
+  - an acknowledgement per event: `uuid`, `result`, `message`;
+  - the settings the terminal needs (windows, timeout, refresh interval);
+  - `reference` and its hash, when the terminal's hash differs.
+- **Each accepted call updates** the terminal's `last_sync_at`, `last_ip`, `queued_count` and `app_version`.
+- **Testing:** the route's wiring and its refusals are checked with `curl`. The logic, including the address, token and size checks as model methods, is tested in `TransactionCase`.
+
+### 3.11 The reference set (MES-06, MES-13)
+- **Employees:** `[badge, name]` for every active employee of the company with a Badge ID.
+- **Bundles:** `[id, name, style and variant, qty, bom id, state]` for every open bundle of the company whose MO is not done or cancelled.
+- **Operations:** `{bom id: [[operation id, sequence, name], …]}` for those bundles' BoMs.
+- **Size:** a few hundred rows, rebuilt on request and compared by hash.
+
+### 3.12 Company settings (TD-62)
+On `res.company`, shown in *Settings → Manufacturing → MES*:
+
+| Setting | Default |
+|---------|---------|
+| `mes_bundle_size` | 50 |
+| `mes_repeat_window_s` | 30 |
+| `mes_undo_window_s` | 60 |
+| `mes_identity_timeout_min` | 120 |
+| `mes_refresh_min` | 5 |
+| `mes_queue_warn_min` | 240 |
+| `mes_stale_min` | 60 |
+| `mes_allowed_networks` | empty: comma-separated IP addresses or CIDR ranges (TD-66). While empty, the terminal register shows a warning that the app is open to any network |
+| `mes_max_events` | 500 |
+
+---
+
+## 4. `mes_terminal`
+
+### 4.1 The app
+- **The shell:** `GET /mes` (`auth='public'`) serves the shell page, to allowed networks only (TD-66). It contains no data, so it can be installed and opened offline.
+- **HTTPS only:** browsers allow service workers only on secure sites, so on-site hosting needs a certificate too.
+- **The service worker:** `GET /mes/sw.js` serves it with scope `/mes/`, also to allowed networks only. The scripts, styles and sounds are static files of the module.
+- **Plain JavaScript,** with no dependency on Odoo's web client, so it stays small and works offline on modest devices (TD-OPEN-10).
+- **Storage:** IndexedDB stores for the queue, the reference set and the device settings: terminal ID, token, mode, current identity, clock offset. The device is locked to the app (MES-18), which keeps the stored token out of reach.
+
+### 4.2 Behaviour
+The MES specification §5 is the behaviour of record. Its implementation points:
+- **Scanner input** is read as keyboard events (HID scanners), with camera scanning optional. A badge or a coupon is recognised by the coupon pattern (TD-57).
+- **Identity:**
+  - *Dedicated:* the identity stays until another badge, `mes_identity_timeout_min` without a scan, or the local day change.
+  - *Shared:* the identity clears after the next coupon, or 30 s.
+- **Feedback** comes from the reference set, and from the reply when online. Every scan with a worker is queued, whatever the screen shows.
+- **Undo:** only the last scan made on the device, within the undo window, measured on the device clock. It queues an `undo` event.
+- **Sync loop:**
+  - when online, it sends the queue oldest first in batches of `[P 200]`;
+  - it deletes acknowledged events;
+  - it updates the clock offset from `server_time`, and the reference set when the hash changes;
+  - it retries with backoff.
+- **Warnings:** unsent events older than `mes_queue_warn_min` are shown, along with the count of unsent events, the last sync time and the online state.
+- **Export:** the queue as a file, for manual transfer (MES-14, built last).
+- **Setup:** a supervisor scans the setup QR (§3.4) on the device once. The device stores the terminal ID and token, and sends the token as `Authorization: Bearer` on every sync.
+- **Refusals:** an address or token refusal (HTTP 401 or 403) stops syncing and shows "Terminal not authorised: call a supervisor". The queue is kept.
+
+### 4.3 What the app never does
+- Read pay figures, or any data outside the reference set.
+- Write anything except scan and undo events.
+- Connect to the database.
+- Need the network to accept a scan.
+
+---
+
+## 5. `ie_base`
+
+### 5.1 Groups (TD-03, Agreed)
+Category "Industrial Engineering".
+
+| Group | Implies | Holds |
+|-------|---------|-------|
+| `ie_base.group_ie_user` | `base.group_user` | Read IE data, the monthly records included. Payroll officers get it. |
+| `ie_base.group_ie_line_leader` | User | Off-standard grants within the leader limit (§6.1) |
+| `ie_base.group_ie_engineer` | User | Master data, SAM versions, ramp classes and run overrides, qualification decisions (§8.3) |
+| `ie_base.group_ie_manager` | Engineer, Line leader | Periods and the close, IE parameters, grants without limit, dismissing |
+
+### 5.2 Master data
+
+**`ie.family`**
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `name` | Char | translate |
+| `grade` | Selection | `A` / `B` / `C`, required |
+| `skill_evaluated` | Boolean | default True |
+| `active` | Boolean | |
+
+**`ie.method`**: the library operation.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `code` | Char | unique: the library operation code |
+| `name` | Char | translate |
+| `family_id` | Many2one `ie.family` | required |
+| `tst`, `allowance` | Float | optional, for reference |
+| `sam_version_ids` | One2many `ie.sam.version` | |
+| `sam` | Float | non-stored: the version in force today |
+| `active` | Boolean | |
+
+**`ie.sam.version`**
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `method_id` | Many2one | required, `ondelete='cascade'` |
+| `date_from` | Date | required; unique with `method_id` |
+| `sam` | Float (16, 4) | SQL CHECK `sam > 0` |
+| `reason` | Selection | `initial` / `method_change` / `standard_error` |
+| `note` | Text | |
+
+- **Lookup:** `ie.method._ie_sam_at(date)` returns the version with the latest `date_from ≤ date`.
+- **Re-rating:** creating, changing or deleting a version marks that method's credits in open periods for enrichment (§5.6).
+
+### 5.3 Extensions of core models
+
+| Model | Field | Type | Notes |
+|-------|-------|------|-------|
+| `mrp.routing.workcenter` | `ie_method_id` | Many2one `ie.method` | The OB operation's method. Choosing it fills `name` when empty |
+| `mrp.routing.workcenter` | `ie_family_id` | related | display |
+| `mrp.bom` | `ie_garment_sam` | Float, non-stored | Σ the current SAM of its operations with a method |
+| `product.template` | `ie_ramp_class` | Selection `R0`–`R3` | The style's class (TD-65); empty = the default class |
+| `mrp.workcenter` | `ie_is_line` | Boolean | Marks a sewing line, for reports and domains |
+| `mrp.workcenter` | `ie_config_warning` | Char, non-stored | Set when a line has `costs_hour ≠ 0` (TD-64); shown as a banner |
+
+### 5.4 `ie.period` (TD-02)
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `name` | Char | `YYYY-MM`, stored |
+| `date_from`, `date_to` | Date | The calendar month |
+| `state` | Selection | `open` / `closing` / `closed` |
+| `mode` | Selection | `shadow` / `live`, from the parameter `ie.mode` on `date_from`; editable while open |
+| `closed_by`, `closed_at`, `close_message` | | |
+| `company_id` | Many2one | Unique `(company_id, date_from)` |
+
+- **Finding a period:** `ie.period._ie_period_for(date, company)` finds the period, creating it open if missing.
+- **The first open period:** `ie.period._ie_first_open(company)`.
+- **Closing** is §10. A `closing` period counts as closed for entries and builders.
+
+### 5.5 Parameters (TD-61)
+
+**Reading:** `base.time.parameter._strict_get(code, date, company)`. A stored 0 or False is a value; a missing one raises.
+
+**Catalogue.** Every code is created per company:
+
+| Code | Type | Start value | Read on |
+|------|------|-------------|---------|
+| `ie.mode` | string | `shadow` | period's first day |
+| `ie.theta`, `ie.theta_floor` | float | 0.70, 0.30 | period's first day |
+| `ie.k_def` | float | 1.0 | detection date |
+| `ie.k_learn`, `ie.leeway_cap` | float | 1.20, 2400 | period's first day |
+| `ie.eff_min`, `ie.dr_max` | float | 0.80, 0.015 | period's first day |
+| `ie.min_volume` | float | 600 | period's first day |
+| `ie.window_days`, `ie.fails_to_lose`, `ie.lapse_days` | integer | 60, 2, 180 | period's first day |
+| `ie.grades` | json | `[["G4",6,2],["G3",4,1],["G2",2,0]]` | period's first day |
+| `ie.ramp_curves` | json | `{"R0":[],"R1":[0.75,0.90],"R2":[0.5,0.6875,0.875],"R3":[0.40,0.55,0.70,0.85,0.95]}` | run's first day |
+| `ie.default_class` | string | `R1` | run's first day |
+| `ie.run_break_days`, `ie.repeat_days` | integer | 2, 90 | the day placed, the run's first day |
+| `ie.bundle_cap`, `ie.combined_gap_min` | float | 3.0, 2.0 | the credit's date |
+| `ie.leader_grant_limit` | float | 60 | the grant's date |
+
+- **Creating them.** *Settings → Industrial Engineering → Create missing parameters*, for IE managers. It creates every missing code for the current company, with the start value, from a date the manager enters (default: the first day of the current month). It never changes an existing parameter.
+  - Not done at install: OCA's company rule hides parameters without a company (`oca/server-tools/base_time_parameter/security/security.xml:6-13`), and seeding must not fail an install.
+- **Editing.** IE managers get access to `base.time.parameter` and its versions, limited by a record rule to `code =like 'ie.%'` (versions: `parameter_id.code =like 'ie.%'`). OCA's company rule still applies.
+
+### 5.6 IE fields on credits (TD-54)
+`ie_base` adds these fields to `mes.credit`. They are plain stored fields, written by the enrichment job, not computed, so closed periods stay frozen.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `ie_method_id`, `ie_family_id` | Many2one | From `operation_id.ie_method_id`. Empty: the credit is not IE work and is left out of IE figures |
+| `ie_grade`, `ie_skill_evaluated` | Selection, Boolean | Copied from the family |
+| `ie_sam_version_id`, `ie_sam` | Many2one, Float | The version in force on `credit_date` |
+| `ie_em_gross` | Float (16, 4) | `qty × ie_sam` |
+| `ie_date` | Date | Booking date: `credit_date`, or the first open period's first day when `credit_date` falls in a closed period (spec DEC-33) |
+| `ie_period_id` | Many2one `ie.period` | The period of `ie_date` |
+| `ie_product_tmpl_id` | Many2one | The style, from the bundle |
+| `ie_run_id` | Many2one `ie.production.run` | Set by the run builder (§5.7) |
+
+- **The enrichment job** runs every `[P 5 min]`. It takes credits whose `write_date`, or whose operation's `write_date`, is past a watermark (`ir.config_parameter`), plus credits marked for re-rating. It skips credits booked in closed periods and fills the fields above. Then it runs the run builder for the lines and dates affected.
+- **`_mes_can_change()`** is overridden: a credit whose `ie_period_id` is closed cannot change worker, be archived or be re-dated ("This credit is in closed period YYYY-MM").
+- **Credits without a method** appear in an IE list, so the IE can give their operations a method.
+
+### 5.7 Production runs and ramp-up (spec §8)
+
+**`ie.production.run`** has a chatter.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `line_id` | Many2one `mrp.workcenter` | |
+| `product_tmpl_id` | Many2one | The style |
+| `date_start`, `date_last` | Date | |
+| `day_count` | Integer | |
+| `ramp_class` | Selection `R0`–`R3` | Tracked |
+| `class_source` | Selection | `style`, `default`, `repeat`, `override` |
+| `override_reason` | Text | Required for `override`; tracked |
+| `curve` | Json | The class's curve in force on `date_start` |
+| `day_ids` | One2many | |
+| `company_id` | Many2one | |
+
+Unique `(line_id, product_tmpl_id, date_start)`.
+
+**`ie.production.run.day`:** `run_id`, `date`, `day_number`, `r`. Unique `(run_id, date)`.
+
+**Building** (with elevated rights, per line, from the earliest changed date):
+- **A production day** of a line is an `ie_date` with at least one production credit with a method on that line.
+- **Walking the line's production days** in order, each style produced that day either continues a run or starts one:
+  - it **continues** the latest run of that line and style when the line had at most `ie.run_break_days` production days without the style since the run's last day;
+  - otherwise it **starts** a run.
+- **The class of a new run:**
+  - `repeat` (R0) when the line produced the style within `ie.repeat_days` before the run's first day;
+  - else the style's `ie_ramp_class` (`style`);
+  - else `ie.default_class` (`default`).
+
+  The curve is read on the run's first day.
+- **r** for day n is `curve[n−1]`, or 1 beyond the curve. Credits get `ie_run_id`.
+- **Rebuilds** keep runs that started earlier. An override is kept when a run with the same line, style and first day comes back. Closed periods are never touched.
+- **Overrides:** an IE engineer sets `ramp_class` and `override_reason`. The curve is re-read, and θ is rebuilt for the run's days in open periods.
+- **Reports:** class mix and overrides per line and month (a pivot over runs), and the observed-curve report (§11).
+
+---
+
+## 6. `ie_time`
+
+### 6.1 Off-standard grants (spec §5.2)
+
+**`ie.offstandard.code`:** `code`, `name` (translate), `active`. Seeded `noupdate` with OS-01 to OS-04 and OS-06 to OS-10 and their spec names: project vocabulary, edited freely by the IE.
+
+**`ie.offstandard`** has a chatter.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `employee_id` | Many2one | required, index, tracked |
+| `date` | Date | required, default today (local), tracked |
+| `code_id` | Many2one | required, tracked |
+| `minutes` | Float (16, 4) | SQL CHECK `> 0`, tracked |
+| `note` | Text | |
+| `limited` | Boolean | Set at creation: the creator is neither an IE manager nor in `mrp.group_mrp_manager` |
+| `period_id`, `company_id` | Many2one | |
+
+**Rules:**
+- **The leader limit.** For a `limited` grant, the worker-day's `limited` grants may not exceed `ie.leader_grant_limit` on the grant's date. Beyond it the grant is refused: "*Name* already has N min of leader grants on *date*; the limit is M."
+- **Open periods only,** for create, write and unlink.
+- **The granting user** is `create_uid`, which the grant audit reads.
+- **Several workers at once:** the wizard `ie.offstandard.grant` creates one grant per worker, all or none.
+
+**Access:**
+
+| | IE user | Line leader | IE manager |
+|--|---------|-------------|------------|
+| `ie.offstandard` | read | read, write, create, unlink | all |
+| `ie.offstandard.code` | read | read | all |
+
+`mrp.group_mrp_manager` users who grant also need the line-leader group.
+
+### 6.2 Completeness date
+`ie.period.attendance_through` (Date) is the last date with complete attendance. IE managers set it after each import.
+- Days up to it read final paid minutes.
+- Days after it read provisional minutes (§6.4).
+- The close requires it to have reached the period's last day (§10).
+
+### 6.3 Bundle minutes (TD-59; spec §9.2)
+`ie_time` adds to `mes.credit`:
+- `ie_bundle_minutes` (Float 16, 4);
+- `ie_group_key` (Char: the credit IDs of its combined group);
+- `ie_open` (Boolean: no end yet).
+
+**For one worker,** over the credits with `source = scan` and `active`, sorted by `date_start`:
+1. **Groups.** Consecutive credits of the same bundle whose starts are within `ie.combined_gap_min` of the previous one form a group. Otherwise each credit is its own group.
+2. **The group's end** is the earliest of:
+   - any member's `date_finish`;
+   - the next group's first `date_start`.
+
+   With neither, the group is `ie_open` and its minutes are 0 for now.
+3. **Minutes** = end − start, less the worker's calendar breaks inside, from `employee._employee_attendance_intervals(start, end, lunch=True)` (contract-aware, `odoo/addons/hr_contract/models/hr_employee.py:225-232`).
+4. **The cap** is `ie.bundle_cap` × the group's Σ `ie_em_gross`. Members without a SAM contribute no cap and get 0.
+5. **The split:** the group's minutes go to its credits in proportion to `ie_em_gross`.
+
+The computation runs for credits in open periods from the earliest changed `date_start` minus one day, so the previous credit's end is redone. Credits set by hand, and repairs, have no bundle minutes.
+
+### 6.4 `ie.worker.day` (spec §7.1)
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `employee_id`, `date` | | Unique together |
+| `period_id`, `company_id` | Many2one | |
+| `line_id` | Many2one | The line with the most EM_g that day, else the line of the nearest credit in the period, earlier first |
+| `provisional` | Boolean | `date > period.attendance_through` |
+| `paid_minutes` | Float | See below |
+| `os_minutes` | Float | Σ grants |
+| `nam` | Float | max(0, paid − OS) |
+| `em_production` | Float | Σ `ie_em_gross` of the worker's production credits with a method and `ie_date` = date |
+| `em_gross` | Float | `em_production`; `ie_quality` adds repair credits |
+| `qty` | Float | pieces |
+| `bundle_minutes` | Float | Σ `ie_bundle_minutes` of credits with `credit_date` = date |
+| `idle_minutes` | Float | max(0, paid − OS − bundle minutes) |
+| `os_line_ids` | One2many `ie.worker.day.os` | `code_id`, `minutes` |
+| `family_line_ids` | One2many `ie.worker.day.family` | See below |
+
+**Paid minutes** come from one call per worker and range, `employee._attendance_days(date_from, date_to)` (`addons/hr_attendance_day/models/hr_employee.py:43`, keys at `:241-249`):
+- **final days:** (`normal_hours` + `overtime_hours`) × 60;
+- **provisional days:** `expected_hours` × 60;
+- **dates the method does not return:** 0.
+
+**`ie.worker.day.family`:**
+
+| Field | Notes |
+|-------|-------|
+| `family_id` | One line per family with credits that day |
+| `em_gross`, `qty`, `bundle_minutes` | The family's part of the day's figures |
+| `nam_share` | The day's NAM × the family's share of the day's bundle minutes. If the day has no bundle minutes, × its share of the day's EM_g. All families count in the total (spec §9.2) |
+
+**Scope (spec DEC-14):** worker-days are built only for workers with at least one credit with a method, a repair credit, or a defect deduction in the period. For them, every date of the period with paid minutes or an IE event gets a day.
+
+**The builder** (`ie.worker.day._ie_build(pairs)`, with elevated rights) runs:
+- **every `[P 15 min]`,** for the (worker, date) pairs whose sources changed since a watermark:
+  - credits, by `ie_date` and `credit_date`;
+  - grants;
+  - `hr.attendance` (every date an attendance touches);
+  - defects and repairs (added by `ie_quality`);
+  - every date of a period whose `attendance_through` moved;
+- **at the close** (§10);
+- **from the manager's *Recompute period* action,** which catches deleted attendances (a deletion leaves no write date).
+
+Closed periods are skipped. Each run also refreshes bundle minutes (§6.3) before the days, and the open periods' monthly records after them (§8.5, §9.3).
+
+### 6.5 Metrics (spec §7.3)
+Views over worker-days compute every ratio from grouped sums, never by averaging, through a `read_group` override or SQL report views (the module doc chooses):
+- M1, M3, M4, M5 and M7 from worker-days;
+- M6 pace from credits with bundle minutes;
+- M8 idle ratio from worker-days.
+
+---
+
+## 7. `ie_quality`
+
+### 7.1 `ie.defect` (spec §6)
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `bundle_id` | Many2one `mes.bundle` | required |
+| `operation_id` | Many2one `mrp.routing.workcenter` | One of the bundle's operations; empty when it cannot be traced |
+| `credit_id` | Many2one `mes.credit` | Set at creation: the active credit of the bundle operation |
+| `employee_id` | Many2one | Set at creation: the credit's worker when responsibility = `operator`. Never recomputed (spec §6.2) |
+| `line_id` | Many2one | The bundle's line |
+| `defect_code_id` | Many2one `qms.defect.code` | required; domain: codes (`parent_id` set) with `domain_kind` in (`qm`, `both`) (`addons/qms_catalog/models/qms_catalog_mixin.py:29-34`) |
+| `family_id` | Many2one | The credit's family, else the operation's method's family |
+| `qty` | Float | > 0 |
+| `detection_point` | Selection | `inline` / `end_of_line` / `final_audit` |
+| `responsibility` | Selection | `operator` / `material` / `cutting` / `machine` / `unknown` |
+| `detection_date` | Date | default today (local); open period only |
+| `detected_at`, `inspector_id` | Datetime, Many2one `hr.employee` | |
+| `sam` | Float (16, 4) | The credit's `ie_sam`; else the method's SAM on the detection date; else 0 |
+| `k_def` | Float | `ie.k_def` on the detection date |
+| `dd` | Float (16, 4) | `qty × sam × k_def` when `employee_id` is set, else 0 |
+| `repaired_qty`, `failures` | Float, Integer | From repairs |
+| `state` | Selection | `open` / `closed` (closed when `repaired_qty = qty`) |
+| `period_id`, `company_id` | Many2one | |
+
+**The limit (FLAG-TECH-21):** for a bundle operation, Σ `qty` of its defects ≤ the bundle quantity. A constraint on `qty`, `bundle_id` and `operation_id` rejects a record that would exceed it.
+
+### 7.2 `ie.repair`
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `defect_id` | Many2one | required |
+| `employee_id` | Many2one | The repairer, required |
+| `qty` | Float | > 0, ≤ the defect's unrepaired quantity |
+| `sam` | Float | A copy of the defect's `sam` |
+| `family_id` | Many2one | The defect's |
+| `result` | Selection | `pending` / `pass` / `fail` |
+| `result_date` | Date | Set with the result; open period only |
+| `em` | Float | `qty × sam` when `pass`, else 0 |
+| `company_id` | Many2one | |
+
+- A pass adds to the defect's `repaired_qty`; a fail adds 1 to its `failures`.
+- Changing a result in an open period updates both.
+
+**Worker-day additions:**
+- `dd` and `defective_qty`, by detection date;
+- `em_repair` (passed repairs by result date), with `em_gross` = `em_production` + `em_repair`;
+- `em_net` = `em_gross` − `dd`;
+- on family lines: `dd`, `defective_qty`, `em_repair`.
+
+Repairs carry no bundle minutes, so they do not change the day's shares (spec §9.2).
+
+### 7.3 Access (TD-26)
+
+| Model | QC user (`quality_control_oca.group_quality_control_user`, `oca/manufacture/quality_control_oca/security/quality_control_security.xml:12`) | IE user | Line leader | IE manager |
+|-------|------|---------|-------------|------------|
+| `ie.defect` | read, create, write | read | read | all |
+| `ie.repair` | read, create, write | read | read, create, write | all |
+
+---
+
+## 8. `ie_skill`
+
+### 8.1 Evaluation (spec §9.3)
+At the close of period p, with window W = [p's last day − `ie.window_days` + 1, p's last day], for each worker and skill-evaluated family that has EM_g in W or a qualification row in p:
+- **volume** = Σ `em_gross` of the family lines in W;
+- **NAM_f** = Σ `nam_share`;
+- **EM_n,f** = Σ `em_gross` − Σ `dd`;
+- **efficiency** = EM_n,f ÷ NAM_f;
+- **defect rate** = Σ `defective_qty` ÷ Σ `qty`.
+
+The family is **evaluated** when volume ≥ `ie.min_volume` and NAM_f > 0.
+
+**`ie.skill.evaluation`** records the outcome: `period_id`, `employee_id`, `family_id`, `window_from`, `window_to`, `volume`, `nam`, `em_net`, `efficiency`, `pieces`, `defective`, `defect_rate`, `evaluated`, `criteria_met`, `outcome` (`proposed`, `kept`, `warning`, `lost`, `lapsed`, `not_evaluated`), `company_id`.
+
+### 8.2 `ie.qualification` (spec §9.4, §9.6)
+One row per worker × skill-evaluated family × period: the state that applies to that period. It has a chatter for tracking.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `period_id`, `employee_id`, `family_id` | Many2one | Unique together |
+| `qualified` | Boolean | Tracked |
+| `warning`, `below_count` | Boolean, Integer | Downgrade grace |
+| `last_volume_date` | Date | The last date with EM_g in the family |
+| `proposal` | Selection | `none`, `proposed`, `confirmed`, `rejected`, `lapsed`; tracked |
+| `source` | Selection | `carried`, `confirmed`, `manual` |
+| `decided_by`, `decided_at`, `note` | | For confirmations, rejections and settings by hand |
+| `company_id` | Many2one | |
+
+**At the close of p,** for p + 1 (§10, step 3):
+1. **Unconfirmed proposals lapse.** p's rows still `proposed` become `lapsed`.
+2. **Qualified in p:**
+   - **evaluated and meeting the criteria:** qualified, `below_count` 0;
+   - **evaluated and below:** `below_count` + 1. At `ie.fails_to_lose`, not qualified; otherwise qualified with a warning;
+   - **no EM_g for `ie.lapse_days`** up to p's last day: not qualified;
+   - **otherwise** kept as it is.
+3. **Not qualified, evaluated and meeting the criteria:** a p + 1 row with `qualified` False and `proposal` = `proposed`.
+4. **Rows** are created for p + 1 only where something is qualified, proposed or warned.
+
+**Decisions in an open period** (IE engineers):
+- **Confirm** a `proposed` row: `qualified` True, `proposal` `confirmed`, `source` `confirmed`.
+- **Reject:** `proposal` `rejected`.
+- **Set or remove by hand,** creating the row if missing: `source` `manual`, with a required note.
+
+All of these apply to the whole open period (spec §9.6). Rows of closed periods are read-only.
+
+### 8.3 Grade (spec §9.5)
+- **Computed on `ie.worker.period`** from the period's rows with `qualified` and a skill-evaluated family: the number of families, and how many are Grade A.
+- **The rules** come from `ie.grades` on the period's first day, tried in order (G4, G3, G2), else G1.
+- **Recomputed** while the period is open; frozen at close.
+
+### 8.4 Screens
+- **The skill review** (function map 8.11): open proposals with their evaluation figures, with *Confirm* and *Reject*; warnings and lapses of the last close.
+- **The skill matrix:** a pivot of qualifications by worker and family for a period.
+
+### 8.5 `ie.worker.period`: the monthly record, skill part
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `employee_id`, `period_id` | Many2one | Unique together |
+| `qualification_ids` | One2many | The period's rows |
+| `qualified_count`, `grade_a_count`, `grade` | Integer, Integer, Selection `G1`–`G4` | |
+| `company_id` | Many2one | |
+
+**Created** at the previous close for every worker with a row in the new period, and by the worker-day builder when a worker enters scope.
+
+---
+
+## 9. `ie_incentive`
+
+### 9.1 θ per day (spec §8.4)
+Added to `ie.worker.day`:
+- `theta_day`: max(θ_floor, θ × [Σ s_k r_k + (1 − Σ s_k)]), where s_k is the share of the day's `em_gross` in credits of run k with r < 1 that day. Repair credits count at r = 1. A day without EM_g has θ.
+- `tm` = `theta_day` × `nam`.
+- `ramp_line_ids` (`ie.worker.day.ramp`): `run_id`, `day_number`, `r`, `share`.
+
+θ and θ_floor are read on the period's first day (DEC-21a).
+
+### 9.2 Leeway (spec §10.1)
+**`ie.worker.period.family`**, one line per family with EM_g in the period:
+- `family_id`, `qualified` (in the period), `em_period`;
+- `em_before`: Σ EM_g in the family dated before the period's first day, production and repair credits;
+- `leeway`: (k_learn − 1) × min(em_period, max(0, cap − em_before)) when the family is skill-evaluated and not qualified, else 0.
+
+### 9.3 Monthly figures
+Added to `ie.worker.period`:
+
+| Field | Value |
+|-------|-------|
+| `paid`, `os`, `nam` | Σ over worker-days |
+| `os_by_code` | Json: {code: minutes} |
+| `em_gross`, `dd`, `em_net` | Σ over worker-days |
+| `leeway` | Σ of the family lines |
+| `im` | `em_net + leeway` |
+| `tm` | Σ of the days' `tm` |
+| `excess` | max(0, `im − tm`) |
+| `m1`, `m2`, `m3` | `em_net ÷ nam`, `im ÷ nam`, `em_gross ÷ paid` |
+| `mode`, `payable` | The period's mode; `payable` = live |
+| `state` | Mirrors the period |
+
+**Refreshed** by the builder while open; **frozen** at close.
+
+### 9.4 Payroll read (TD-49)
+`hr.employee.ie_period_record(date)`:
+- returns the employee's `ie.worker.period` for the period containing `date`;
+- raises "IE period YYYY-MM is not closed" when that period is open or closing;
+- returns an empty record for a worker outside scope in a closed period, whose figures read as 0.
+
+Payroll reads `excess`, `grade` and the other fields. The record holds no money.
+
+### 9.5 Shadow and live
+- **Switching to live** is a new version of `ie.mode` dated on a month's first day.
+- **Both modes** compute everything the same way. Only `payable` differs.
+
+---
+
+## 10. Period close (TD-48)
+`ie.period.action_close()`, for IE managers.
+
+**Checks,** reported together:
+- the period has ended;
+- every earlier period of the company is closed;
+- `attendance_through ≥ date_to` (`ie_time`).
+
+Open review items do not block the close (spec DEC-33); their count is shown.
+
+**The job.** The button sets `closing` and triggers a scheduled job (`ir.cron._trigger`, `odoo/odoo/addons/base/models/ir_cron.py:644`). The job runs with elevated rights, inside a savepoint, and each module adds its step by inheritance:
+1. **`ie_base`, `ie_time`, `ie_quality`:** enrich credits, build runs, compute bundle minutes and rebuild worker-days for the period.
+2. **`ie_skill`:** evaluate, then create the next period's qualification rows and monthly records (§8.2).
+3. **`ie_incentive`:** final monthly figures (§9.3).
+4. **Lock:** `closed`, `closed_by`, `closed_at`.
+
+On an error everything rolls back, the period returns to `open`, and the error goes to `close_message`.
+
+**After close:**
+- builders skip the period;
+- grants, defects, repairs, qualification decisions and credit changes booked in it are refused;
+- late credits are booked in the first open period (§5.6).
+
+There is no reopening.
+
+---
+
+## 11. Reports and screens (v1)
+
+| Function map | Screen | Over |
+|--------------|--------|------|
+| 5.4 | Review list | `mes.review` |
+| 8.1 | Pace by family and operation | credits with bundle minutes |
+| 8.3 | Lost time by code, line and worker | worker-day off-standard lines |
+| 8.4 | Quality: defect rates, defects by operation, code and point, failed repairs | defects, worker-day family lines |
+| 8.6 | Incentive health: projected excess, share above threshold, ramp days against normal days | monthly records, worker-days |
+| 8.8 | Class mix and overrides; observed line efficiency per run day against the curve | runs and run days, worker-days by line |
+| 8.9 | Grant audit by code, granting user and line | grants |
+| 8.10 | Idle time by worker, line and day | worker-days |
+| 8.11 | Skill review | qualifications, evaluations |
+| 8.12 | Capture monitoring: review volume and age, coverage and finish-scan share by line, stale terminals | review items, credits, terminals |
+
+Lists, pivots and graphs on stored fields; Excel through the views' export.
+
+---
+
+## 12. Security summary
+
+| Group | MES | IE |
+|-------|-----|----|
+| Terminal (device token, no Odoo user) | The sync endpoint only, from allowed networks | — |
+| MRP user (planner) | Bundles, tickets; read credits and the review list | — |
+| MES supervisor | Review list, credits by hand and moves, terminals and their tokens | — |
+| IE user (incl. payroll officers) | — | Read everything in IE |
+| IE line leader | — | Grants within the limit; repairs |
+| IE engineer | — | Master data, SAM, ramp classes and overrides, qualification decisions |
+| IE manager | — | All of the above; grants without limit; periods and the close; IE parameters |
+| QC user | — | Defects and repairs |
+| MRP manager | Read and write credits | Grants without limit (with the line-leader group) |
+
+**Network and devices** (MES specification §9.2):
+- Every `/mes` route answers only allowed networks (TD-66).
+- Terminals hold a token that opens nothing but the sync endpoint (TD-56).
+- Devices are company-owned and locked to the app (MES-18).
+- Refusals are logged and counted (TD-67).
+
+**Back-office accounts:** two-factor login (core's `auth_totp`) for MES supervisors and IE managers is recommended (MES-20, Proposed).
+
+**Open (v0.4 TD-OPEN-08):** every IE user reads every worker's monthly record. Narrowing line leaders to their own line's workers waits until it is asked for.
+
+---
+
+## 13. Schedule and volumes
+
+| Job | Module | Every |
+|-----|--------|-------|
+| Unscanned detection | `mes_capture` | `[P 15 min]` |
+| Credit enrichment and runs | `ie_base` | `[P 5 min]` |
+| Bundle minutes, worker-days, monthly records of open periods | `ie_time` and later | `[P 15 min]` |
+| Close | `ie_base` | On demand |
+
+Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
+
+**Expected volumes,** for about 4,000 garments a day:
+
+| Records | Per day | Per month | Per year |
+|---------|---------|-----------|----------|
+| Bundles | ≈ 80 | ≈ 2,100 | ≈ 25,000 |
+| Scans | 2,000–4,000 | ≈ 100,000 | ≈ 1.2 million |
+| Credits | 1,200–2,000 | ≈ 42,000 | ≈ 500,000 |
+| Worker-days | ≈ 150 | ≈ 4,000 | ≈ 48,000 |
+| Worker-day family lines | ≈ 300 | ≈ 8,000 | ≈ 100,000 |
+| Qualification rows | | ≈ 750 | ≈ 9,000 |
+
+- **Indexes:** as in §3.5, §3.6 and §5.6, plus `(ie_period_id)`, `(employee_id, ie_date)` and `(line_id, ie_date)` on credits.
+- **Uploads:** offline-first means workers never wait for the server, so `workers = 2` limits upload throughput only. The V5 test measures it (§14.3).
+
+---
+
+## 14. Test strategy
+
+### 14.1 Model tests
+- **One test class per area** of the acceptance cases, in the module that owns the rule (§1). Expected figures come from `IE_Acceptance_Test_Cases_v1.1.md`, which `ie_reference_calc_v1.py` keeps consistent.
+- **Order:** P1 cases first; a module is ready when its P1 cases pass.
+- **Judging tests** feed `_mes_sync` batches in different arrival orders and check that the outcome is the same (TD-55).
+- **Bundle minutes, paid minutes and shares** are tested against `_attendance_days` fixtures: employees with contracts and calendars, as `hr_attendance_day`'s own tests build them.
+
+### 14.2 Rules from building (`addons/CLAUDE.md`)
+- `post_install` for core-record fixtures.
+- `allow_inherited_tests_method` when tests are inherited.
+- Fixture codes unique.
+- Count the tests and read the FAIL and ERROR lines, never just the exit code.
+- No `HttpCase`, and no imports from core tests packages.
+- Act as test users through company-limited environments.
+- After a step that extends another module's model, run that module's suite too.
+
+### 14.3 Outside the test runner
+- **Routes:** `curl` against `/mes` and `/mes/api/sync`:
+  - a valid token from an allowed address, with duplicates, an undo and a conflicting batch;
+  - refusals: a wrong token, a revoked token, an archived terminal, an oversized batch, a request from an address outside the allow-list (by sending a forwarded address from outside the list through the proxy).
+- **The PWA** is checked by hand on a dedicated and a shared device:
+  - scanning online and offline;
+  - a day's queue synced at once;
+  - the identity timeout, the undo, unknown codes;
+  - the clock offset after changing the device clock.
+
+  JavaScript test suites cannot run on this image (its build strips the test assets).
+- **V5 (viability gate):** a synthetic day of 4,000 scans, uploaded in batches from several terminals at once with `workers = 2`. Measure throughput, and check that the outcome matches the same scans sent in order.
+
+---
+
+## 15. Setup before shadow mode
+Data and configuration, not design:
+- **Badges:** a Badge ID and printed card for every worker who scans; none exist today.
+- **Devices and users:**
+  - company-owned devices locked to the app (kiosk or screen pinning), each with a register entry and a token;
+  - the factory's fixed public IP in `mes_allowed_networks`;
+  - Odoo users for the line leaders and supervisors who grant time or work the review list, with two-factor login if MES-20 is agreed.
+- **Optional, outside the module:** an nginx rule limiting `/mes` to the factory address, and a request-rate limit like the one on `/web/login`.
+- **Master data:**
+  - families with grades and flags; methods with SAM versions;
+  - BoM operations pointing to methods;
+  - ramp classes on styles;
+  - `ie_is_line` on sewing lines, with `costs_hour = 0` (TD-64).
+- **Parameters:** IE parameters created for the garment company (§5.5), with `ie.mode` = shadow.
+- **Attendance:** imports kept up to date, and `attendance_through` set after each import.
+- **Initial qualifications:** optionally recorded by test, so workers start from known skills (spec §9.7).
+
+---
+
+## 16. Interfaces and effects on other modules
+
+| Module | Effect |
+|--------|--------|
+| `l10n_vn_payroll` | Its design (Payroll Technical Design v0.7 §10.4) reads `ie_units` and an attainment from `ie_period_record`. IE v1 provides `excess`, the grade and the qualifications instead, and no attainment (Peter, 2026-12-10). Payroll's design is updated through payroll's own workflow, which plans around IE (TD-OPEN-12). |
+| `mrp_bom_conversion_cost` | Unaffected. Valuation from IE's SAM is deferred. |
+| `hr_attendance_day` | Read only, through `_attendance_days` and `hr.attendance` write dates. |
+| `qms_catalog` | Defect codes only. |
+| `quality_control_mrp_oca` | Closing MOs still needs Quality Control / User (FG-30), independently of IE. |
+
+---
+
+## 17. Open items and flag resolution
+
+### 17.1 Open items
+
+| ID | Item |
+|----|------|
+| TD-OPEN-08 | Who reads monthly records: every IE user, for now (§12). |
+| TD-OPEN-10 | PWA implementation details (plain JavaScript, local storage layout, sounds): settled in `mes_terminal`'s module doc. |
+| TD-OPEN-11 | Ticket paper format and printer (MES OPEN-M3). |
+| TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16). |
+| TD-OPEN-13 | All of §0.1 is Proposed. DEC-21a (parameter dates) is still Proposed in the spec. |
+
+### 17.2 Flags of the spec and the MES specification
+
+| Flag | Where |
+|------|-------|
+| FLAG-TECH-15 Bundles, tickets, coupon identity | §3.2, §3.3, TD-57 |
+| FLAG-TECH-16 Offline capture, ordering, review list | §3.5–3.8, §4, TD-55 |
+| FLAG-TECH-17 Bundle time and shares | §6.3, §6.4 |
+| FLAG-TECH-18 Attendance | §6.2, §6.4, TD-60 |
+| FLAG-TECH-19 Parameters | §5.5, TD-61 |
+| FLAG-TECH-20 Close | §10 |
+| FLAG-TECH-21 Defect limit | §7.1 |
+| FLAG-TECH-22 Payroll read | §9.4 |
+| FLAG-TECH-23 Grant limits | §6.1 |
+| FLAG-TECH-M1 MO split, merge, quantity change | §3.2: cancel, backorder (TD-63). Merging MOs that have bundles is refused, by extending `action_merge` (`odoo/addons/mrp/models/mrp_production.py:2439`). A change of MO quantity is free: bundle quantities stand on their own |
+| FLAG-TECH-M2 Code formats | §3.3, TD-57 |
+| FLAG-TECH-M3 PWA | §4 |
+| FLAG-TECH-M4 Endpoints | §3.10 |
+| FLAG-TECH-M5 Judging order | §3.7 |
+| FLAG-TECH-M6 Terminal tokens, allow-list, limits | §3.4, §3.10, §3.12, TD-56, TD-66, TD-67 |
+| FLAG-TECH-M7 Modules | §1, TD-53 |
+
+---
+
+## Change log
+
+| Version | Date | Change |
+|---------|------|--------|
+| 0.1–0.4 | 2026-10-21 to 2026-11-06 | See `IE_Technical_Design_v0.4.md`. |
+| 1.0 | 2026-12-11 | Rewritten for spec v1.1 and the MES specification v0.1.<br>• **Modules:** seven, in one dependency chain, with a build order and readiness per step.<br>• **MES:** bundles under the MO, tickets with Code 128 coupons, terminals with persistent keys on bearer routes, the scan journal, credits, order-independent judging, the review list, the sync endpoint and reference set, company settings, and the PWA.<br>• **IE:** master data without machine classes; IE fields on credits with booking dates; runs with the class on the style; grants with limits by role; bundle minutes from start and finish scans; worker-days with paid minutes from `hr_attendance_day`; defects and repairs; skill evaluation, qualifications with IE confirmation, and grades; leeway, θ per day and excess; the monthly record; the payroll read.<br>• **Also:** close, reports, security, schedule, volumes, test strategy, setup, effects on payroll.<br>• **v0.4 reviewed** decision by decision (§0.2). TD-53 to TD-65 proposed. |
+| 1.0 | 2026-12-11 (security) | **Security, with the MES specification §9.2.** TD-56 rewritten: per-terminal MES tokens instead of Odoo API keys, since a global API key also opens Odoo's general external API. New TD-66 (network allow-list in the module, behind the reverse proxy) and TD-67 (limits and refusal logging). Terminal group and users removed (§3.1). Token fields and actions on the register (§3.4); endpoint checks (§3.10); settings (§3.12); app shell, HTTPS and refusals (§4); security summary (§12); route tests (§14.3); setup (§15). |
