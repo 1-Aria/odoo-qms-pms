@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_section_view_list" model="ir.ui.view">
+        <field name="name">mes.section.list</field>
+        <field name="model">mes.section</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="active" widget="boolean_toggle" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mes_section_view_search" model="ir.ui.view">
+        <field name="name">mes.section.search</field>
+        <field name="model">mes.section</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mes_section" model="ir.actions.act_window">
+        <field name="name">Sections</field>
+        <field name="res_model">mes.section</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No sections yet</p>
+            <p>Sections are the parts of a garment sewn as separate flows (collar, sleeve, front, body …). Give each BoM operation its section: a bundle prints one ticket per section.</p>
+        </field>
+    </record>
+</odoo>

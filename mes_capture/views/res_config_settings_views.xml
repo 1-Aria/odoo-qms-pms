@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="res_config_settings_view_form_mes" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.inherit.mes_capture</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="mrp.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//app[@name='mrp']" position="inside">
+                <block title="Shop Floor" name="mes_capture_setting_container">
+                    <setting id="mes_bundles" string="Bundles" company_dependent="1"
+                             help="Default bundle size, and how coupons are printed on bundle tickets. The scanners must read the barcode: 2D scanners read both.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="mes_bundle_size" class="col-lg-5 o_light_label"/>
+                                <field name="mes_bundle_size"/>
+                            </div>
+                            <div class="row">
+                                <label for="mes_coupon_symbology" class="col-lg-5 o_light_label"/>
+                                <field name="mes_coupon_symbology"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting id="mes_scanning" string="Scanning" company_dependent="1"
+                             help="A repeat of the same coupon within the repeat window is ignored; the last scan can be undone within the undo window.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="mes_repeat_window_s" class="col-lg-5 o_light_label"/>
+                                <field name="mes_repeat_window_s"/>
+                            </div>
+                            <div class="row">
+                                <label for="mes_undo_window_s" class="col-lg-5 o_light_label"/>
+                                <field name="mes_undo_window_s"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting id="mes_identity" string="Identity" company_dependent="1"
+                             help="When a terminal forgets the worker: on a dedicated terminal after a time without scans, on a shared one after a time without a coupon.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="mes_identity_timeout_min" class="col-lg-5 o_light_label"/>
+                                <field name="mes_identity_timeout_min"/>
+                            </div>
+                            <div class="row">
+                                <label for="mes_shared_identity_s" class="col-lg-5 o_light_label"/>
+                                <field name="mes_shared_identity_s"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting id="mes_terminals" string="Terminals" company_dependent="1"
+                             help="How often terminals refresh what they know, when they warn about unsent scans, when a terminal counts as stale, and the largest batch of scans per sync.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="mes_refresh_min" class="col-lg-5 o_light_label"/>
+                                <field name="mes_refresh_min"/>
+                            </div>
+                            <div class="row">
+                                <label for="mes_queue_warn_min" class="col-lg-5 o_light_label"/>
+                                <field name="mes_queue_warn_min"/>
+                            </div>
+                            <div class="row">
+                                <label for="mes_stale_min" class="col-lg-5 o_light_label"/>
+                                <field name="mes_stale_min"/>
+                            </div>
+                            <div class="row">
+                                <label for="mes_max_events" class="col-lg-5 o_light_label"/>
+                                <field name="mes_max_events"/>
+                            </div>
+                        </div>
+                    </setting>
+                    <setting id="mes_allowed_networks" string="Allowed Networks"
+                             help="IP addresses or networks the terminals sync from, separated by commas (e.g. the factory's public IP). For the whole server. Empty: no restriction.">
+                        <field name="mes_allowed_networks" placeholder="203.0.113.5, 10.0.0.0/8"/>
+                    </setting>
+                </block>
+            </xpath>
+        </field>
+    </record>
+</odoo>

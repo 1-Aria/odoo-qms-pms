@@ -1,7 +1,7 @@
 # IE Design Review
 
 **Version:** v0.1 · 2026-12-10
-**Status:** For Peter's review. Everything here is a proposal until Peter decides it (§9).
+**Status:** Decided 2026-12-10 (§9, D4 amended). **Note 2026-12-12:** the §7 bullet "product types, sections, machine types and principles, and the precedence builder" was never one of the §9 decisions, and it overturned fit-gap FG-16 to FG-20, agreed 2026-10-20. Reversed by spec DEC-38: restored, except machine principles (gone with the tiers) and the precedence builder (deferred).
 **Based on:**
 - the IE document set: spec v0.6, rationale v0.6, function map v0.8, acceptance tests v0.3, fit-gap v0.3, the single-scan note v0.1 and technical design v0.4;
 - `IE_Research_Findings_v0.1.md`. Codes such as A4 or B3 refer to its questions;
@@ -349,3 +349,4 @@ After Peter's decisions, one document at a time:
 | Version | Date | Change |
 |---------|------|--------|
 | 0.1 | 2026-12-10 | First version: goals, what stays, the structural questions (bundles, offline capture, skill measure, certificate, scheme), the nuances, the simplified bonus, the resulting shape and the decisions for Peter. |
+| 0.1 | 2026-12-12 | Status note: the §7 drop of master data reversed (spec DEC-38). The review itself is kept unchanged as history. |

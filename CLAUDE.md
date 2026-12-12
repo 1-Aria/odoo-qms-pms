@@ -173,13 +173,24 @@ Payroll decides what both are worth. **MES** is the shop-floor capture that feed
 MO, terminals where workers scan a bundle when they start it (and finish it), offline first. Claude
 decides the implementation, business and technical, with Peter's confirmation.
 
-**State (2026-12-11).** On 2026-12-10 Peter reopened the whole design for a ground-up review:
+**State (2026-12-12).** On 2026-12-10 Peter reopened the whole design for a ground-up review:
 - **IE comes before payroll,** and payroll plans around it.
 - **The design was rebuilt** from the review's decisions into a new document set (below). The earlier
   documents (spec v0.6, fit-gap, technical design v0.4) are history; their findings still hold where the
   new documents cite them.
-- **The design is complete; no module is built yet.** Next is building, starting with `mes_capture`'s
-  module doc. The TD decisions of technical design v1.0 are still Proposed.
+- **Agreed decisions in the archive still count.** The review's summary had dropped fit-gap FG-16 to FG-20
+  (master data in timeSSD's structure) without a decision; they were restored on 2026-12-12 (spec DEC-38,
+  technical design TD-69 and §0.3). Before removing anything, look for the agreed decision behind it in
+  `docs/IE-MES/Archive/` and put it to Peter by name.
+- **2026-12-12 decisions:** the allow-list on the sync endpoint only, server-wide, with nginx restoring the
+  client address behind Cloudflare (MES-16, TD-66); two-factor login for all employees (MES-20); the
+  *Shop Floor: Supervisor* group (MES-21, TD-68); one ticket per section (MES-22); the coupon symbology as a
+  company setting (MES-23); master data restored (DEC-38, DEC-39, TD-69). Every document was brought in line.
+- **`mes_capture` step 1:** module doc reviewed and TD-53, 57, 62, 63, 64 agreed (2026-12-12); code delivered
+  2026-12-12, awaiting Peter's install and test run. Still Proposed: TD-54, 55, 58–61, 65, settled in the module
+  doc of the module each concerns.
+- **Docs before work:** bring every affected document, this file and memory up to date before resuming
+  building (Peter, 2026-12-12).
 
 **Documents** (`docs/IE-MES/`). Each is a versioned file. Superseded versions and earlier steps
 (spec v0.6, fit-gap, roadmap, technical design v0.4, …) are kept in `docs/IE-MES/Archive/`.
@@ -190,6 +201,7 @@ decides the implementation, business and technical, with Peter's confirmation.
 | `IE_Framework_Rationale_v1.1.md` | The reasoning, with worked numbers; paired with the spec |
 | `IE_Module_Function_Map_v1.1.md` | The v1 scope, the document set and the workflow for changing it |
 | `MES_Specification_v0.1.md` | Shop-floor capture: terminals, bundles and tickets, scans, offline sync, the review list, security (MES decisions) |
+| `Bundle Tickets — Design Note v0.1.md` | Bundles, sections and one ticket per section, coupons and symbology, media, printers, scanners, the pilot; how sections relate to timeSSD's groups and QMS object parts |
 | `IE_Acceptance_Test_Cases_v1.1.md`, `ie_reference_calc_v1.py` | Expected results; the code is correct when it reproduces them. Run `python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md` |
 | `IE_Technical_Design_v1.0.md` | Models, fields and computations per module, the build order, security, tests and setup (TD decisions) |
 | `IE_Design_Review_v0.1.md`, `IE_Research_Brief_v0.1.md`, `IE_Research_Findings_v0.1.md` | The ground-up review (decisions D1–D12) and the industry research behind it |
@@ -202,9 +214,9 @@ decides the implementation, business and technical, with Peter's confirmation.
   and test it in the scratchpad, then copy it once.
 - **Modules,** in build order for shadow mode (technical design §1). Each step must pass its acceptance
   cases before the next:
-  1. `mes_capture`: bundles and tickets, terminals and their tokens, scans, credits, judging, review list, the sync endpoint;
+  1. `mes_capture`: bundles, sections and tickets, terminals and their tokens, the supervisor group and settings (step 1); scans, credits, judging, review list, the sync endpoint (step 2);
   2. `mes_terminal`: the offline web app at `/mes`;
-  3. `ie_base`: master data, SAM versions, IE fields on credits, production runs, periods, parameters;
+  3. `ie_base`: master data (machine types, families on one machine type, methods, product types), SAM versions, IE fields on credits, production runs, periods, parameters;
   4. `ie_time`: grants, bundle minutes, worker-days;
   5. `ie_quality`: defects and repair;
   6. `ie_skill`: qualifications and grades;
@@ -508,6 +520,12 @@ the module doc named.
   `_l10n_vn_refuse(contract, component)`, which replaced the engine's `_l10n_vn_refuse()`, so the engine's lock
   crashed with a `TypeError`; its own tests passed. Prefix helpers with the module's word, and after a step that
   extends another module's models, run that module's full suite too. (`l10n_vn_hr_contract_document`, step 3.2)
+- A record's chatter note from code uses `_message_log`, not `message_post`, when the acting user may have no
+  email address: `message_post` raises *Unable to send message, please configure the sender's email address*
+  (`mail/models/mail_thread.py:2928`), `_message_log` does not. Test users without an email catch it.
+  (`mes_capture`, step 1)
+- A work centre created for another company in a test takes the current company's calendar, and the create is
+  refused (*Incompatible companies*): pass that company's `resource_calendar_id`. (`mes_capture`, step 1)
 - A field that a constraint or check requires must be on a form the user can reach. Tests that set it in
   code pass regardless: `l10n_vn_payroll` required `trial_date_end` for a probation clause from step 2,
   no view on the instance showed it, and a clause could not be saved from the form until step 12.1. A UI

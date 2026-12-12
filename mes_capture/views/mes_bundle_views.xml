@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_bundle_view_list" model="ir.ui.view">
+        <field name="name">mes.bundle.list</field>
+        <field name="model">mes.bundle</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="production_id"/>
+                <field name="product_id"/>
+                <field name="qty"/>
+                <field name="product_uom_id" groups="uom.group_uom"/>
+                <field name="shade" optional="show"/>
+                <field name="line_id"/>
+                <field name="state" widget="badge" decoration-success="state == 'open'" decoration-muted="state == 'cancelled'"/>
+                <field name="printed_at" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mes_bundle_view_form" model="ir.ui.view">
+        <field name="name">mes.bundle.form</field>
+        <field name="model">mes.bundle</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_print_ticket" type="object" string="Print Ticket" class="btn-primary" invisible="state != 'open'"/>
+                    <button name="action_cancel" type="object" string="Cancel" invisible="state != 'open'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="production_id" groups="mrp.group_mrp_user"/>
+                            <field name="production_id" groups="!mrp.group_mrp_user" options="{'no_open': True}"/>
+                            <field name="production_state"/>
+                            <field name="product_id"/>
+                            <field name="production_qty"/>
+                        </group>
+                        <group>
+                            <field name="qty" readonly="printed_at"/>
+                            <field name="product_uom_id" groups="uom.group_uom"/>
+                            <field name="shade"/>
+                            <field name="line_id"/>
+                            <field name="operation_count"/>
+                            <field name="printed_at"/>
+                            <field name="cancel_reason" invisible="state != 'cancelled'"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="mes_bundle_view_search" model="ir.ui.view">
+        <field name="name">mes.bundle.search</field>
+        <field name="model">mes.bundle</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="production_id"/>
+                <field name="product_tmpl_id"/>
+                <field name="product_id"/>
+                <field name="line_id"/>
+                <filter name="open" string="Open" domain="[('state', '=', 'open')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>
+                <filter name="not_printed" string="Not Printed" domain="[('printed_at', '=', False)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_production" string="Manufacturing Order" context="{'group_by': 'production_id'}"/>
+                    <filter name="group_line" string="Line" context="{'group_by': 'line_id'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mes_bundle" model="ir.actions.act_window">
+        <field name="name">Bundles</field>
+        <field name="res_model">mes.bundle</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No bundles yet</p>
+            <p>Bundles are generated from a manufacturing order (Generate Bundles), each with one ticket per section and one coupon per operation.</p>
+        </field>
+    </record>
+</odoo>

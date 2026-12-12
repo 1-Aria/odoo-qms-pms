@@ -1,0 +1,18 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_mes_bundle_mrp_user,mes.bundle mrp user,model_mes_bundle,mrp.group_mrp_user,1,1,1,0
+access_mes_bundle_supervisor,mes.bundle supervisor,model_mes_bundle,group_mes_supervisor,1,1,1,0
+access_mes_bundle_mrp_manager,mes.bundle mrp manager,model_mes_bundle,mrp.group_mrp_manager,1,1,1,1
+access_mes_section_mrp_user,mes.section mrp user,model_mes_section,mrp.group_mrp_user,1,0,0,0
+access_mes_section_supervisor,mes.section supervisor,model_mes_section,group_mes_supervisor,1,0,0,0
+access_mes_section_mrp_manager,mes.section mrp manager,model_mes_section,mrp.group_mrp_manager,1,1,1,1
+access_mes_terminal_supervisor,mes.terminal supervisor,model_mes_terminal,group_mes_supervisor,1,1,1,0
+access_mes_terminal_mrp_manager,mes.terminal mrp manager,model_mes_terminal,mrp.group_mrp_manager,1,1,1,1
+access_mes_bundle_generate_mrp_user,mes.bundle.generate mrp user,model_mes_bundle_generate,mrp.group_mrp_user,1,1,1,1
+access_mes_bundle_generate_supervisor,mes.bundle.generate supervisor,model_mes_bundle_generate,group_mes_supervisor,1,1,1,1
+access_mes_bundle_cancel_mrp_user,mes.bundle.cancel mrp user,model_mes_bundle_cancel,mrp.group_mrp_user,1,1,1,1
+access_mes_bundle_cancel_supervisor,mes.bundle.cancel supervisor,model_mes_bundle_cancel,group_mes_supervisor,1,1,1,1
+access_mes_terminal_token_supervisor,mes.terminal.token supervisor,model_mes_terminal_token,group_mes_supervisor,1,1,1,1
+access_mrp_production_mes_supervisor,mrp.production mes supervisor,mrp.model_mrp_production,group_mes_supervisor,1,0,0,0
+access_mrp_bom_mes_supervisor,mrp.bom mes supervisor,mrp.model_mrp_bom,group_mes_supervisor,1,0,0,0
+access_mrp_routing_workcenter_mes_supervisor,mrp.routing.workcenter mes supervisor,mrp.model_mrp_routing_workcenter,group_mes_supervisor,1,0,0,0
+access_mrp_workcenter_mes_supervisor,mrp.workcenter mes supervisor,mrp.model_mrp_workcenter,group_mes_supervisor,1,0,0,0

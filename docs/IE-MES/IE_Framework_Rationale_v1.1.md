@@ -82,6 +82,7 @@ Payroll decides what both are worth (DEC-08). Everything is measured in **standa
 | | **Garment SAM** | | | | | **10.00** |
 
 - **Families make skill portable.** Shoulder join and side seam belong to one family, as do both hems, so skill in one counts for the other.
+- **Each family sits on one machine type** (the *Machine* column, DEC-38). Seam join on a lockstitch would be another family than Seam join on an overlock.
 - **Buttonholing** runs on an automatic machine, so it is graded C and is not skill-evaluated (DEC-12). It still earns and takes deductions.
 
 ### 2.2 The cast
@@ -207,6 +208,12 @@ Repair credit to the repairer = repaired quantity × the defect's SAM, when re-i
   - **Allowed reasons:** a method or specification change, or a proven standard error.
   - **Not a reason:** "the target cannot be reached". It is the change pay can most easily erode.
   - This guards against the ratchet effect: workers holding back effort for fear that the rate will be cut.
+- **Master data keeps timeSSD's structure (DEC-38).** Machine types, families, methods and product types, with sections on the capture side. Each piece has a job:
+  - **Family on one machine type:** families then carry machine range by construction, which is why the grade needs no machine count (§7.3).
+  - **Skill-evaluated default from the machine's complexity:** DEC-12 applied once, on the machine, instead of judged family by family; the IE can still override it.
+  - **Product type on the style:** the IE's judgement of a run's class (R3, a new kind of garment), reports by kind of garment, and history for plateaus when line engineering comes.
+  - **Sections:** one ticket per section, so components sewn in parallel carry their own coupons (MES-22).
+  - The design review's summary had dropped all of these without a decision. Without the machine type, nothing would tie a family to a machine, and the grade could stop reflecting machine range.
 
 ### 5.4 Edge checks
 - **More defects than the bundle:** a record that would take a bundle operation's defects above its quantity is rejected.
@@ -330,7 +337,7 @@ The total stays 435: inflating one family costs another. A worker gains nothing 
 
 **One grade, no levels per family (DEC-29).**
 - Practice is one grade per operator, from the operations they can do.
-- The four levels per family (I, L, U, O) and the machine-class count added rules without changing who is good at what. Families already carry machine diversity, because different families use different machines.
+- The four levels per family (I, L, U, O) and the machine-class count added rules without changing who is good at what. Families carry machine diversity by construction: each family belongs to one machine type (DEC-38), so the same kind of work on another machine is another family.
 
 ### 7.4 Edge checks
 - **Too little volume** (under 600 minutes in the window): no evaluation, nothing changes. A few bundles cannot promote or demote anyone.
@@ -545,7 +552,8 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Splitting time by earned minutes | Every family would show the worker's overall efficiency |
 | Bundle time cut to attendance intervals (v0.6 option B) | Interval arithmetic, a calendar fallback and an exception, only to refine shares that calendar breaks already handle |
 | A hard 60-minute grant cap | Made long non-production work impossible to protect |
-| Four levels per family (ILUO) and tiers by machine class | More rules without better answers; families already imply machine diversity |
+| Four levels per family (ILUO) and tiers by machine class | More rules without better answers; families imply machine diversity, since each belongs to one machine type |
+| No machine types or product types (the design review's summary) | Nothing would tie a family to a machine, so the grade could stop reflecting machine range; the R3 class and later plateaus need the product type. Restored (DEC-38) |
 | A skill multiplier on the bonus | Pays skill twice once skill pay exists; hid floaters' skill when their output was low |
 | Familiarity score and automatic fitting of ramp curves | Per-line method history and a scoring rule for an outcome the repeat rule gives |
 | Exceptions that block the close | Bad data would hold up everyone's pay |
@@ -573,3 +581,4 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 |---------|------|--------|
 | 0.1–0.6 | 2026-10-13 to 2026-10-19 | See `Archive/IE_Framework_Rationale_v0.6.md`. |
 | 1.1 | 2026-12-11 | Rewritten for spec v1.1:<br>• capture with bundles under the MO, start and optional finish scans, offline rules;<br>• paid minutes from attendance, grants with limits by role, idle time as evidence;<br>• repair credit;<br>• skill as family efficiency on the attended clock, with the gaming test, IE-confirmed upgrades and one grade;<br>• bonus with one leeway and no multiplier, including C's case;<br>• ramp class on the style with the repeat rule;<br>• close that never blocks;<br>• alternatives and watch list updated.<br>Figures checked by script. |
+| 1.1 | 2026-12-12 | Master data restored (spec DEC-38): why each family sits on one machine type, the skill-evaluated default, product types and sections (§2.1, §5.3, §7.3, §14). |

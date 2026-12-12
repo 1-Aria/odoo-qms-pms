@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_bundle_cancel_view_form" model="ir.ui.view">
+        <field name="name">mes.bundle.cancel.form</field>
+        <field name="model">mes.bundle.cancel</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="bundle_ids" widget="many2many_tags" readonly="1" force_save="1"/>
+                    <field name="reason"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Cancel Bundles" class="btn-primary"/>
+                    <button special="cancel" string="Discard"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_mes_bundle_cancel" model="ir.actions.act_window">
+        <field name="name">Cancel Bundles</field>
+        <field name="res_model">mes.bundle.cancel</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="model_mes_bundle"/>
+        <field name="binding_view_types">list</field>
+        <field name="context">{'default_bundle_ids': active_ids}</field>
+    </record>
+</odoo>

@@ -21,7 +21,8 @@
 | `IE_Business_Logic_Spec_v1.1.md` | **The rules of record.** Where documents disagree, the spec wins. | Current |
 | `IE_Framework_Rationale_v1.1.md` | Why the rules work, with worked numbers. Paired with the spec. | Current |
 | `IE_Module_Function_Map_v1.1.md` (this file) | v1 scope index | Current |
-| `MES_Specification_v0.1.md` | Shop-floor capture: terminals, bundles, tickets, scans, offline, review list | Current |
+| `MES_Specification_v0.1.md` | Shop-floor capture: terminals, bundles, tickets, scans, offline, review list, security | Current |
+| `Bundle Tickets — Design Note v0.1.md` | Bundles, sections and their tickets, coupons, media, printers, scanners, the pilot; how sections relate to timeSSD's groups and QMS object parts | Current |
 | `IE_Acceptance_Test_Cases_v1.1.md` and `ie_reference_calc_v1.py` | Expected results. The code is correct when it reproduces them. | Current. v0.3 and `Archive/ie_reference_calc.py` are kept as history |
 | `IE_Technical_Design_v1.0.md` | Models, fields, computations, modules and build order, for IE and MES | Current. v0.1–v0.4 kept as history |
 | `IE_Design_Review_v0.1.md` | The ground-up review whose decisions (D1–D12) v1.0 is built on | Input, kept |
@@ -31,7 +32,7 @@
 
 ### Workflow
 1. **Decide, then write:** decide → spec → rationale → this map. A change goes through all three, in that order.
-2. **Same day:** every decision gets a dated row in the decision log of the document that owns it (spec §0, MES specification §0). Memory notes only point to documents; the documents hold the decisions.
+2. **Same day:** every decision gets a dated row in the decision log of the document that owns it (spec §0, MES specification §0, technical design §0). Memory notes only point to documents; the documents hold the decisions.
 3. **Spec and rationale are a pair.** Neither is final without the other.
 4. **New versions are new files.** Earlier versions are kept.
 5. **One document at a time,** with Peter's review in between.
@@ -59,7 +60,10 @@
 | 1.1 | **Operation library** *(rev.)* | Library methods: code, name, family, dated SAM versions; TST and allowance for reference. IE's own master data. | §3.1 |
 | 1.2 | **Data entry in timeSSD's shape** *(rev.)* | The IE enters methods as built in timeSSD. Same codes and values, so a file can be loaded with standard import tools. No feed from timeSSD, and nothing derived from it. | §3.1, DEC-09 |
 | 1.4 | **Grading** | Grade A/B/C per family by the rubric: critical, visibility, precision, machine. | §3.5, DEC-11 |
-| 1.6 | **Operation families** *(rev.)* | Generic classes of methods, each with a grade and a skill-evaluated flag. Families on automatic machines are not skill-evaluated. The flag now sits on the family. | §3.1, DEC-12 |
+| 1.6 | **Operation families** *(rev.)* | Generic classes of methods, each on one machine type, with a grade and a skill-evaluated flag that follows the machine type. Families on automatic machines are not skill-evaluated. | §3.1, DEC-12, DEC-38 |
+| 1.7 | **Machine types** *(restored)* | timeSSD's machines: code, name, purpose, complexity, and a skill-evaluated switch defaulting from the complexity. No machine classes. | §3.1, DEC-38 |
+| 1.8 | **Product types** *(restored)* | timeSSD's products; one per style. For reports, the R3 ramp class, and plateaus later. | §3.1, §8.2, DEC-38 |
+| 1.9 | **Sections** *(restored, in capture)* | timeSSD's groups, named on OB operations; one ticket per section. Aligned with QMS object parts by code, never coupled. | §3.1; MES-22; Bundle Tickets note §4–5 |
 
 ## 2. Operation bulletin and standards control
 
@@ -87,7 +91,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 
 | # | Function | Description | Spec |
 |---|----------|-------------|------|
-| 5.1 | **Bundles and tickets** *(rev.)* | Bundles are records under the MO, generated at cutting (quantity, shade, line). Tickets carry one coupon per OB operation. One worker per bundle operation, credited the whole quantity; nobody types quantities. | §4.1, DEC-25; MES §4 |
+| 5.1 | **Bundles and tickets** *(rev.)* | Bundles are records under the MO, generated at cutting (quantity, shade, line). Each bundle prints one ticket per section, with one coupon per OB operation, in Code 128 or QR. One worker per bundle operation, credited the whole quantity; nobody types quantities. | §4.1, DEC-25; MES §4 |
 | 5.2 | **Start and finish scans** *(rev.)* | The start scan credits the worker. The finish scan (the same coupon again) is encouraged, never required. No pause or resume. Undo of the last scan within 60 s. | §4.2, DEC-26; MES §5 |
 | 5.3 | **Terminals, offline** *(new)* | Dedicated or shared terminals. Scans are queued on the device and synced when online, idempotently. Clock offset; a small reference set for confirmation. Manual transfer as a last resort. | MES §5, MES-03 to MES-06, MES-11 to MES-14 |
 | 5.4 | **Judging scans and the review list** *(new)* | Odoo applies the rules on arrival: the earlier scan wins; conflicts, unknown codes and unscanned operations go to a review list. Supervisors move credits, credit by hand or dismiss. It never blocks the close. | §4.3–4.5, DEC-27, DEC-33; MES §6–7 |
@@ -170,7 +174,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 2.4 | Alternative machine options | No v1 logic depends on it |
 | 3.x | Costing stream: CPM, CM cost, E_plan, order load, machine requisition, actual labour cost | Serves quotation, not execution or pay; conversion cost covers valuation |
 | 3.x | Valuation from IE's SAM | `mrp_bom_conversion_cost` values MOs meanwhile |
-| 4.1–4.4, 4.6 | Line engineering: layouts, takt and pitch, balance metrics, skill-aware allocation, daily targets and headcount, plateaus, product types | Planning, not pay; comes after shadow mode |
+| 4.1–4.4, 4.6 | Line engineering: layouts, takt and pitch, balance metrics, skill-aware allocation, daily targets and headcount, plateaus, section stages and default precedence (FG-20) | Planning, not pay; comes after shadow mode. Product types and sections exist from v1 (DEC-38) |
 | 4.7 | Changeover checklist | Process tool; setup time is granted under OS-09 |
 | 5.x | Off-standard entry, defect entry or worker figures at terminals | v1 keeps terminals to scanning; figures need privacy rules |
 | 7.9 | Self-funding check | Needs payroll's labour cost per period, which payroll plans to provide |
@@ -190,8 +194,8 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 5.1 "Bundle = MO" | v1.0 | Bundles became records under the MO (DEC-25) |
 | Pause channel and approvals of the off-standard bucket | v0.3 TD / v1.0 | Grants replace it (DEC-31) |
 | 7.4 Tier multiplier | v1.0 | Skill is certified separately; the multiplier would pay skill twice (DEC-30) |
-| ILUO levels (four per family) and tiers by machine class | v1.0 | One qualification per family and one grade (DEC-29) |
-| Eligibility flag (minimum attendance) | v1.0 | Payroll reads attendance itself |
+| ILUO levels (four per family) and tiers by machine class, with machine principles | v1.0 | One qualification per family and one grade (DEC-29). Machine types stay (DEC-38) |
+| Eligibility flag (minimum attendance) | v1.0 | Payroll reads attendance itself (DEC-39, recorded 2026-12-12) |
 | 9.3 Breakdown call to maintenance | TD v0.3 | No maintenance link (DEC-35) |
 | Familiarity score, automatic ramp-profile fitting | v1.0 | Class on the style with a repeat rule; curves adjusted by the IE |
 | Skill from pace | v1.1 | Pace can be gamed by scan timing; it stays a diagnostic |
@@ -213,3 +217,4 @@ Rules in spec §4; the terminal and back office in the MES specification.
 |---------|------|--------|
 | 0.1–0.8 | 2026-10-12 to 2026-10-19 | See `Archive/IE_Module_Function_Map.md`. |
 | 1.1 | 2026-12-11 | Rewritten to the v1.1 scope, aligned with spec and rationale v1.1 and the MES specification v0.1. First versioned file of the map.<br>• **Document set and workflow** updated, with the same-day decision-log rule.<br>• **Areas 1, 2, 4.5, 5, 6 and 7** revised.<br>• **New:** area 10 (periods and close); items 5.3, 5.4, 8.11 and 8.12; idle-time analysis (8.10) moved into v1.<br>• **Removed** and **later** tables updated.<br>• **Spec references** on every item. |
+| 1.1 | 2026-12-12 | Master data restored (spec DEC-38, DEC-39): items 1.6 revised, 1.7 machine types, 1.8 product types, 1.9 sections; 5.1 tickets per section; later and removed tables corrected. The Bundle Tickets note joins the document set; the technical design's decision log named in the workflow. |

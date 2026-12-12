@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mrp_routing_workcenter_tree_view_mes" model="ir.ui.view">
+        <field name="name">mrp.routing.workcenter.list.mes</field>
+        <field name="model">mrp.routing.workcenter</field>
+        <field name="inherit_id" ref="mrp.mrp_routing_workcenter_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='workcenter_id']" position="after">
+                <field name="mes_section_id" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mrp_routing_workcenter_form_view_mes" model="ir.ui.view">
+        <field name="name">mrp.routing.workcenter.form.mes</field>
+        <field name="model">mrp.routing.workcenter</field>
+        <field name="inherit_id" ref="mrp.mrp_routing_workcenter_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='workcenter_id']" position="after">
+                <field name="mes_section_id"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -22,21 +22,23 @@
 
 | ID | Decision | Status |
 |----|----------|--------|
-| TD-53 | **Seven modules.** `mes_capture` (bundles, terminals, scans, credits, review list, endpoints) and `mes_terminal` (the PWA), then `ie_base`, `ie_time`, `ie_quality`, `ie_skill`, `ie_incentive`, in one dependency chain (§1). | Proposed |
+| TD-53 | **Seven modules.** `mes_capture` (bundles, terminals, scans, credits, review list, endpoints) and `mes_terminal` (the PWA), then `ie_base`, `ie_time`, `ie_quality`, `ie_skill`, `ie_incentive`, in one dependency chain (§1). | Agreed 2026-12-12 |
 | TD-54 | **The credit is the record.** `mes.credit` holds one row per credited bundle operation. IE adds its own fields to it (method, SAM, earned minutes, booking date, run, bundle minutes); there is no separate IE production record. | Proposed |
 | TD-55 | **A coupon's credit is a function of its scans.** On every arrival or undo, the coupon's accepted scans are re-read in scan-time order: the first worker holds the credit, their next scan after the repeat window is the finish, and other workers' scans are conflicts. The result is the same whatever order scans arrive in. A credit set or moved by a supervisor is fixed against later scans. | Proposed |
 | TD-56 | **Terminals authenticate with a per-terminal MES token** (MES-15), not an Odoo user.<br>• **Storage:** Odoo stores a hash of the token on the terminal's register entry.<br>• **Use:** the device sends it as `Authorization: Bearer <token>` to one route, `auth='public'`. The route checks the network and the token before anything else, then runs the MES methods with elevated rights.<br>• **Why not an Odoo API key** (the first draft of this version): a global API key also works as a password for Odoo's general external API (`odoo/odoo/addons/base/models/res_users.py:2306-2330`, `odoo/odoo/service/common.py:23-29`). A key copied off a device would read whatever its user can. | Agreed 2026-12-11 (MES-15) |
-| TD-57 | **Coupon code** `M<bundle id>-<operation id>`, printed as Code 128 through core's barcode route (`odoo/addons/web/controllers/report.py:56-59`). A badge can never look like one: core allows only letters and digits in a Badge ID (`odoo/addons/hr/models/hr_employee.py:441-446`). | Proposed |
+| TD-57 | **Coupon code** `M<bundle id>-<operation id>`, printed as Code 128 through core's barcode route (`odoo/addons/web/controllers/report.py:56-59`). A badge can never look like one: core allows only letters and digits in a Badge ID (`odoo/addons/hr/models/hr_employee.py:441-446`). | Agreed 2026-12-12 |
 | TD-58 | **MES knows nothing of IE.** Rules about IE periods (booking dates, refusing changes in closed periods) are added by `ie_base` through a hook on `mes.credit`. | Proposed |
 | TD-59 | **Bundle minutes are derived by IE,** not stored by capture. Capture keeps start and finish times; `ie_time` computes each credit's bundle minutes from the worker's scans (§6.3). | Proposed |
 | TD-60 | **Paid minutes come from `hr.employee._attendance_days()`** (`addons/hr_attendance_day/models/hr_employee.py:43`): (normal + overtime hours) × 60 on days up to the period's completeness date, expected hours × 60 after it. IE reads no attendance intervals. Calendar breaks for bundle minutes come from the contract-aware `_employee_attendance_intervals(…, lunch=True)` (`odoo/addons/hr_contract/models/hr_employee.py:225-232`). | Proposed (spec DEC-32 Agreed) |
 | TD-61 | **Parameters through `base_time_parameter_strict`** (`_strict_get(code, date, company)`, `addons/base_time_parameter_strict/models/base_time_parameter.py:14`), created per company by a Settings action that never overwrites. IE managers edit only parameters whose code starts with `ie.`, through a record rule. | Proposed; closes v0.4 TD-OPEN-02 and payroll PTD-OPEN-01 |
-| TD-62 | **MES settings are company settings,** not dated parameters: the repeat and undo windows, the identity timeout, refresh and alert intervals. They govern capture, not pay figures (convention of v0.4 §2). | Proposed |
-| TD-63 | **Bundles of an MO marked done with a backorder** that have no credit on their last operation move to the backorder MO. | Proposed |
-| TD-64 | **Odoo work orders are left alone.** Capture never calls `button_start` or `button_finish`. The MO's close finishes them with expected durations (`odoo/addons/mrp/models/mrp_production.py:2129`); IE never reads them. Lines keep `costs_hour = 0`. | Proposed (follows TD-28) |
+| TD-62 | **MES settings are company settings,** not dated parameters: the repeat and undo windows, the identity timeout, refresh and alert intervals. They govern capture, not pay figures (convention of v0.4 §2). The network allow-list is not one of them: it is server-wide (TD-66, 2026-12-12). | Agreed 2026-12-12 |
+| TD-63 | **Bundles of an MO marked done with a backorder** that have no credit on their last operation move to the backorder MO. | Agreed 2026-12-12 |
+| TD-64 | **Odoo work orders are left alone.** Capture never calls `button_start` or `button_finish`. The MO's close finishes them with expected durations (`odoo/addons/mrp/models/mrp_production.py:2129`); IE never reads them. Lines keep `costs_hour = 0`. | Agreed 2026-12-12 (follows TD-28) |
 | TD-65 | **Ramp classes on the product template** (`ie_ramp_class`), since a style is the product template and runs are per style (spec §8.1). | Proposed |
-| TD-66 | **Network allow-list in the module** (MES-16).<br>• **The setting:** a company setting lists the allowed networks (IP addresses or CIDR ranges).<br>• **Where it applies:** every `/mes` route checks the client address against it: the app's page, the service worker and the sync endpoint.<br>• **The client address:** read through the reverse proxy. `proxy_mode` is on (`/etc/odoo/odoo.conf`), nginx sends `X-Forwarded-For` (`images/odoo/nginx.conf`), and Odoo applies werkzeug's ProxyFix (`odoo/odoo/http.py:184-185, 2555`).<br>• **Hosting:** the same setting serves online and on-site hosting. An nginx rule on the same paths is optional extra protection, outside the module. | Agreed 2026-12-11 (MES-16) |
+| TD-66 | **Network allow-list in the module** (MES-16).<br>• **The setting:** one server-wide setting (`ir.config_parameter`, shown in Settings) lists the allowed networks (IP addresses or CIDR ranges). It is not per company: the address is checked before the token, so no company is known yet.<br>• **Where it applies:** the sync endpoint only. The app's page and service worker hold no data and are not restricted, which also keeps them out of nginx's cached static-file rule (`location ~* \.(…\|js\|…)$` in `images/odoo/nginx.conf`, which sends no `X-Forwarded-Host`).<br>• **The client address:** read through the reverse proxy.<br>&nbsp;&nbsp;– Cloudflare sits in front for part of the traffic (about 45% of client addresses on test, 2026-12-12). nginx restores the client address from `CF-Connecting-IP` for requests from Cloudflare's ranges (`real_ip_header`, `set_real_ip_from`). Peter applied this on test and production on 2026-12-12.<br>&nbsp;&nbsp;– nginx then sends `X-Forwarded-Host` and `X-Forwarded-For`. With `proxy_mode` on, Odoo applies werkzeug's ProxyFix with `x_for=1` (`odoo/odoo/http.py:184-185, 2555`). It reads only the last `X-Forwarded-For` entry, the one nginx appended, so a forged header is ignored.<br>• **Hosting:** the same setting serves online and on-site hosting. | Agreed 2026-12-11 (MES-16); revised 2026-12-12 (sync endpoint only, server-wide, Cloudflare) |
 | TD-67 | **Limits and refusal logging** (MES-17, MES-19).<br>• At most `[P 500]` events per sync.<br>• Every refusal is written to the server log with address and reason: outside the allow-list, unknown or revoked token, inactive terminal, oversized batch.<br>• When the terminal is known, the refusal is also counted on its register entry. | Agreed 2026-12-11 |
+| TD-68 | **The MES supervisor group** (MES-21).<br>• **Group and category:** `mes_capture.group_mes_supervisor`, *Supervisor*, in its own category *Shop Floor*, whose parent is `base.module_category_manufacturing`. The user form shows it under Manufacturing as its own selection, and MRP's User/Administrator selection stays intact. A group added to MRP's own category outside its implication chain would turn that category into checkboxes (`odoo/odoo/addons/base/models/res_users.py:1843-1858`).<br>• **Implications:** it implies `base.group_user` only. `mrp.group_mrp_manager` implies it.<br>• **Access:** the module grants it read access to `mrp.production`, `mrp.bom`, `mrp.routing.workcenter` and `mrp.workcenter`. MES has its own menu.<br>• **The MO on screen:** the bundle form shows the MO's product, quantity and state, and does not open the MO form, which reads stock moves (`stock.move` is readable only by Inventory users).<br>• **Why not MRP User:** `mrp.group_mrp_user` implies `stock.group_stock_user` (`odoo/addons/mrp/security/mrp_security.xml:12`), and all 10 internal users hold it (2026-12-12). | Agreed 2026-12-12 (MES-21) |
+| TD-69 | **IE master data in timeSSD's structure** (spec DEC-38, restoring fit-gap FG-16 to FG-19).<br>• **`ie.machine.type`:** code, name, purpose, complexity, `skill_evaluated` (stored compute from complexity, editable).<br>• **`ie.family.machine_type_id`:** required. The family's `skill_evaluated` follows its machine type. A method's machine type is its family's (related).<br>• **`ie.product.type`:** code, name. `product.template.ie_product_type_id` names the style's product type, as `ie_ramp_class` sits on the template (TD-65).<br>• **Sections:** `mes.section`, owned by `mes_capture`, named on BoM operations (MES-22). IE reads them for reports and may extend the model when line engineering returns.<br>• **No machine principles** (TD-38 stays superseded) and **no precedence builder** (FG-20, deferred). | Agreed 2026-12-12 (DEC-38) |
 
 ### 0.2 Review of v0.4's decisions (spec OPEN-16)
 
@@ -88,15 +90,27 @@
 | TD-51 | Parameter dates | Still Proposed (spec DEC-21a) |
 | TD-52 | Conversion cost before `ie_valuation` | Kept; the hand-over is deferred with valuation |
 
+### 0.3 Fit-gap decisions on master data (agreed 2026-10-20)
+
+Version 1.0 first dropped these through the design review's summary, without a decision. Their status since 2026-12-12 (spec DEC-38):
+
+| Fit-gap | Subject | In v1.0 |
+|---------|---------|---------|
+| FG-16 | Master data follows timeSSD: products, groups, machines, methods | Restored: product types and machine types in `ie_base`; groups as `mes.section` in `mes_capture` (TD-69) |
+| FG-17 | A family's methods share one machine type | Restored (TD-69) |
+| FG-18 | The skill-evaluated switch sits on the machine type, defaulting from complexity | Restored; the family follows its machine type (TD-69) |
+| FG-19 | Product type from the style | Restored, on the product template (TD-69) |
+| FG-20 | Default precedence from sections | Deferred with line engineering |
+
 ---
 
 ## 1. Modules, dependencies and build order
 
 | # | Module | Holds | Depends on |
 |---|--------|-------|------------|
-| 1 | `mes_capture` | Bundles and tickets, terminals and their tokens, scans, credits, judging, the review list, the sync endpoint with its network and token checks, MES groups and settings | `mrp`, `hr` |
+| 1 | `mes_capture` | Bundles, sections and tickets, terminals and their tokens, scans, credits, judging, the review list, the sync endpoint with its network and token checks, the supervisor group and settings | `mrp` (step 1), `hr` (step 2) |
 | 2 | `mes_terminal` | The PWA at `/mes`: shell, service worker, local queue, reference set, scanner input, feedback, undo, setup | `mes_capture` |
-| 3 | `ie_base` | Families, methods, SAM versions; IE fields on BoM operations, product templates, work centres and credits; credit enrichment; production runs; periods and the close framework; parameters; IE groups | `mes_capture`, `base_time_parameter_strict` |
+| 3 | `ie_base` | Machine types, families, methods, SAM versions, product types; IE fields on BoM operations, product templates, work centres and credits; credit enrichment; production runs; periods and the close framework; parameters; IE groups | `mes_capture`, `base_time_parameter_strict` |
 | 4 | `ie_time` | Off-standard codes and grants; completeness date; bundle minutes; worker-days with paid, granted and net minutes, earned minutes, family shares and idle time | `ie_base`, `hr_attendance_day` |
 | 5 | `ie_quality` | Defects and repairs; deductions and repair credits on worker-days | `ie_time`, `qms_catalog`, `quality_control_oca` |
 | 6 | `ie_skill` | Skill evaluation, qualifications and their confirmation, grades, the monthly record (skill part), the close's skill step | `ie_quality` |
@@ -132,7 +146,7 @@ Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is
 | Quantities | The *Product Unit of Measure* precision. |
 | Datetimes | UTC, as Odoo stores them. |
 | Local dates | Stored `Date` fields in the timezone of the company's working calendar (`company.resource_calendar_id.tz`, Asia/Ho_Chi_Minh on the instance). Every grouping by day or period uses them. |
-| Company | Business records carry `company_id`. Master data (families, methods, SAM versions, codes) is shared. |
+| Company | Business records carry `company_id`. Master data (machine types, families, methods, SAM versions, product types, sections, codes) is shared. |
 | Writes by the system | Builders, jobs and the judging code run with elevated rights; user actions run as the user. |
 | Settings and parameters | Values that pay or skill figures use are dated parameters (TD-61). Values that govern capture or data entry are company settings (TD-62). |
 | Chatter | Models with a chatter are created with `mail_create_nolog` (`odoo/addons/mail/models/mail_thread.py:315`), so creation writes no message. |
@@ -145,34 +159,37 @@ Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is
 
 ### 3.1 Groups and access
 
-| Group | Implies | Who | Holds |
-|-------|---------|-----|-------|
-| `mes_capture.group_mes_supervisor` | `mrp.group_mrp_user` | Production managers, line leaders with Odoo users | The review list, credits set or moved by hand, the terminal register and terminal tokens |
-
+**The supervisor group** (TD-68, MES-21): `mes_capture.group_mes_supervisor`, *Supervisor*, in its own category *Shop Floor* under Manufacturing.
+- It implies `base.group_user` only, and `mrp.group_mrp_manager` implies it.
+- It reads MOs, BoMs, operations and work centres through read access the module adds, and holds no MO editing or stock rights.
+- **Who:** MRP administrators automatically; line leaders and production managers by hand.
 - **Planners** use core's `mrp.group_mrp_user`: bundles, tickets, generation.
 - **Terminals are not users.** They hold a token (TD-56) that only the sync endpoint accepts; MES has no terminal group.
 
 | Model | MRP user | Supervisor | MRP manager |
 |-------|----------|------------|-------------|
-| `mes.bundle` | read, write, create | as MRP user | all |
-| `mes.terminal` | read (no token fields) | read, write, create | all |
+| `mes.bundle` | read, write, create | read, write, create | all |
+| `mes.section` | read | read | all |
+| `mes.terminal` | — | read, write, create (token fields: system administrators only) | all |
 | `mes.scan` | read | read | read |
-| `mes.credit` | read | read, write, create | read, write |
+| `mes.credit` | read | read, write, create | read, write, create (as supervisor) |
 | `mes.review` | read | read, write | read, write |
 
+- **Company rules** limit bundles, terminals, scans, credits and review items to the user's companies. Sections are shared master data.
 - **Credits are written** only by the judging code and by supervisors' actions (§3.9). Their fields are read-only in views.
 - **Nobody deletes** scans or credits; undone and superseded credits are archived (§3.6).
+- **Two-factor login** is enforced for all employees through core's `auth_totp_mail_enforce` (MES-20, setup §15).
 
 ### 3.2 `mes.bundle`
 `_inherit = ["mail.thread"]`.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `name` | Char | Computed and stored: `<MO name>-<number, 2 digits>`, e.g. `WH/MO/00412-03` |
+| `name` | Char | Set once at creation: `<MO name>-<number, 2 digits>`, e.g. `WH/MO/00412-03`. Never recomputed: a backorder renames its MO (`odoo/addons/mrp/models/mrp_production.py:1918-1919`) and printed tickets must keep matching |
 | `production_id` | Many2one `mrp.production` | Required, index, `ondelete='restrict'` |
 | `number` | Integer | Within the MO. Unique `(production_id, number)` |
 | `product_id`, `product_tmpl_id` | Many2one | Related from the MO, stored. `product_tmpl_id` is the style |
-| `qty` | Float | Required, > 0. Refused on write once the ticket is printed or a credit exists |
+| `qty` | Float | Required, > 0. Refused on write once the ticket is printed (step 1) or a credit exists (step 2) |
 | `shade` | Char | Advisory |
 | `line_id` | Many2one `mrp.workcenter` | Required. Default: the MO's last bundle line, else empty |
 | `state` | Selection | `open` / `cancelled` |
@@ -182,26 +199,30 @@ Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is
 | `company_id` | Many2one | Related from the MO, stored |
 
 **Rules:**
-- **Operations** are the MO's BoM operations: `production_id.bom_id.operation_ids`, ordered by `sequence`. The last operation is the highest sequence.
+- **Operations** are the MO's BoM operations that apply to its variant: `_skip_operation_line(product)` false (`odoo/addons/mrp/models/mrp_routing.py:167-179`), ordered by `sequence`. The last operation is the highest sequence.
 - **Generation** (`mes.bundle.generate`, transient), for one MO:
   - mode *by size*: a bundle size, default from the setting `[P 50]`, with the last bundle taking the remainder of the MO quantity not yet bundled;
   - mode *list*: quantities typed per bundle;
   - shade and line for all; numbering continues after the MO's highest number.
   - The difference between the bundled total and the MO quantity is shown, not refused.
+  - Only for MOs in state `confirmed`, `progress` or `to_close` with at least one operation.
 - **Cancelling** needs a reason. A bundle with an active credit cannot be cancelled until its credits are moved or removed (§3.9).
 - **MO hooks** (by inheritance, calling super first):
-  - `action_cancel` (`odoo/addons/mrp/models/mrp_production.py:1748`) cancels the MO's open bundles, reason "MO cancelled";
-  - marking done with a backorder (`mrp_production.py:2126-2131`) moves open bundles without a credit on their last operation to the backorder MO (TD-63).
-- **Deleting** a bundle with any scan or credit is refused.
-- **Merging MOs** that have bundles is refused, by extending `action_merge` (`mrp_production.py:2439`).
+  - `_action_cancel` (`odoo/addons/mrp/models/mrp_production.py:1756`) cancels the open bundles of MOs that end up cancelled, reason "MO cancelled". It is used rather than `action_cancel` because cancelling stock moves cancels the MO through `_action_cancel` directly (`odoo/addons/mrp/models/stock_move.py:617-622`); a flexible-BoM MO may end up done instead (`mrp_production.py:1795`);
+  - marking done with a backorder: `button_mark_done` sets a context key, and `_split_productions` (`mrp_production.py:1878`) moves the original's open bundles without a credit on their last operation to the backorder that follows it (TD-63). Without the key (split wizard, subcontracting) nothing moves.
+- **Deleting** a printed bundle, or one with any scan or credit, is refused; it is cancelled instead.
+- **Splitting and merging MOs** that have open bundles is refused, in `_pre_action_split_merge_hook` (`mrp_production.py:2794`), which both `action_split` and `action_merge` call.
+- **Code-level specification:** `docs/modules/mes_capture.md`.
 
-### 3.3 Tickets and codes
-- **Report:** `mes_capture.action_report_bundle_ticket`, QWeb PDF on `mes.bundle`, one ticket per bundle.
-  - Header: style and variant, MO, bundle number, quantity, shade, line.
-  - Then one coupon per operation in sequence, showing the operation's sequence and name, large; the bundle number and quantity; and the barcode.
-- **Barcode:** Code 128 through `/report/barcode/Code128/<value>` (`odoo/addons/web/controllers/report.py:56-59`). The value is `M<bundle id>-<operation id>` (TD-57).
-- **Paper format:** the report's own format, editable in Odoo (TD-OPEN-11).
-- **Printing** sets `printed_at` once. Reprints show the same codes.
+### 3.3 Sections, tickets and codes
+- **Sections** (MES-22, TD-69): `mes.section` (code, name, sequence, active), shaped like timeSSD's Group, shared master data. `mrp.routing.workcenter.mes_section_id` names an operation's section. Not related to `qms.object.part`: aligned by codes only (FG-26). Details: `Bundle Tickets — Design Note v0.1.md` §4–5.
+- **Report:** `mes_capture.action_report_bundle_ticket`, QWeb PDF on `mes.bundle`.
+  - **One ticket per section:** in the order of each section's first operation; operations without a section form one ticket titled with the style.
+  - **Header:** bundle name and size, largest; section and "*n* of *N*"; style, quantity, shade, line, MO.
+  - **Coupons:** the operation's number in the whole OB and its name, large; the bundle name and quantity; the barcode; the code in plain text.
+- **Barcode:** the QWeb `barcode` widget, which embeds the image (`odoo/odoo/addons/base/models/ir_qweb_fields.py:741-781`), so the PDF renderer fetches nothing over HTTP. The value is `M<bundle id>-<operation id>` (TD-57); the symbology is the company setting `mes_coupon_symbology`, Code 128 or QR (MES-23).
+- **Paper format:** the report's own format, editable in Odoo (TD-OPEN-11, decided by the pilot).
+- **Printing** sets `printed_at` once. Reprints show the same codes. Cancelled bundles are not printed.
 - **Badges:** core's employee *Badge ID* and *Print Badge* report (`odoo/addons/hr/models/hr_employee.py:145, 625-627`; `odoo/addons/hr/report/hr_employee_badge.xml`).
 
 ### 3.4 `mes.terminal`
@@ -211,11 +232,12 @@ Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is
 | `name` | Char | e.g. "Line 3 – station 12" |
 | `mode` | Selection | `dedicated` / `shared` |
 | `line_id` | Many2one `mrp.workcenter` | Default line, for display |
-| `token_index` | Char, index | The token's first 8 characters, for look-up |
-| `token_hash` | Char | SHA-256 of the token. Never shown; readable by supervisors' code only (`groups`) |
+| `token_index` | Char, index | The token's first 8 characters, for look-up. `groups="base.group_system"` |
+| `token_hash` | Char | SHA-256 of the token. Never shown; `groups="base.group_system"`, written with elevated rights after an access check |
+| `has_token` | Boolean | Stored, written with the token fields; for display and filters |
 | `token_set_at`, `token_set_by` | Datetime, Many2one `res.users` | |
 | `active` | Boolean | |
-| `last_sync_at`, `queued_count`, `app_version` | Datetime, Integer, Char | From each sync (§3.10) |
+| `last_sync_at`, `queued_count`, `app_version` | Datetime, Integer, Char | From each sync (§3.10); added in step 2 |
 | `stale` | Boolean, non-stored | No sync for `[P 60 min]` during the company calendar's working hours |
 | `last_ip` | Char | Address of the last accepted sync |
 | `refused_count`, `last_refused_at`, `last_refused_reason` | Integer, Datetime, Char | Refusals of requests carrying this terminal's token (TD-67) |
@@ -224,7 +246,8 @@ Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is
 **Terminal token** (supervisor actions, TD-56):
 - **New token:**
   - It generates a random token (`secrets.token_urlsafe(32)`) and stores only `token_index` and `token_hash`, replacing any earlier token at once.
-  - It shows the token once, as a setup QR holding the server URL, the terminal's ID and the token. It is never shown again.
+  - It shows the token once, as a setup QR holding the server URL, the terminal's ID and the token. It is never shown again. The QR is drawn in Python (`ir.actions.report.barcode`), never through the `/report/barcode` URL, which would put the token in the request logs.
+  - Issuing and revoking post a message in the terminal's chatter.
 - **Revoke** empties `token_index` and `token_hash`.
 - **Look-up:** the endpoint finds the terminal by `token_index` and compares the hash with `hmac.compare_digest`. An archived terminal is refused.
 
@@ -329,12 +352,12 @@ In the back office, on the review list or the bundle:
 - **Manual transfer upload** (MES-14, low priority): a file of events is passed to `_mes_receive`, for a terminal chosen on upload.
 
 ### 3.10 The sync endpoint
-- **Route:** `POST /mes/api/sync`, `type='json'`, `auth='public'`. It checks, in this order:
-  1. the client address against the allow-list (TD-66);
+- **Route:** `POST /mes/api/sync`, our own JSON route with `auth='public'`: not Odoo's general JSON-RPC API (`/jsonrpc`, `/web/dataset/call_kw`), which needs a user. It checks, in this order:
+  1. the client address against the server-wide allow-list (TD-66);
   2. the `Authorization: Bearer` token against an active terminal (TD-56);
   3. the batch size (TD-67).
 
-  It refuses with no data on the first failure and logs it. Otherwise it delegates to `mes.terminal._mes_sync(terminal, params)` with elevated rights.
+  It refuses with no data on the first failure and logs it. A refusal is returned as a plain result (e.g. `{"refused": "not_authorised"}`), never raised: on a `type='json'` route Odoo turns any exception into a reply carrying the traceback (`odoo/odoo/http.py:432-442, 2397-2412`). Otherwise it delegates to `mes.terminal._mes_sync(terminal, params)` with elevated rights.
 - **The terminal** is the one the token belongs to. Any terminal ID in the payload is ignored.
 - **Parameters:** `app_version`, `queued_count`, `events` (see below), `reference_hash`.
 - **Each event carries** `uuid`, `type`, `badge`, `coupon`, `device_time`, `clock_offset_ms`, `clock_verified`, and `undo_uuid` for an undo.
@@ -352,29 +375,32 @@ In the back office, on the review list or the bundle:
 - **Operations:** `{bom id: [[operation id, sequence, name], …]}` for those bundles' BoMs.
 - **Size:** a few hundred rows, rebuilt on request and compared by hash.
 
-### 3.12 Company settings (TD-62)
-On `res.company`, shown in *Settings → Manufacturing → MES*:
+### 3.12 Settings (TD-62, TD-66)
+**Company settings** on `res.company`, shown in *Settings → Manufacturing → Shop Floor*:
 
 | Setting | Default |
 |---------|---------|
 | `mes_bundle_size` | 50 |
+| `mes_coupon_symbology` | `Code128` (or `QR`, MES-23) |
 | `mes_repeat_window_s` | 30 |
 | `mes_undo_window_s` | 60 |
 | `mes_identity_timeout_min` | 120 |
+| `mes_shared_identity_s` | 30 |
 | `mes_refresh_min` | 5 |
 | `mes_queue_warn_min` | 240 |
 | `mes_stale_min` | 60 |
-| `mes_allowed_networks` | empty: comma-separated IP addresses or CIDR ranges (TD-66). While empty, the terminal register shows a warning that the app is open to any network |
 | `mes_max_events` | 500 |
+
+**Server-wide:** the allowed networks, `ir.config_parameter` `mes_capture.allowed_networks`: comma-separated IP addresses or CIDR ranges (TD-66). While empty, the terminal register shows a warning that terminals can sync from anywhere.
 
 ---
 
 ## 4. `mes_terminal`
 
 ### 4.1 The app
-- **The shell:** `GET /mes` (`auth='public'`) serves the shell page, to allowed networks only (TD-66). It contains no data, so it can be installed and opened offline.
+- **The shell:** `GET /mes` (`auth='public'`) serves the shell page. It holds no data, so it is not restricted by the allow-list (TD-66 revised); without a token it can do nothing. It can be installed and opened offline.
 - **HTTPS only:** browsers allow service workers only on secure sites, so on-site hosting needs a certificate too.
-- **The service worker:** `GET /mes/sw.js` serves it with scope `/mes/`, also to allowed networks only. The scripts, styles and sounds are static files of the module.
+- **The service worker:** served by a route without a file extension (e.g. `GET /mes/sw`) with scope `/mes/`. The nginx rule `location ~* \.(…js|css|…|ogg)$` caches such files publicly for 60 minutes with a 30-day expiry (`images/odoo/nginx.conf`), which suits neither a service worker nor app updates; the module's scripts, styles and sounds are served the same way, by routes.
 - **Plain JavaScript,** with no dependency on Odoo's web client, so it stays small and works offline on modest devices (TD-OPEN-10).
 - **Storage:** IndexedDB stores for the queue, the reference set and the device settings: terminal ID, token, mode, current identity, clock offset. The device is locked to the app (MES-18), which keeps the stored token out of reach.
 
@@ -413,18 +439,30 @@ Category "Industrial Engineering".
 |-------|---------|-------|
 | `ie_base.group_ie_user` | `base.group_user` | Read IE data, the monthly records included. Payroll officers get it. |
 | `ie_base.group_ie_line_leader` | User | Off-standard grants within the leader limit (§6.1) |
-| `ie_base.group_ie_engineer` | User | Master data, SAM versions, ramp classes and run overrides, qualification decisions (§8.3) |
+| `ie_base.group_ie_engineer` | User | Master data (machine types, families, methods, product types; sections through `mes_capture`'s access), SAM versions, ramp classes and run overrides, qualification decisions (§8.3) |
 | `ie_base.group_ie_manager` | Engineer, Line leader | Periods and the close, IE parameters, grants without limit, dismissing |
 
-### 5.2 Master data
+### 5.2 Master data (TD-69)
+
+**`ie.machine.type`** (shaped like timeSSD's Machine)
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `code` | Char | unique, e.g. `LOCK1` |
+| `name` | Char | translate |
+| `purpose` | Char | optional, e.g. "Sewing machine", "Pressing" |
+| `complexity` | Selection | `automat` / `semiautomat` / `mechanic` / `manual` |
+| `skill_evaluated` | Boolean | stored compute from `complexity` (True for `mechanic` and `manual`), `readonly=False`: the IE can override it (DEC-12) |
+| `active` | Boolean | |
 
 **`ie.family`**
 
 | Field | Type | Notes |
 |-------|------|-------|
 | `name` | Char | translate |
+| `machine_type_id` | Many2one `ie.machine.type` | required (FG-17) |
 | `grade` | Selection | `A` / `B` / `C`, required |
-| `skill_evaluated` | Boolean | default True |
+| `skill_evaluated` | Boolean | related `machine_type_id.skill_evaluated` |
 | `active` | Boolean | |
 
 **`ie.method`**: the library operation.
@@ -434,9 +472,18 @@ Category "Industrial Engineering".
 | `code` | Char | unique: the library operation code |
 | `name` | Char | translate |
 | `family_id` | Many2one `ie.family` | required |
+| `machine_type_id` | Many2one | related `family_id.machine_type_id`, stored |
 | `tst`, `allowance` | Float | optional, for reference |
 | `sam_version_ids` | One2many `ie.sam.version` | |
 | `sam` | Float | non-stored: the version in force today |
+| `active` | Boolean | |
+
+**`ie.product.type`** (shaped like timeSSD's Product)
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `code` | Char | unique, e.g. `SHR` |
+| `name` | Char | translate |
 | `active` | Boolean | |
 
 **`ie.sam.version`**
@@ -457,9 +504,11 @@ Category "Industrial Engineering".
 | Model | Field | Type | Notes |
 |-------|-------|------|-------|
 | `mrp.routing.workcenter` | `ie_method_id` | Many2one `ie.method` | The OB operation's method. Choosing it fills `name` when empty |
-| `mrp.routing.workcenter` | `ie_family_id` | related | display |
+| `mrp.routing.workcenter` | `ie_family_id` | related | display. The operation's section is `mes_section_id`, from `mes_capture` (§3.3) |
 | `mrp.bom` | `ie_garment_sam` | Float, non-stored | Σ the current SAM of its operations with a method |
 | `product.template` | `ie_ramp_class` | Selection `R0`–`R3` | The style's class (TD-65); empty = the default class |
+| `product.template` | `ie_product_type_id` | Many2one `ie.product.type` | The style's product type (TD-69) |
+| `mrp.routing.workcenter` | `ie_machine_type_id` | related | display, from the method's family |
 | `mrp.workcenter` | `ie_is_line` | Boolean | Marks a sewing line, for reports and domains |
 | `mrp.workcenter` | `ie_config_warning` | Char, non-stored | Set when a line has `costs_hour ≠ 0` (TD-64); shown as a banner |
 
@@ -901,21 +950,21 @@ Lists, pivots and graphs on stored fields; Excel through the views' export.
 |-------|-----|----|
 | Terminal (device token, no Odoo user) | The sync endpoint only, from allowed networks | — |
 | MRP user (planner) | Bundles, tickets; read credits and the review list | — |
-| MES supervisor | Review list, credits by hand and moves, terminals and their tokens | — |
+| MES supervisor (*Shop Floor: Supervisor*, TD-68) | Review list, credits by hand and moves, terminals and their tokens; reads MOs without editing them | — |
 | IE user (incl. payroll officers) | — | Read everything in IE |
 | IE line leader | — | Grants within the limit; repairs |
 | IE engineer | — | Master data, SAM, ramp classes and overrides, qualification decisions |
 | IE manager | — | All of the above; grants without limit; periods and the close; IE parameters |
 | QC user | — | Defects and repairs |
-| MRP manager | Read and write credits | Grants without limit (with the line-leader group) |
+| MRP manager | Everything a supervisor can (implied); sections | Grants without limit (with the line-leader group) |
 
 **Network and devices** (MES specification §9.2):
-- Every `/mes` route answers only allowed networks (TD-66).
+- The sync endpoint answers only allowed networks (TD-66); behind Cloudflare, nginx restores the client address from `CF-Connecting-IP` (applied on test and production 2026-12-12).
 - Terminals hold a token that opens nothing but the sync endpoint (TD-56).
 - Devices are company-owned and locked to the app (MES-18).
 - Refusals are logged and counted (TD-67).
 
-**Back-office accounts:** two-factor login (core's `auth_totp`) for MES supervisors and IE managers is recommended (MES-20, Proposed).
+**Back-office accounts:** two-factor login for all employees, enforced by core's `auth_totp_mail_enforce` with the policy *Employees only* (MES-20, agreed 2026-12-12).
 
 **Open (v0.4 TD-OPEN-08):** every IE user reads every worker's monthly record. Narrowing line leaders to their own line's workers waits until it is asked for.
 
@@ -968,7 +1017,7 @@ Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
 ### 14.3 Outside the test runner
 - **Routes:** `curl` against `/mes` and `/mes/api/sync`:
   - a valid token from an allowed address, with duplicates, an undo and a conflicting batch;
-  - refusals: a wrong token, a revoked token, an archived terminal, an oversized batch, a request from an address outside the allow-list (by sending a forwarded address from outside the list through the proxy).
+  - refusals: a wrong token, a revoked token, an archived terminal, an oversized batch, a request from an address outside the allow-list. For the last, set the list to exclude the tester's own address: a forged `X-Forwarded-For` cannot produce it, since nginx appends the real address and ProxyFix reads only the last entry (`odoo/odoo/http.py:185`).
 - **The PWA** is checked by hand on a dedicated and a shared device:
   - scanning online and offline;
   - a day's queue synced at once;
@@ -983,14 +1032,17 @@ Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
 ## 15. Setup before shadow mode
 Data and configuration, not design:
 - **Badges:** a Badge ID and printed card for every worker who scans; none exist today.
+- **Accounts:** install `auth_totp_mail_enforce` and enforce two-factor login for employees (MES-20); outgoing mail must work, since users without an authenticator app get codes by email.
+- **Scanners:** 2D imagers are recommended: they read Code 128 and QR coupons and the setup QR (Bundle Tickets note §8.3).
+- **Tickets:** the pilot of the Bundle Tickets note §9 settles media, printer, layout and symbology.
 - **Devices and users:**
   - company-owned devices locked to the app (kiosk or screen pinning), each with a register entry and a token;
-  - the factory's fixed public IP in `mes_allowed_networks`;
+  - the factory's fixed public IP in the server-wide allowed networks;
   - Odoo users for the line leaders and supervisors who grant time or work the review list, with two-factor login if MES-20 is agreed.
 - **Optional, outside the module:** an nginx rule limiting `/mes` to the factory address, and a request-rate limit like the one on `/web/login`.
 - **Master data:**
-  - families with grades and flags; methods with SAM versions;
-  - BoM operations pointing to methods;
+  - machine types; families on their machine types, with grades; methods with SAM versions; product types on styles;
+  - sections; BoM operations pointing to methods and naming their sections;
   - ramp classes on styles;
   - `ie_is_line` on sewing lines, with `costs_hour = 0` (TD-64).
 - **Parameters:** IE parameters created for the garment company (§5.5), with `ie.mode` = shadow.
@@ -1021,7 +1073,8 @@ Data and configuration, not design:
 | TD-OPEN-10 | PWA implementation details (plain JavaScript, local storage layout, sounds): settled in `mes_terminal`'s module doc. |
 | TD-OPEN-11 | Ticket paper format and printer (MES OPEN-M3). |
 | TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16). |
-| TD-OPEN-13 | All of §0.1 is Proposed. DEC-21a (parameter dates) is still Proposed in the spec. |
+| TD-OPEN-13 | Still Proposed: TD-54, TD-55, TD-58 to TD-61, TD-65, each to be settled in the module doc of the module it concerns. TD-53, 57, 62, 63 and 64 were agreed on 2026-12-12. DEC-21a (parameter dates) is still Proposed in the spec. |
+| TD-OPEN-14 | For `mes_capture` step 2: what cancelling an MO does to bundles that already hold credits (spec §4.1 "a cancelled bundle earns nothing" against refusing to cancel a credited bundle), and whether the reference set includes bundles of done MOs, whose late scans are valid. |
 
 ### 17.2 Flags of the spec and the MES specification
 
@@ -1036,7 +1089,7 @@ Data and configuration, not design:
 | FLAG-TECH-21 Defect limit | §7.1 |
 | FLAG-TECH-22 Payroll read | §9.4 |
 | FLAG-TECH-23 Grant limits | §6.1 |
-| FLAG-TECH-M1 MO split, merge, quantity change | §3.2: cancel, backorder (TD-63). Merging MOs that have bundles is refused, by extending `action_merge` (`odoo/addons/mrp/models/mrp_production.py:2439`). A change of MO quantity is free: bundle quantities stand on their own |
+| FLAG-TECH-M1 MO split, merge, quantity change | §3.2: cancel, backorder (TD-63). Splitting and merging MOs that have open bundles are refused (`_pre_action_split_merge_hook`). A change of MO quantity is free: bundle quantities stand on their own |
 | FLAG-TECH-M2 Code formats | §3.3, TD-57 |
 | FLAG-TECH-M3 PWA | §4 |
 | FLAG-TECH-M4 Endpoints | §3.10 |
@@ -1053,3 +1106,6 @@ Data and configuration, not design:
 | 0.1–0.4 | 2026-10-21 to 2026-11-06 | See `Archive/IE_Technical_Design_v0.4.md`. |
 | 1.0 | 2026-12-11 | Rewritten for spec v1.1 and the MES specification v0.1.<br>• **Modules:** seven, in one dependency chain, with a build order and readiness per step.<br>• **MES:** bundles under the MO, tickets with Code 128 coupons, terminals with persistent keys on bearer routes, the scan journal, credits, order-independent judging, the review list, the sync endpoint and reference set, company settings, and the PWA.<br>• **IE:** master data without machine classes; IE fields on credits with booking dates; runs with the class on the style; grants with limits by role; bundle minutes from start and finish scans; worker-days with paid minutes from `hr_attendance_day`; defects and repairs; skill evaluation, qualifications with IE confirmation, and grades; leeway, θ per day and excess; the monthly record; the payroll read.<br>• **Also:** close, reports, security, schedule, volumes, test strategy, setup, effects on payroll.<br>• **v0.4 reviewed** decision by decision (§0.2). TD-53 to TD-65 proposed. |
 | 1.0 | 2026-12-11 (security) | **Security, with the MES specification §9.2.** TD-56 rewritten: per-terminal MES tokens instead of Odoo API keys, since a global API key also opens Odoo's general external API. New TD-66 (network allow-list in the module, behind the reverse proxy) and TD-67 (limits and refusal logging). Terminal group and users removed (§3.1). Token fields and actions on the register (§3.4); endpoint checks (§3.10); settings (§3.12); app shell, HTTPS and refusals (§4); security summary (§12); route tests (§14.3); setup (§15). |
+| 1.0 | 2026-12-12 (security review) | **Decisions agreed by Peter:**<br>• TD-66 revised: the allow-list covers the sync endpoint only, as one server-wide setting, with nginx restoring the client address behind Cloudflare;<br>• TD-62 notes the allow-list is not a company setting;<br>• new TD-68: the *Shop Floor: Supervisor* group;<br>• MES-20 (two-factor login for all employees) agreed in the MES specification.<br>Decision rows only: §3.1, §3.10, §3.12, §4.1, §12 and §14.3 still have the earlier wording; the `mes_capture` module doc applies the decisions. |
+| 1.0 | 2026-12-12 (master data, body) | **TD-69:** machine types, each family on one machine type, the skill-evaluated default, product types, sections from `mes_capture` (spec DEC-38). New §0.3 records fit-gap FG-16 to FG-20. **Body brought in line** with the decisions of 2026-12-12: groups (§3.1), bundle rules from the code reading (§3.2), sections and tickets per section with the symbology setting (§3.3, MES-22, MES-23), token fields (§3.4), the endpoint's refusals and its difference from Odoo's JSON-RPC (§3.10), settings (§3.12), the unrestricted shell and the service worker's route (§4.1), master data (§1, §5.1–5.3), security summary (§12), route tests (§14.3), setup (§15), open items TD-OPEN-13 and 14 (§17). |
+| 1.0 | 2026-12-12 (agreements) | TD-53, TD-57, TD-62, TD-63 and TD-64 agreed by Peter, as recommended in the `mes_capture` module doc. TD-OPEN-13 updated. |

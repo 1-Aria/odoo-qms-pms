@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_terminal_view_list" model="ir.ui.view">
+        <field name="name">mes.terminal.list</field>
+        <field name="model">mes.terminal</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="mode"/>
+                <field name="line_id"/>
+                <field name="has_token" widget="boolean" string="Token"/>
+                <field name="token_set_at" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mes_terminal_view_form" model="ir.ui.view">
+        <field name="name">mes.terminal.form</field>
+        <field name="model">mes.terminal</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_new_token" type="object" string="New Token" class="btn-primary" invisible="not active"
+                            confirm="The device must be set up again with the new code, and the current token stops working at once. Continue?"/>
+                    <button name="action_revoke_token" type="object" string="Revoke Token" invisible="not has_token"
+                            confirm="The device stops syncing at once. Continue?"/>
+                </header>
+                <sheet>
+                    <field name="network_open" invisible="1"/>
+                    <div class="alert alert-warning" role="alert" invisible="not network_open">
+                        No allowed networks are set (Settings → Manufacturing → Shop Floor): terminals can sync from anywhere.
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="e.g. Line 3 – station 12"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="mode"/>
+                            <field name="line_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group string="Token">
+                            <field name="has_token"/>
+                            <field name="token_set_at"/>
+                            <field name="token_set_by"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="mes_terminal_view_search" model="ir.ui.view">
+        <field name="name">mes.terminal.search</field>
+        <field name="model">mes.terminal</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="line_id"/>
+                <filter name="no_token" string="Without Token" domain="[('has_token', '=', False)]"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_mode" string="Mode" context="{'group_by': 'mode'}"/>
+                    <filter name="group_line" string="Default Line" context="{'group_by': 'line_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mes_terminal" model="ir.actions.act_window">
+        <field name="name">Terminals</field>
+        <field name="res_model">mes.terminal</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No terminals yet</p>
+            <p>Register each scanning device, then issue its token with New Token and scan the setup code on the device.</p>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <template id="report_bundle_ticket">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="bundle">
+                <t t-call="web.basic_layout">
+                    <t t-set="barcode_options"
+                       t-value="{'widget': 'barcode', 'symbology': 'QR', 'width': 240, 'height': 240, 'img_style': 'width:16mm;height:16mm;'} if bundle.company_id.mes_coupon_symbology == 'QR' else {'widget': 'barcode', 'symbology': 'Code128', 'width': 600, 'height': 120, 'quiet': 1, 'img_style': 'width:62mm;height:12mm;'}"/>
+                    <t t-set="variant" t-value="', '.join(bundle.product_id.product_template_attribute_value_ids.mapped('name'))"/>
+                    <t t-set="qty" t-value="'%g' % bundle.qty"/>
+                    <div class="page">
+                        <t t-foreach="bundle._mes_tickets()" t-as="ticket">
+                            <div style="border: 1px dashed #000; padding: 3mm; margin-bottom: 4mm; page-break-inside: avoid;">
+                                <table style="width: 100%;">
+                                    <tr>
+                                        <td style="width: 55%; vertical-align: top;">
+                                            <div style="font-size: 20pt; font-weight: bold;" t-out="bundle.name"/>
+                                            <div t-if="variant" style="font-size: 16pt; font-weight: bold;" t-out="variant"/>
+                                            <div style="font-size: 14pt;">
+                                                <strong t-out="ticket['title']"/>
+                                                <span t-out="'%s / %s' % (ticket['index'], ticket['count'])"/>
+                                            </div>
+                                        </td>
+                                        <td style="vertical-align: top; font-size: 10pt;">
+                                            <div>Style: <span t-out="bundle.product_tmpl_id.name"/></div>
+                                            <div>Quantity: <span t-out="qty"/> <span t-out="bundle.product_uom_id.name"/></div>
+                                            <div t-if="bundle.shade">Shade: <span t-out="bundle.shade"/></div>
+                                            <div>Line: <span t-out="bundle.line_id.name"/></div>
+                                            <div>MO: <span t-out="bundle.production_id.name"/></div>
+                                        </td>
+                                    </tr>
+                                </table>
+                                <table style="width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 4mm 6mm;">
+                                    <t t-foreach="range(0, len(ticket['lines']), 2)" t-as="row_start">
+                                        <t t-set="row" t-value="ticket['lines'][row_start:row_start + 2]"/>
+                                        <tr>
+                                            <t t-foreach="row" t-as="line">
+                                                <td style="width: 50%; border: 1px solid #000; padding: 4mm; vertical-align: top;">
+                                                    <div style="font-size: 14pt;">
+                                                        <strong style="font-size: 20pt;" t-out="line[0]"/>
+                                                        <span t-out="line[1].name"/>
+                                                    </div>
+                                                    <div style="font-size: 8pt;"><span t-out="bundle.name"/> · <span t-out="qty"/></div>
+                                                    <div t-out="bundle._mes_coupon(line[1])" t-options="barcode_options"/>
+                                                    <div style="font-size: 8pt;" t-out="bundle._mes_coupon(line[1])"/>
+                                                </td>
+                                            </t>
+                                            <td t-if="len(row) == 1" style="width: 50%;"/>
+                                        </tr>
+                                    </t>
+                                </table>
+                            </div>
+                        </t>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

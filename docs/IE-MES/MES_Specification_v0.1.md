@@ -15,7 +15,8 @@
 - `IE_Business_Logic_Spec_v1.1.md`. Its §4 states what IE needs from capture; this document owns how MES delivers it.
 - `IE_Framework_Rationale_v1.1.md`.
 - `IE_Research_Findings_v0.1.md` (practice in shop-floor systems).
-- The technical design (to be rewritten as v1.0), which will specify models and code.
+- `Bundle Tickets — Design Note v0.1.md`: bundles, sections, tickets, coupons, media and the pilot.
+- `IE_Technical_Design_v1.0.md` §3–4 (models and code), and the module doc `docs/modules/mes_capture.md`.
 
 **Conventions:**
 - `[P]` is a configurable parameter. `FLAG-TECH` is a technical question for the technical design.
@@ -44,11 +45,14 @@
 | MES-13 | **The reference set** holds all badged employees and all open bundles of the company, not just the terminal's line. | Agreed 2026-12-11 |
 | MES-14 | **Manual transfer:** a terminal exports its unsent scans to a file, which a supervisor uploads in the back office. The same rules apply as to a live upload. **Low priority:** automatic sync on reconnecting covers the realistic cases (§2.2), so it is built last or later. | Agreed 2026-12-11 |
 | MES-15 | **Terminals authenticate with a per-terminal MES token,** accepted only by the sync endpoint. Devices hold no Odoo user or password, and there are no terminal users. A token is issued and revoked from the terminal register. | Agreed 2026-12-11 |
-| MES-16 | **Network allow-list.** The app and its endpoint answer only requests from the networks listed in the company's MES settings: the factory's fixed public IP when Odoo is hosted online (today), the factory network when hosted on site. An empty list means no restriction, which the back office flags as unsafe for an online server. | Agreed 2026-12-11 |
+| MES-16 | **Network allow-list.** The sync endpoint answers only requests from the networks in one server-wide MES setting: the factory's fixed public IP when Odoo is hosted online (today), the factory network when hosted on site. An empty list means no restriction, which the back office flags as unsafe for an online server.<br>• **Sync endpoint only:** the app's page and service worker hold no data and are not restricted. Without a terminal token they can do nothing (MES-15).<br>• **Server-wide, not per company:** the address is checked before the token, so no company is known yet.<br>• **The real client address:** the server sits behind Cloudflare. nginx takes the client address from Cloudflare's `CF-Connecting-IP` header, only for requests from Cloudflare's addresses (`set_real_ip_from`). Peter applied this on test and production on 2026-12-12. | Agreed 2026-12-11; revised 2026-12-12 (sync endpoint only, one server-wide list) |
 | MES-17 | **Limits:** HTTPS only; at most `[P 500]` events per sync; refusals are logged. | Agreed 2026-12-11 |
 | MES-18 | **Company-owned devices,** locked to the app (kiosk mode). No personal devices. A lost or replaced device has its token revoked. | Agreed 2026-12-11 |
 | MES-19 | **Monitoring:** each terminal shows its last address, last sync and refused requests. Requests with an unknown or revoked token, or from outside the allow-list, are refused and logged. | Agreed 2026-12-11 |
-| MES-20 | **Two-factor login** (core's `auth_totp`) for users who can move credits or change IE parameters: MES supervisors and IE managers. | Proposed |
+| MES-20 | **Two-factor login for all employees** (internal users). It is enforced by core's `auth_totp_mail_enforce` with the policy *Employees only*: a user without an authenticator app gets a login code by email. This covers MES supervisors and IE managers, who can move credits or change IE parameters. Core cannot require it for one group only. | Agreed 2026-12-12 |
+| MES-21 | **MES supervisors have their own group,** *Shop Floor: Supervisor*. It sits in its own category under Manufacturing, separate from MRP's User and Administrator.<br>• **It can:** read MOs, BoMs, operations and work centres; work the review list; set, move and remove credits; manage terminals and their tokens.<br>• **It cannot:** edit MOs, or use any stock rights.<br>• **Who holds it:** MRP Administrators get it automatically; line leaders are given it by hand. Planners keep MRP User for bundles and tickets.<br>• **Why not MRP User:** MRP User implies Inventory User, and all 10 internal users hold MRP User. | Agreed 2026-12-12 |
+| MES-22 | **One ticket per section.** Each OB operation may name a section (*Collar*, *Sleeve*, *Front*, *Body* …), from one list shaped like timeSSD's Group. A bundle prints one ticket per section, each with that section's coupons and the bundle's shared number.<br>• The IE defines sections the way components move on the floor.<br>• Operations without a section go on a ticket of their own.<br>• Joining operations carry the section that continues after the join.<br>• Coupon codes do not depend on the ticket they are printed on.<br>Sections are not QMS object parts: they are aligned by codes, never coupled (FG-26). Details: `Bundle Tickets — Design Note v0.1.md` §4–5. | Agreed 2026-12-12 (part tickets; one ticket per section, same day) |
+| MES-23 | **The coupon symbology is a company setting:** Code 128 by default, QR as the alternative. The coupon's content is the same either way, and the pilot decides which to use (`Bundle Tickets — Design Note v0.1.md` §6.2, §9). | Agreed 2026-12-12 |
 
 ---
 
@@ -152,26 +156,29 @@ MES turns physical work into records IE can trust: **this worker started (and fi
 - **When:** when an MO's cut panels are bundled, the planner generates its bundles in the back office.
 - **Per bundle:** a number within the MO, a quantity, a shade (free text, advisory), and a line.
   - Quantities either follow a bundle size `[P 50]`, with the last bundle taking the remainder, or are typed per bundle from the cut.
-  - The line is the MO's planned line by default, changeable per bundle.
+  - The line is the line of the MO's last bundle by default (an MO has no line of its own), changeable per bundle.
 - **Quantity:** fixed once tickets are printed, because every credit of the bundle uses it.
 - **No check against the MO:** the bundles' total is not required to equal the MO quantity. A difference is shown, not refused.
 - **Cancelling:** a bundle can be cancelled with a reason. A bundle with credits cannot be deleted.
 - **MO events:**
   - **Cancelled MO:** its bundles are cancelled.
   - **MO done:** its bundles stay valid for late scans, and their unscanned operations go to the review list (IE spec §4.4).
-  - **Split MO:** what happens to its bundles is FLAG-TECH-M1.
+  - **MO done with a backorder:** its open bundles not yet finished move to the backorder MO (TD-63).
+  - **Split or merged MO:** refused while the MO has open bundles.
 
 ### 4.2 Tickets
-- **One ticket per bundle,** printed by the planner or the cutting room when the bundles are generated. Reprints carry the same codes.
-- **Header:** style, size and colour, MO, bundle number, quantity, shade, line.
+Details, practice and options: `Bundle Tickets — Design Note v0.1.md`.
+- **One ticket per section** (MES-22). Each OB operation may name a section (*Collar*, *Sleeve*, *Front*, *Body* …); each bundle prints one ticket per section, which travels with that component's bundle. Joining operations carry the section that continues. Operations without a section form one ticket of their own.
+- **Printed** by the planner or the cutting room when the bundles are generated. Reprints carry the same codes.
+- **Header:** the bundle number and size, largest, as the key for matching components; the section and "*n* of *N*"; style and colour, quantity, shade, line, MO.
 - **One coupon per OB operation,** in sequence. Each coupon shows:
-  - the operation's sequence and name, large;
+  - the operation's number in the whole OB and its name, large;
   - the bundle number and quantity, small;
-  - the barcode.
+  - the barcode, in Code 128 or QR by company setting (MES-23), and the code in plain text.
 - **Coupons stay on the ticket.** They are scanned in place, not torn off, because the finish scan uses the same coupon.
 - **Layout against wrong scans.** Coupons are spaced and labelled so that the neighbouring coupon is hard to scan by mistake (§5.6).
-- **Long OBs.** A 25-operation OB may need a two-part ticket (for example preparation and assembly). That is a printing choice (OPEN-M3).
-- **The coupon code** identifies the bundle and the operation, and cannot be confused with a badge (FLAG-TECH-M2).
+- **Media and printer** are settled by a pilot (OPEN-M3).
+- **The coupon code** identifies the bundle and the operation, and cannot be confused with a badge (TD-57).
 
 ### 4.3 Badges
 - **Every worker who scans** has a Badge ID and a printed badge card from core's tools.
@@ -288,6 +295,7 @@ When a scan arrives, Odoo applies the rules of IE spec §4.3. Summary:
 
 ### 8.1 Planners
 - Generate an MO's bundles; print and reprint tickets; change a bundle's line; cancel a bundle.
+- MRP administrators keep the list of sections, and the IE names each OB operation's section.
 - See an MO's bundles with their progress: operations credited out of all operations.
 
 ### 8.2 Supervisors
@@ -300,7 +308,7 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 
 ### 8.4 Terminals
 - **The register:** name, mode, default line, active, last sync, unsent scans reported, app version.
-- **Setting up a device:** a supervisor issues the terminal's token and scans the setup code into the device, once (§9.2). Issuing a new token invalidates the old one.
+- **Setting up a device:** a supervisor issues the terminal's token and scans the setup code into the device, once (§9.2), with a 2D scanner or a camera. Issuing a new token invalidates the old one.
 - **Security fields:** last address, refused requests and the time of the last refusal (§9.2).
 - **Monitoring:** during working hours, the back office lists terminals that have not synced for `[P 1 h]`.
 
@@ -314,7 +322,7 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 |------|-----|-----|
 | Terminal | A registered company device holding its terminal token. No Odoo user. | Send scan events (and undo events); read the reference set. Nothing else, and only from the allowed networks. |
 | Planner | Production planning, cutting room | Bundles and tickets |
-| Supervisor | Line leaders with Odoo users, production managers | Review list, manual credits, credit moves, manual transfer, terminal register and tokens |
+| Supervisor | The *Shop Floor: Supervisor* group (MES-21): line leaders with Odoo users, production managers; MRP administrators hold it automatically | Review list, manual credits, credit moves, manual transfer, terminal register and tokens. Reads MOs without editing them |
 | IE user | IE, payroll officers | Read bundles, scans and credits |
 
 - **Workers have no Odoo users.** They are identified by their badge at the terminal.
@@ -325,11 +333,12 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 **What must not happen:** someone outside the factory using the app, sending scans or reading data; a copied terminal credential opening anything beyond scanning; a lost device staying usable.
 
 **Who can reach the app (MES-16).**
-- The app's page (`/mes`) and its endpoint answer only requests from the networks in the company's MES settings. Everyone else gets a refusal with no data.
+- The sync endpoint answers only requests from the networks in one server-wide MES setting. Everyone else gets a refusal with no data.
+- The app's page and service worker hold no data and are not restricted: without a terminal token they can do nothing.
 - **Online hosting (today):** the list holds the factory's fixed public IP. Terminals work in the factory and nowhere else.
 - **On-site hosting:** the list holds the factory network, or stays empty if the server is reachable only inside it.
 - **An empty list** means no restriction. The terminal register shows a warning while it is empty.
-- The check uses the client's real address, which Odoo receives from the reverse proxy (`proxy_mode`, on today). An nginx restriction on the same paths can be added as extra protection; it is configuration, not part of MES.
+- The check uses the client's real address. The server sits partly behind Cloudflare: nginx restores the client address from Cloudflare's `CF-Connecting-IP` header for requests from Cloudflare's addresses, and passes it to Odoo, which reads it through the reverse proxy (`proxy_mode`). Applied on test and production on 2026-12-12.
 
 **What a terminal holds (MES-15).**
 - One token per terminal, issued by a supervisor in the register. It is shown once, as a setup code the device scans, and never again. Odoo keeps only a hash of it.
@@ -352,7 +361,7 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 - Refusals from unknown tokens or outside addresses go to the server log.
 - Supervisors review terminals with refusals, and stale terminals (§8.4).
 
-**Back-office accounts (MES-20, Proposed).** Supervisors and IE managers can move credits and change IE parameters, so their Odoo logins should use two-factor authentication (core's `auth_totp`).
+**Back-office accounts (MES-20).** Two-factor login is enforced for all employees through core's `auth_totp_mail_enforce` (*Employees only*). It covers supervisors and IE managers, who can move credits and change IE parameters.
 
 **What stays an accepted risk:** someone at a real terminal, inside the factory, scanning a colleague's badge or a photocopied ticket. One credit per coupon, the review list, the terminal recorded on every scan, and supervision on the floor cover it.
 
@@ -385,22 +394,23 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 
 | ID | Item |
 |----|------|
-| OPEN-M2 | Devices and how many: tablets or PCs with HID scanners, phones with cameras; the mix of dedicated and shared terminals per line. Setup, not design. |
-| OPEN-M3 | Ticket printing: a label printer or A4 sheets; one ticket or two parts for long OBs; who prints (planner or cutting room). |
+| OPEN-M2 | Devices and how many: likely PCs running Debian with HID scanners (2D imagers recommended), phones with cameras; the mix of dedicated and shared terminals per line. Setup, not design. |
+| OPEN-M3 | Ticket media, printer, layout and symbology: decided by the pilot of the Bundle Tickets note §9. Who prints (planner or cutting room). |
 | OPEN-M4 | Bundle quantities: a fixed size with a remainder, or typed per bundle from the cut. Both are offered (§4.1); which is the norm is practice. |
+| OPEN-M6 | What cancelling an MO does to bundles that already hold credits, and whether terminals' reference set includes bundles of done MOs (technical design TD-OPEN-14). To settle in `mes_capture` step 2. |
 | OPEN-M5 | The scanning test (viability gate V5): now a test of batch sync and throughput with `workers = 2`, since the worker no longer waits for Odoo. |
 
 ### 11.2 Technical flags
 
 | ID | Flag |
 |----|------|
-| FLAG-TECH-M1 | What happens to bundles when an MO is split, merged or its quantity changes. |
-| FLAG-TECH-M2 | Coupon and badge code formats: symbology (Code 128 or QR), content (bundle and operation IDs), telling them apart, and length for small printers. |
+| FLAG-TECH-M1 | What happens to bundles when an MO is split, merged or its quantity changes. Resolved: technical design §3.2 (backorder moves, split and merge refused, quantity free). |
+| FLAG-TECH-M2 | Coupon and badge code formats: symbology (Code 128 or QR), content (bundle and operation IDs), telling them apart, and length for small printers. Resolved: TD-57, MES-23. |
 | FLAG-TECH-M3 | The PWA: offline app shell, local storage, scanner input as keyboard events, camera scanning optional, HTTPS. |
 | FLAG-TECH-M4 | Endpoints: batch upload with idempotency by scan ID, the reference-set download, server time in every reply; thin routes with the logic in model methods, tested without `HttpCase`. |
 | FLAG-TECH-M5 | Judging scans in worker scan-time order as late batches arrive, including moving a credit when an earlier scan turns up. |
 | FLAG-TECH-M6 | Terminal tokens (issue, hash, revoke), the network allow-list behind the reverse proxy, limits and refusal logging (§9.2). |
-| FLAG-TECH-M7 | Modules: `mes_capture` (bundles, scans, credits, review list, terminals, endpoints), with the PWA in it or in a separate module. |
+| FLAG-TECH-M7 | Modules: `mes_capture` (bundles, scans, credits, review list, terminals, endpoints), with the PWA in it or in a separate module. Resolved: `mes_terminal` holds the PWA (TD-53). |
 
 ---
 
@@ -411,3 +421,6 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 | 0.1 | 2026-12-11 | First version. Gathers every MES premise and decision since 2026-10-20: scope; architecture; bundles and tickets; terminal modes, scanning, feedback, queue, sync and time; Odoo's judging rules; the review list; the back office; roles; dropped ideas with their reasons; open items and technical flags. MES-11 to MES-14 proposed. |
 | 0.1 | 2026-12-11 (later) | MES-11 to MES-14 agreed by Peter. Hosting and connectivity context added (§2.2), and manual transfer marked low priority (MES-14, §5.4). OPEN-M1 closed. |
 | 0.1 | 2026-12-11 (security) | §9 becomes *Roles, access and security*. New §9.2 covers who can reach the app, terminal tokens, limits, devices, monitoring and back-office accounts. MES-15 to MES-19 agreed by Peter (fixed factory IP, online hosting today, company-owned devices). MES-20 (two-factor login) proposed. Terminal users replaced by tokens (§3, §8.4, FLAG-TECH-M6). |
+| 0.1 | 2026-12-12 | **Security review.** MES-16 revised by Peter: the allow-list covers the sync endpoint only, as one server-wide setting, and nginx restores the client address behind Cloudflare. MES-20 agreed, for all employees through `auth_totp_mail_enforce`. New MES-21: the *Shop Floor: Supervisor* group. Decision rows only: §9 still has the earlier wording. |
+| 0.1 | 2026-12-12 (tickets) | MES-22 (part tickets) agreed by Peter; MES-23 (coupon symbology as a company setting) proposed. Bundles and tickets now have their own document, `Bundle Tickets — Design Note v0.1.md`. Decision rows only: §4.2 still says one ticket per bundle. Later the same day, MES-22 reworded: ticket parts are sections in timeSSD's Group shape, one ticket per section (Peter). MES-23 agreed. |
+| 0.1 | 2026-12-12 (body) | **Body brought in line** with MES-16 and MES-20 to MES-23: companions (Bundle Tickets note, technical design v1.0, module doc); bundles' default line and MO events (§4.1); tickets per section (§4.2); planners and sections (§8.1); setup scanning (§8.4); the supervisor group (§9.1); the allow-list on the sync endpoint only, Cloudflare, two-factor login (§9.2); OPEN-M2, M3 and new M6; FLAG-TECH-M1, M2 and M7 resolved. |

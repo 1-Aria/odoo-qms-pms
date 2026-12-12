@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <menuitem id="menu_mes_root"
+              name="Shop Floor"
+              groups="mrp.group_mrp_user,group_mes_supervisor"
+              web_icon="mrp,static/description/icon.png"
+              sequence="146"/>
+
+    <menuitem id="menu_mes_bundle"
+              name="Bundles"
+              parent="menu_mes_root"
+              action="action_mes_bundle"
+              sequence="10"/>
+
+    <menuitem id="menu_mes_configuration"
+              name="Configuration"
+              parent="menu_mes_root"
+              groups="group_mes_supervisor"
+              sequence="100"/>
+
+    <menuitem id="menu_mes_terminal"
+              name="Terminals"
+              parent="menu_mes_configuration"
+              action="action_mes_terminal"
+              sequence="10"/>
+
+    <menuitem id="menu_mes_section"
+              name="Sections"
+              parent="menu_mes_configuration"
+              action="action_mes_section"
+              groups="mrp.group_mrp_manager"
+              sequence="20"/>
+</odoo>

@@ -46,13 +46,13 @@
 | DEC-09 | **Standards are IE's own master data,** entered by the IE in timeSSD's shape. SAM versions are dated per method. A SAM changes only for a method or specification change, or a proven standard error. | Agreed 2026-10-12; revised 2026-10-22 (TD-37) |
 | DEC-10 | **Earned minutes stay pure** (pieces × SAM). Pay adjustments live only in the leeway and the threshold. | Agreed 2026-10-12 |
 | DEC-11 | **Families are graded A/B/C** by the rubric (§3.5). | Agreed 2026-10-16 |
-| DEC-12 | **Families on automatic or programmable machines are not skill-evaluated.** They earn and take deductions, but get no qualification and no leeway, and do not count towards the grade. | Agreed 2026-10-16 |
+| DEC-12 | **Families on automatic or programmable machines are not skill-evaluated.** They earn and take deductions, but get no qualification and no leeway, and do not count towards the grade. The flag defaults from the family's machine type: not skill-evaluated for automatic and semi-automatic machines; the IE can override it (DEC-38). | Agreed 2026-10-16; default from the machine type 2026-10-20 (FG-18), restored 2026-12-12 |
 | DEC-13 | **Ramp-up on new styles:** a lower threshold on a run's first production days, following its ramp class's curve. The IE sets the class on the style; a repeat within `[P 90]` days has no ramp; the curves are fixed parameters. No familiarity score and no automatic fitting in v1. | Agreed 2026-10-16; simplified 2026-12-10 (D7) |
 | DEC-14 | **Scope:** all SAM-measured work, by whoever does it. A worker is in scope for a period when they have at least one credit or defect deduction in it; there is no employee flag. | Agreed 2026-10-16; scope rule 2026-12-10 (review) |
 | DEC-15 | **Floaters and other special cases** get no scheme adjustment. Payroll decides, using IE's skill data. | Agreed 2026-10-16 |
 | DEC-16 | **Shadow mode before pay** (§14). | Agreed 2026-10-16 |
 | DEC-19 | **Real-time figures,** when built, use the same definitions as the period figures and are diagnostic only. | Agreed 2026-10-17; real-time deferred (DEC-34) |
-| DEC-21 | **All `[P]` parameters are configurable and dated.** Every figure uses the values in force for its date (§12). | Agreed 2026-10-18 |
+| DEC-21 | **All `[P]` parameters are configurable and dated.** Every figure uses the values in force for its date (§12). Capture settings (the repeat and undo windows, identity timeouts) are MES company settings instead, since they govern capture, not pay figures (technical design TD-62). | Agreed 2026-10-18; capture settings 2026-12-12 |
 | DEC-21a | **Which date a figure reads parameters on:** a period's pay and skill figures use the values in force on the period's first day; a run uses those in force on its first day. | Proposed (TD-51) |
 | DEC-25 | **Bundles are capture records under the MO.** At cutting they are generated from the MO, each with a quantity, shade and line, and a ticket with one coupon per operation. The MO stays per product variant and order (or cut lot), for stock and valuation. | Agreed 2026-12-10 (D1) |
 | DEC-26 | **Start scan, and a finish scan when the bundle is done.** The first scan of a coupon credits the worker, dated by the scan's local date, and starts that bundle's time. Scanning the same coupon again finishes it. The finish is encouraged, never required: without it, the bundle's time runs to the worker's next start. There is no pause or resume, and nothing to do at breaks or shift end. | Agreed 2026-10-21 (TD-27, TD-11); finish scan 2026-12-11 |
@@ -66,6 +66,8 @@
 | DEC-34 | **v1 scope:** capture, standards, time, grants, quality, runs and ramp-up, skill, the bonus, periods and the payroll read. Line engineering, targets and plateaus, real-time, valuation from IE's SAM, SAM dispute records and costing come later (§15). | Agreed 2026-12-10 (D12) |
 | DEC-35 | **No maintenance link.** Line leaders raise maintenance requests themselves. | Agreed 2026-10-21 (TD-35) |
 | DEC-36 | **Monthly periods, closed in order.** The close evaluates skill for the next period. Payroll reads only closed records. | Agreed 2026-10-22 (TD-48 checks and order, TD-49) |
+| DEC-38 | **IE's master data keeps timeSSD's structure** (fit-gap FG-16 to FG-19, agreed 2026-10-20). The design review's summary had dropped it without a decision; it is restored:<br>• **Machine types** (timeSSD's Machine): code, name, purpose, complexity, and a skill-evaluated switch that defaults from the complexity. There are no machine classes or principles: the grade counts no machines (DEC-29).<br>• **Each family belongs to one machine type,** and its methods share it (FG-17). Families on different machines are different families, so a worker qualified in more families has covered more machines.<br>• **Product types** (timeSSD's Product), one per style. Reports group by it; ramp class R3 refers to it (§8.3); plateaus will key on it when they come (§15).<br>• **Sections** (timeSSD's Group) belong to capture: each OB operation may name one, and a bundle prints one ticket per section (MES specification MES-22).<br>• **Deferred,** with line engineering: section stages and the default precedence built from them (FG-20). | Agreed 2026-12-12 |
+| DEC-39 | **IE has no bonus eligibility flag.** The attendance-based eligibility of technical design v0.4 (TD-50) stays dropped: payroll reads attendance itself and decides who is paid a bonus (DEC-08). | Agreed 2026-12-12 |
 | DEC-37 | **Bundle time and idle time are analytics.** Idle time per worker-day = paid − granted − bundle minutes. It is reported per worker, line and day, and is the evidence leaders use when granting off-standard time. Neither enters pay. | Agreed 2026-12-11 |
 
 ### 0.2 Decisions of v0.6 no longer in force
@@ -123,11 +125,14 @@ IE produces two things per worker per month:
 
 | Term | Definition |
 |------|------------|
-| **Library method** | IE's standard operation, shaped like a timeSSD method: code, name, family, and dated SAM versions. Its code is the *library operation code*. |
-| **Operation family** | A generic class of methods, such as "Collar setting". It has a grade (A/B/C) and a *skill-evaluated* flag. Every method belongs to one family. |
+| **Library method** | IE's standard operation, shaped like a timeSSD method: code, name, family (and through it the machine type), and dated SAM versions. Its code is the *library operation code*. |
+| **Operation family** | A generic class of methods on one machine type, such as "Collar setting" on a single-needle lockstitch. It has a grade (A/B/C) and a *skill-evaluated* flag. Every method belongs to one family. |
+| **Machine type** | A kind of machine or work station, shaped like a timeSSD machine: code, name, purpose and complexity (automatic, semi-automatic, mechanic, manual). |
+| **Product type** | A kind of garment, shaped like a timeSSD product (shirt, trouser …). Each style has one. |
+| **Section** | A stage of sewing on one component of the garment, or on the joined garment, shaped like a timeSSD group. OB operations name their section, and each section prints as one ticket of a bundle (MES specification MES-22). |
 | **SAM** | Standard allowed minutes per piece of a method, from the version in force on a date. |
 | **OB (operation bulletin)** | A style's list of operations, each pointing to a library method. Garment SAM = Σ SAM of its operations. |
-| **Style** | A garment model with its OB. Colour and size variants share their style's OB. |
+| **Style** | A garment model with its OB and its product type. Colour and size variants share their style's OB. |
 | **MO** | The production order for one product variant (per order, or per cut lot), used for stock and valuation. |
 | **Line** | A sewing line. |
 | **Bundle** | A physical group of cut pieces of one MO and one shade, with a quantity and a line fixed when it is generated, and a ticket. |
@@ -163,9 +168,12 @@ IE produces two things per worker per month:
 ## 3. Standards
 
 ### 3.1 Master data
-- **Methods and families** are IE's own master data, entered by the IE (DEC-09). Their shape follows timeSSD's, so codes and values line up and a file can be loaded with standard import tools. Nothing in IE reads timeSSD or derives a value from it.
-- **A method** has a code, name, family and SAM versions; optionally TST and allowance, for reference.
-- **A family** has a name, a grade (§3.5) and a skill-evaluated flag (DEC-12).
+- **Machine types, families, methods and product types** are IE's own master data, entered by the IE (DEC-09, DEC-38). Their shape follows timeSSD's, so codes and values line up and a file can be loaded with standard import tools. Nothing in IE reads timeSSD or derives a value from it.
+- **A machine type** has a code, name, purpose, complexity and a skill-evaluated switch, which defaults from the complexity (yes for mechanic and manual, no for automatic and semi-automatic) and stays editable.
+- **A family** has a name, one machine type, a grade (§3.5) and a skill-evaluated flag that follows its machine type (DEC-12).
+- **A method** has a code, name, family and SAM versions; optionally TST and allowance, for reference. Its machine type is its family's.
+- **A product type** has a code and name. Each style names its product type.
+- **Sections** are capture's master data (MES specification MES-22): each OB operation may name one. They are aligned with timeSSD's groups by code; QMS object parts, which say where a defect is, are a separate list aligned with timeSSD's parts by code.
 
 ### 3.2 The OB
 Each operation of a style's OB points to one library method. A style's garment SAM on a date = Σ the SAM of its operations on that date.
@@ -197,7 +205,7 @@ Guideline `[P]`:
 - **C** = not critical, hidden and low precision.
 - **B** = everything else.
 
-Families on automatic or programmable machines are graded C and are **not skill-evaluated** (DEC-12). The IE confirms each grade and reviews it when the family's method changes.
+The *Machine* factor reads the family's machine type. Families on automatic or programmable machines are graded C and are **not skill-evaluated** (DEC-12). The IE confirms each grade and reviews it when the family's method changes.
 
 ---
 
@@ -401,6 +409,7 @@ IE keeps a worker-day for every date on which a worker in scope (DEC-14) has pai
 - **On the style.** Each style carries a ramp class, R0 to R3, set by the IE. A style without one takes the default class `[P R1]`.
 - **Repeats.** A run of a style that this line produced within the `[P 90]` days before the run's first day has no ramp (R0).
 - **Override.** The IE may set a different class for one run, with a reason. The change is recorded with who made it and when.
+- **Product type.** The style's product type (§3.1) shows whether a run is the line's first of a new kind of garment, which class R3 covers.
 - **Reporting.** Class mix and overrides are reported per line and month.
 
 ### 8.3 Ramp curves `[P]`
@@ -642,7 +651,7 @@ Every `[P]` is a dated parameter (DEC-21). The values are the starting values fo
 | Run break, repeat window | 2 production days, 90 days | B | run's first day |
 | Bundle-time cap, combined-scan gap | 3 × standard, 2 min | B | period's first day |
 | Leader grant limit | 60 minutes per worker-day | C | grant's date |
-| Repeat-scan window | 30 s | C | scan time |
+| Repeat-scan window | 30 s | C | An MES company setting, not a dated parameter (DEC-21, TD-62, agreed 2026-12-12) |
 | Mode (shadow / live) | shadow | C | period's first day |
 | Amendment effective date for standard errors | first day of the current period | C | — |
 
@@ -702,8 +711,8 @@ What payroll pays during shadow mode is payroll's decision (OPEN-12).
 ## 15. Deferred and out of scope
 
 **Deferred to later phases (DEC-34).** Their v0.6 logic is kept for reference:
-- line engineering: station layouts, balancing, takt and pitch, skill-aware allocation (v0.6 §7.1–7.4);
-- targets, plateaus, learning curves for planning, product types (v0.6 §6.4, §7.5, §7.7.4);
+- line engineering: station layouts, balancing, takt and pitch, skill-aware allocation, section stages and default precedence (v0.6 §7.1–7.4; fit-gap FG-20);
+- targets, plateaus and learning curves for planning (v0.6 §6.4, §7.5, §7.7.4). Product types are recorded from v1 (DEC-38), so plateaus will have history;
 - real-time monitoring (v0.6 §13.2);
 - valuation from IE's SAM: `mrp_bom_conversion_cost` values MOs meanwhile;
 - SAM dispute records (v0.6 §5.4);
@@ -798,6 +807,8 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 
 **Pending proposals closed by this version:** fit-gap v0.3 §14, the single-scan note §6 and technical design v0.4 §17. Each item is either in this spec or dropped with the mechanism it concerned.
 
+**Agreed fit-gap decisions on master data** (FG-16 to FG-20, agreed 2026-10-20): v1.0 dropped them through the design review's summary, without a decision. Restored on 2026-12-12 (DEC-38): FG-16 (timeSSD's structure), FG-17 (a family's methods share one machine type), FG-18 (the skill-evaluated switch defaults from the machine type), FG-19 (product type). FG-20 (precedence from sections) is deferred with line engineering. Technical design v0.4's machine principles (TD-38) stay dropped with the tiers they served.
+
 ---
 
 ## Change log
@@ -808,3 +819,5 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 1.0 | 2026-12-11 | **New baseline** from the design review (D1–D12, agreed 2026-12-10; D4 amended). Bundles as capture records under the MO; single scan, offline, review list; paid minutes from attendance; grants with role limits; repair credit; skill by pace with qualifications and one grade; one learner leeway; ramp class on the style with fixed curves; excess reported without a multiplier; periods, close and payroll read; v1 scope with deferrals. Decision log restated with status and dates; traceability to v0.6 in Appendix A. |
 | 1.1 | 2026-12-11 | **Bundle time and skill** (Peter, 2026-12-11).<br>• **Scanning:** start scan required, finish scan encouraged; a missing finish falls back to the next start; no pause or resume (DEC-26, §4.2, §4.3).<br>• **Skill:** family efficiency on the attended clock, with available time shared per worker-day by bundle time capped at 3 × standard; replaces pace from the time between scans, with its outlier exclusion (DEC-02, DEC-28, §9.2–9.3).<br>• **Qualifications:** upgrades proposed by the data and confirmed by the IE (DEC-29, §9.4, §9.6).<br>• **Analytics:** bundle time, coverage and idle time as diagnostics, with idle time as the evidence for grants (DEC-37, §5.2, §7.3).<br>• **Leeway:** follows the qualifications that apply to the period (§10.1). |
 | 1.1 | 2026-12-11 (later) | Amendments from the MES specification (MES-12 and §5.5, agreed 2026-12-11): undo of the last scan (§4.2, §4.3); scans with an unverified clock on the review list (§4.4). Repeat-scan window renamed (§12); Appendix A wording; the rationale named among the companions. |
+| 1.1 | 2026-12-12 | **Master data restored** (Peter, 2026-12-12). The design review had dropped fit-gap FG-16 to FG-20 in its summary without a decision. DEC-38: machine types, each family on one machine type, the skill-evaluated default from the machine type, product types; sections belong to capture (MES-22); precedence deferred. DEC-39: no eligibility flag, recorded. DEC-12 amended. §2 definitions, §3.1, §3.5, §8.2, §15 and Appendix A updated. §12 notes the proposal to make the repeat window an MES setting (TD-62). |
+| 1.1 | 2026-12-12 (later) | TD-62 agreed by Peter: DEC-21 amended and §12 updated, the repeat-scan window is an MES company setting. |

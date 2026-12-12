@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_bundle_company_rule" model="ir.rule">
+        <field name="name">Bundles: own companies</field>
+        <field name="model_id" ref="model_mes_bundle"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="mes_terminal_company_rule" model="ir.rule">
+        <field name="name">Terminals: own companies</field>
+        <field name="model_id" ref="model_mes_terminal"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

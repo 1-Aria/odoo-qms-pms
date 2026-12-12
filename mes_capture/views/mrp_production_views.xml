@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mrp_production_form_view_mes" model="ir.ui.view">
+        <field name="name">mrp.production.form.mes</field>
+        <field name="model">mrp.production</field>
+        <field name="inherit_id" ref="mrp.mrp_production_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='state']" position="before">
+                <button name="action_mes_generate_bundles" type="object" string="Generate Bundles"
+                        groups="mrp.group_mrp_user"
+                        invisible="state not in ('confirmed', 'progress', 'to_close')"/>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_mes_view_bundles" type="object" class="oe_stat_button" icon="fa-tags"
+                        groups="mrp.group_mrp_user,mes_capture.group_mes_supervisor"
+                        invisible="not mes_bundle_ids">
+                    <field name="mes_bundle_count" widget="statinfo" string="Bundles"/>
+                    <field name="mes_bundle_ids" invisible="1"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

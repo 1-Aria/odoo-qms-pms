@@ -1,0 +1,207 @@
+# License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+
+import re
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+
+COUPON_RE = re.compile(r"M(\d{1,9})-(\d{1,9})")
+
+
+class MesBundle(models.Model):
+    _name = "mes.bundle"
+    _description = "Bundle"
+    _inherit = ["mail.thread"]
+    _order = "production_id desc, number"
+    _check_company_auto = True
+
+    name = fields.Char(
+        string="Bundle", required=True, readonly=True, copy=False, index="trigram"
+    )
+    production_id = fields.Many2one(
+        comodel_name="mrp.production",
+        string="Manufacturing Order",
+        required=True,
+        readonly=True,
+        index=True,
+        ondelete="restrict",
+        check_company=True,
+        tracking=True,
+    )
+    number = fields.Integer(required=True, readonly=True, copy=False)
+    product_id = fields.Many2one(
+        related="production_id.product_id", store=True, index=True
+    )
+    product_tmpl_id = fields.Many2one(
+        string="Style", related="product_id.product_tmpl_id", store=True, index=True
+    )
+    product_uom_id = fields.Many2one(related="production_id.product_uom_id")
+    production_state = fields.Selection(string="MO Status", related="production_id.state")
+    production_qty = fields.Float(string="MO Quantity", related="production_id.product_qty")
+    qty = fields.Float(
+        string="Quantity", required=True, digits="Product Unit of Measure", tracking=True
+    )
+    shade = fields.Char(
+        tracking=True, help="Shade or dye lot of the cut panels, for information."
+    )
+    line_id = fields.Many2one(
+        comodel_name="mrp.workcenter",
+        string="Line",
+        required=True,
+        check_company=True,
+        tracking=True,
+    )
+    state = fields.Selection(
+        selection=[("open", "Open"), ("cancelled", "Cancelled")],
+        required=True,
+        default="open",
+        readonly=True,
+        copy=False,
+        tracking=True,
+    )
+    cancel_reason = fields.Char(readonly=True, copy=False, tracking=True)
+    printed_at = fields.Datetime(string="First Printed", readonly=True, copy=False)
+    operation_count = fields.Integer(
+        string="Operations", compute="_compute_operation_count"
+    )
+    company_id = fields.Many2one(
+        related="production_id.company_id", store=True, index=True
+    )
+
+    _sql_constraints = [
+        (
+            "production_number_unique",
+            "UNIQUE (production_id, number)",
+            "A bundle number is used only once per manufacturing order.",
+        ),
+        ("qty_positive", "CHECK (qty > 0)", "A bundle's quantity must be positive."),
+    ]
+
+    def _compute_operation_count(self):
+        for bundle in self:
+            bundle.operation_count = len(bundle._mes_operations())
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        next_number = {}
+        for vals in vals_list:
+            production = self.env["mrp.production"].browse(vals.get("production_id"))
+            if not production:
+                continue
+            if production.id not in next_number:
+                existing = (
+                    self.sudo()
+                    .search([("production_id", "=", production.id)])
+                    .mapped("number")
+                )
+                next_number[production.id] = max(existing, default=0)
+            if vals.get("number"):
+                next_number[production.id] = max(next_number[production.id], vals["number"])
+            else:
+                next_number[production.id] += 1
+                vals["number"] = next_number[production.id]
+            vals["name"] = "%s-%02d" % (production.sudo().name, vals["number"])
+        return super(MesBundle, self.with_context(mail_create_nolog=True)).create(vals_list)
+
+    def write(self, vals):
+        if "qty" in vals:
+            printed = self.filtered("printed_at")
+            if printed:
+                raise UserError(
+                    self.env._(
+                        "The quantity of %(bundles)s cannot change: the ticket is printed. "
+                        "Cancel the bundle and generate a new one.",
+                        bundles=", ".join(printed.mapped("name")),
+                    )
+                )
+        return super().write(vals)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_printed(self):
+        printed = self.filtered("printed_at")
+        if printed:
+            raise UserError(
+                self.env._(
+                    "%(bundles)s cannot be deleted: the ticket is printed. "
+                    "Cancel the bundle instead.",
+                    bundles=", ".join(printed.mapped("name")),
+                )
+            )
+
+    @api.model
+    def _mes_production_operations(self, production):
+        """The operations of the MO's BoM that apply to its variant, in OB order."""
+        product = production.product_id
+        return production.bom_id.operation_ids.filtered(
+            lambda op: not op._skip_operation_line(product)
+        ).sorted(lambda op: (op.sequence, op.id))
+
+    def _mes_operations(self):
+        self.ensure_one()
+        return self._mes_production_operations(self.production_id)
+
+    def _mes_tickets(self):
+        """One ticket per section, in the order of each section's first operation."""
+        self.ensure_one()
+        tickets = {}
+        for number, operation in enumerate(self._mes_operations(), start=1):
+            section = operation.mes_section_id
+            key = section.id or 0
+            if key not in tickets:
+                tickets[key] = {
+                    "section": section,
+                    "title": section.name if section else self.product_tmpl_id.name,
+                    "lines": [],
+                }
+            tickets[key]["lines"].append((number, operation))
+        result = list(tickets.values())
+        for index, ticket in enumerate(result, start=1):
+            ticket["index"] = index
+            ticket["count"] = len(result)
+        return result
+
+    def _mes_coupon(self, operation):
+        self.ensure_one()
+        return "M%d-%d" % (self.id, operation.id)
+
+    @api.model
+    def _mes_parse_coupon(self, code):
+        if not isinstance(code, str):
+            return None
+        match = COUPON_RE.fullmatch(code.strip())
+        if not match:
+            return None
+        return int(match.group(1)), int(match.group(2))
+
+    def _mes_cancel(self, reason):
+        if self.filtered(lambda bundle: bundle.state != "open"):
+            raise UserError(self.env._("Only open bundles can be cancelled."))
+        self.write({"state": "cancelled", "cancel_reason": reason})
+
+    def _mes_stays_on_done_mo(self):
+        """Whether the bundle stays on its MO when the MO is done with a backorder.
+
+        Step 2 keeps bundles whose last operation has an active credit.
+        """
+        self.ensure_one()
+        return False
+
+    def action_cancel(self):
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Cancel Bundles"),
+            "res_model": "mes.bundle.cancel",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_bundle_ids": self.ids},
+        }
+
+    def action_print_ticket(self):
+        self._mes_check_printable()
+        return self.env.ref("mes_capture.action_report_bundle_ticket").report_action(
+            self, config=False
+        )
+
+    def _mes_check_printable(self):
+        if self.filtered(lambda bundle: bundle.state == "cancelled"):
+            raise UserError(self.env._("Tickets of cancelled bundles cannot be printed."))

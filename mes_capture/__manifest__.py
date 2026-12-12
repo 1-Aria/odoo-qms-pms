@@ -1,0 +1,30 @@
+# License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+{
+    "name": "MES Capture",
+    "summary": "Shop-floor capture: bundles under the MO with one coupon ticket per section, "
+    "terminal register with device tokens",
+    "version": "18.0.1.0.0",
+    "author": "1-Aria",
+    "website": "https://github.com/1-Aria/odoo-qms-pms",
+    "license": "AGPL-3",
+    "category": "Manufacturing/Manufacturing",
+    "depends": ["mrp"],
+    "data": [
+        "security/mes_capture_groups.xml",
+        "security/ir.model.access.csv",
+        "security/mes_capture_security.xml",
+        "report/mes_bundle_ticket_report.xml",
+        "report/mes_bundle_ticket_templates.xml",
+        "wizards/mes_bundle_generate_views.xml",
+        "wizards/mes_bundle_cancel_views.xml",
+        "wizards/mes_terminal_token_views.xml",
+        "views/mes_section_views.xml",
+        "views/mrp_routing_workcenter_views.xml",
+        "views/mes_bundle_views.xml",
+        "views/mes_terminal_views.xml",
+        "views/mrp_production_views.xml",
+        "views/res_config_settings_views.xml",
+        "views/mes_menus.xml",
+    ],
+    "installable": True,
+}
