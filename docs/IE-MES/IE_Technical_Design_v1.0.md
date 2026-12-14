@@ -125,14 +125,16 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | Step | Module | Ready when |
 |------|--------|-----------|
 | 1 | `mes_capture` | The capture parts of TC-CAP-01 to 05 (credits, repeats, conflicts, undo on the server, unscanned operations and credits by hand) and TC-EM-08 (credit date) pass as model tests, with arrival order not changing the outcome; the sync route answers `curl`. Done 2026-12-14 (75 tests) |
-| 2 | `mes_terminal` | TC-CAP-04 (the undo on the device), TC-CAP-09 and TC-CAP-10, and the manual terminal checks, pass on a device used by one person and one shared by several, online and offline (§14.3); the sync test (V5) is run |
+| 2 | `mes_terminal` | Installed, routes checked with `curl` (done 2026-12-14). TC-CAP-04 (the undo on the device), TC-CAP-09, TC-CAP-10 and the manual terminal checks (§14.3) run when the terminal hardware is ready, in parallel with the IE modules, and do not block them (Peter, 2026-12-14). V5 runs with the simulation (§14.3) |
 | 3 | `ie_base` | Credits carry method, SAM and earned minutes; TC-EM-07, TC-CAP-06 (booking a late scan in the open period) and the run cases TC-CO-01 to 05 pass |
-| 4 | `ie_time` | TC-TA-01 to 07, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass |
+| 4 | `ie_time` | TC-TA-01 to 07, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass. The simulation (§14.3) is built with it |
 | 5 | `ie_quality` | TC-EM-01 to 06, 09 pass |
 | 6 | `ie_skill` | TC-SK-01 to 14 pass |
 | 7 | `ie_incentive` | TC-INC-01 to 12, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
 
 Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is done.
+
+**Order agreed 2026-12-14 (Peter):** the IE modules follow `mes_capture` without waiting for terminal hardware: credits by hand and the simulation feed them. When the hardware is ready, the device checks run and one line pilots the terminals alongside the IE work, so scanning discipline settles before shadow mode. `mes_capture` step 3 (manual transfer, MES-14) stays later.
 
 ---
 
@@ -408,16 +410,16 @@ In the back office, on the review list or the bundle:
 - **HTTPS only:** browsers allow service workers only on secure sites, so on-site hosting needs a certificate too.
 - **The service worker:** served by a route without a file extension (e.g. `GET /mes/sw`) with scope `/mes/`. The nginx rule `location ~* \.(…js|css|…|ogg)$` caches such files publicly for 60 minutes with a 30-day expiry (`images/odoo/nginx.conf`), which suits neither a service worker nor app updates; the module's scripts, styles and sounds are served the same way, by routes.
 - **Plain JavaScript,** with no dependency on Odoo's web client, so it stays small and works offline on modest devices (TD-OPEN-10).
-- **Storage:** IndexedDB stores for the queue, the reference set and the device settings: terminal ID, token, idle time, current identity, clock offset. The device is locked to the app (MES-18), which keeps the stored token out of reach.
+- **Storage:** IndexedDB stores for the queue, the reference set, recent scans and the device settings: terminal ID, token, settings, clock offset. The current worker is kept in memory only, so a reload asks for the badge again. The device is locked to the app (MES-18), which keeps the stored token out of reach.
 
 ### 4.2 Behaviour
 The MES specification §5 is the behaviour of record. Its implementation points:
-- **Scanner input** is read as keyboard events (HID scanners), with camera scanning optional. A badge or a coupon is recognised by the coupon pattern (TD-57).
+- **Scanner input** is read as keyboard events from HID scanners that read 1D and 2D codes; no camera scanning (MES-24). A setup code, the `MES-UNDO` command, a coupon and a badge are told apart by their shape (TD-57).
 - **Identity:**
   - one rule for every terminal (MES-04): the identity stays until another badge, the terminal's `identity_timeout_min` without a scan, or the local day change;
   - the current worker's name stays on screen and in every confirmation.
 - **Feedback** comes from the reference set, and from the reply when online. Every scan with a worker is queued, whatever the screen shows.
-- **Undo:** only the last scan made on the device, within the undo window, measured on the device clock. It queues an `undo` event.
+- **Undo:** only the last scan made on the device, within the undo window, measured on the device clock, by the on-screen button or the `MES-UNDO` command card (MES-12). It queues an `undo` event.
 - **Sync loop:**
   - when online, it sends the queue oldest first in batches of `[P 200]`;
   - it deletes acknowledged events;
@@ -426,7 +428,7 @@ The MES specification §5 is the behaviour of record. Its implementation points:
 - **Warnings:** unsent events older than `mes_queue_warn_min` are shown, along with the count of unsent events, the last sync time and the online state.
 - **Export:** the queue as a file, for manual transfer (MES-14, built last).
 - **Setup:** a supervisor scans the setup QR (§3.4) on the device once. The device stores the terminal ID and token, and sends the token as `Authorization: Bearer` on every sync.
-- **Refusals:** an address or token refusal (HTTP 401 or 403) stops syncing and shows "Terminal not authorised: call a supervisor". The queue is kept.
+- **Refusals:** a refusal arrives as a plain result (`{"refused": code}`, §3.10, agreed 2026-12-14), not an HTTP error. `network` or `not_authorised` stops syncing and shows "Terminal not authorised: call a supervisor"; the queue is kept. Details: the `mes_terminal` module doc.
 
 ### 4.3 What the app never does
 - Read pay figures, or any data outside the reference set.
@@ -1031,7 +1033,8 @@ Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
   - the clock offset after changing the device clock.
 
   JavaScript test suites cannot run on this image (its build strips the test assets).
-- **V5 (viability gate):** a synthetic day of 4,000 scans, uploaded in batches from several terminals at once with `workers = 2`. Measure throughput, and check that the outcome matches the same scans sent in order.
+- **The simulation** (agreed 2026-12-14): a script outside `addons/`, like the IE prototype, creates workers with badges, bundles and tickets, and sends a realistic month of scans for about 150 workers through the real sync route as terminals would: batches from several terminals, late batches, conflicts, undos, missing finishes. It feeds the IE modules with realistic data, start and finish times included, and is the scaled production test.
+- **V5 (viability gate),** run with the simulation: a synthetic day of 4,000 scans, uploaded in batches from several terminals at once with `workers = 2`. Measure throughput, and check that the outcome matches the same scans sent in order.
 
 ---
 
@@ -1076,7 +1079,7 @@ Data and configuration, not design:
 | ID | Item |
 |----|------|
 | TD-OPEN-08 | Who reads monthly records: every IE user, for now (§12). |
-| TD-OPEN-10 | PWA implementation details (plain JavaScript, local storage layout, sounds): settled in `mes_terminal`'s module doc. |
+| TD-OPEN-10 | **Closed 2026-12-14:** settled in `docs/modules/mes_terminal.md` (plain classic scripts, IndexedDB stores, generated sounds, routes without extensions, the app at `/mes/`). |
 | TD-OPEN-11 | Ticket paper format and printer (MES OPEN-M3). |
 | TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16). |
 | TD-OPEN-13 | Still Proposed: TD-54, TD-55, TD-58 to TD-61, TD-65, each to be settled in the module doc of the module it concerns. TD-53, 57, 62, 63 and 64 were agreed on 2026-12-12. DEC-21a (parameter dates) is still Proposed in the spec. |
@@ -1118,3 +1121,7 @@ Data and configuration, not design:
 | 1.0 | 2026-12-14 | No terminal modes (MES-03, MES-04, MES-11 revised): `mes.terminal.mode` replaced by `identity_timeout_min` (§3.4); `mes_shared_identity_s` removed (§3.12); identity rule (§4.2); readiness and PWA checks reworded (§1, §14.3). |
 | 1.0 | 2026-12-14 (capture, step 2) | TD-54, TD-55 and TD-58 agreed by Peter, TD-55 with two additions: a removed credit stays removed, and a refused change keeps the holder. TD-OPEN-14 closed: an MO's cancel keeps earned credits; the reference set includes bundles of MOs done in the last 7 days. Refusals as plain codes and `save_session=False` agreed. §3.5–3.11 updated: `error` results and items, `removed` and `note` on credits, the refusal hook, unscanned detection over touched bundles, reasons for every action, routings in the reference set. |
 | 1.0 | 2026-12-14 (readiness) | §1 readiness corrected: each TC-CAP case is assigned to the module that owns its rule (capture parts to `mes_capture`, the device's behaviour to `mes_terminal`, booking dates to `ie_base`, bundle minutes to `ie_time`). `mes_capture` marked done. |
+| 1.0 | 2026-12-14 (terminal) | §4.2 *Refusals* corrected: plain refusal codes, as agreed for §3.10. |
+| 1.0 | 2026-12-14 (terminal decisions) | §4.2 scanner input (1D/2D HID, no camera, MES-24) and undo (button and command card, MES-12); TD-OPEN-10 closed by `mes_terminal`'s module doc. |
+| 1.0 | 2026-12-14 (terminal code) | §4.1 storage corrected against `mes_terminal`'s code: the current worker is kept in memory, not in IndexedDB. |
+| 1.0 | 2026-12-14 (order) | Build order agreed by Peter: the IE modules proceed without terminal hardware; device checks and a one-line pilot run in parallel when it arrives; the simulation (§14.3) is built with `ie_time` and carries V5. §1 readiness rows 2 and 4, §14.3. |

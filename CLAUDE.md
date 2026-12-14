@@ -190,8 +190,12 @@ decides the implementation, business and technical, with Peter's confirmation.
   57, 62, 63, 64 agreed 2026-12-12. **Step 1.1** done 2026-12-14 (no terminal modes, MES-03/04/11 revised: one rule
   for every terminal, an idle time per terminal; 41 tests). Step 2 done 2026-12-14 (scans, credits, judging, review
   list, sync endpoint; TD-54, 55, 58 and TD-OPEN-14 agreed; 75 tests, `curl` and UI checked). Step 3 (manual
-  transfer, MES-14) is low priority and later. Next: `mes_terminal`'s module doc. Still Proposed: TD-54, 55,
-  58–61, 65, settled in the module doc of the module each concerns.
+  transfer, MES-14) is low priority and later. `mes_terminal` step 1 installed 2026-12-14 (MES-12 amended, MES-24,
+  MES-25; 5 tests, routes checked); its device checks wait for the hardware. **Order agreed 2026-12-14:** the IE
+  modules go next (`ie_base` first) without waiting for hardware; a simulation script outside `addons/` (built
+  with `ie_time`) feeds realistic scans through the sync route and carries V5; device checks and a one-line
+  pilot run in parallel once the hardware is ready (technical design §1, §14.3). Still Proposed: TD-59–61 and
+  TD-65 (IE modules), settled in the module doc of the module each concerns.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

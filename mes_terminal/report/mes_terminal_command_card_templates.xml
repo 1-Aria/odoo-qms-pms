@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <template id="report_mes_command_card">
+        <t t-call="web.html_container">
+            <t t-call="web.basic_layout">
+                <div class="page">
+                    <!-- One card serves every terminal: it holds no terminal data and no token. -->
+                    <div style="border: 1px dashed #000; padding: 8mm; width: 90mm; text-align: center;">
+                        <div style="font-size: 18pt; font-weight: bold;">Hủy lần quét cuối</div>
+                        <div style="font-size: 11pt; margin-bottom: 4mm;">Undo last scan</div>
+                        <div t-out="'MES-UNDO'" t-options="{'widget': 'barcode', 'symbology': 'Code128', 'width': 600, 'height': 120, 'quiet': 1, 'img_style': 'width:70mm;height:14mm;'}"/>
+                        <div style="font-size: 9pt; margin-top: 2mm;">MES-UNDO</div>
+                    </div>
+                </div>
+            </t>
+        </t>
+    </template>
+</odoo>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi" data-version="{{VERSION}}">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>MES</title>
+    <link rel="stylesheet" href="/mes/asset/style?v={{VERSION}}"/>
+</head>
+<body>
+    <main class="terminal">
+        <section id="worker" class="worker"></section>
+        <section id="message" class="message"></section>
+        <button id="undo" type="button" class="undo" hidden="hidden"></button>
+        <section id="notice" class="notice" hidden="hidden"></section>
+    </main>
+    <footer class="status">
+        <span id="status-online"></span>
+        <span id="status-unsent"></span>
+        <span id="status-sync"></span>
+        <span id="status-warning" class="warning"></span>
+    </footer>
+    <script src="/mes/asset/store?v={{VERSION}}"></script>
+    <script src="/mes/asset/texts?v={{VERSION}}"></script>
+    <script src="/mes/asset/screen?v={{VERSION}}"></script>
+    <script src="/mes/asset/scanner?v={{VERSION}}"></script>
+    <script src="/mes/asset/sync?v={{VERSION}}"></script>
+    <script src="/mes/asset/app?v={{VERSION}}"></script>
+</body>
+</html>
