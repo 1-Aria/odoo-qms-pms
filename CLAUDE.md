@@ -186,9 +186,12 @@ decides the implementation, business and technical, with Peter's confirmation.
   client address behind Cloudflare (MES-16, TD-66); two-factor login for all employees (MES-20); the
   *Shop Floor: Supervisor* group (MES-21, TD-68); one ticket per section (MES-22); the coupon symbology as a
   company setting (MES-23); master data restored (DEC-38, DEC-39, TD-69). Every document was brought in line.
-- **`mes_capture` step 1:** module doc reviewed and TD-53, 57, 62, 63, 64 agreed (2026-12-12); code delivered
-  2026-12-12, awaiting Peter's install and test run. Still Proposed: TD-54, 55, 58–61, 65, settled in the module
-  doc of the module each concerns.
+- **`mes_capture` step 1 done** (2026-12-14: 40 post-tests, UI checked as administrator and supervisor); TD-53,
+  57, 62, 63, 64 agreed 2026-12-12. **Step 1.1** done 2026-12-14 (no terminal modes, MES-03/04/11 revised: one rule
+  for every terminal, an idle time per terminal; 41 tests). Step 2 done 2026-12-14 (scans, credits, judging, review
+  list, sync endpoint; TD-54, 55, 58 and TD-OPEN-14 agreed; 75 tests, `curl` and UI checked). Step 3 (manual
+  transfer, MES-14) is low priority and later. Next: `mes_terminal`'s module doc. Still Proposed: TD-54, 55,
+  58–61, 65, settled in the module doc of the module each concerns.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 
@@ -537,6 +540,9 @@ the module doc named.
   (`ie-prototype`)
 
 **ORM**
+- Setting a value by SQL in a test after an ORM write: call `self.env.flush_all()` before the SQL. Otherwise the
+  pending ORM write is flushed later (by `invalidate_recordset()`, which flushes first, or by the next search) and
+  overwrites the SQL value. (`mes_capture`, step 2)
 - `@api.constrains` runs only when its fields are in the create/write values, so it cannot
   catch an absent value; use a SQL CHECK. (`qms_determination`)
 - A non-stored recursive compute must read through the same path its `@api.depends` names:
@@ -593,6 +599,9 @@ the module doc named.
   one2many lines computed in the form, unless it carries `force_save="1"`. A wizard whose lines were computed
   in the form then created them without their read-only required field ("a mandatory field is not set");
   tests that build the wizard in code pass regardless. (`mrp_production_owner_invoice`, step 1)
+- A date filter's `default_period` accepts only `year`, `month` (with offsets such as `month-1`) and the
+  quarters (`odoo/odoo/addons/base/models/ir_ui_view.py:1640-1648`); `today` fails view validation and stops the
+  whole `-u` before any test. Leave `default_period` out, or use a domain filter. (`mes_capture`, step 2)
 - `report_action()` sends an administrator to the document layout wizard instead of the report when the
   company has no layout (`odoo/addons/base/models/ir_actions_report.py:1166-1167`). A report that does not
   use the company layout returns `report_action(records, config=False)`. (`l10n_vn_hr_contract_document`,

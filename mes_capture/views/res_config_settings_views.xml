@@ -35,15 +35,11 @@
                         </div>
                     </setting>
                     <setting id="mes_identity" string="Identity" company_dependent="1"
-                             help="When a terminal forgets the worker: on a dedicated terminal after a time without scans, on a shared one after a time without a coupon.">
+                             help="Minutes without a scan after which a terminal forgets the worker; the default for new terminals, each of which can have its own.">
                         <div class="content-group">
                             <div class="row mt8">
                                 <label for="mes_identity_timeout_min" class="col-lg-5 o_light_label"/>
                                 <field name="mes_identity_timeout_min"/>
-                            </div>
-                            <div class="row">
-                                <label for="mes_shared_identity_s" class="col-lg-5 o_light_label"/>
-                                <field name="mes_shared_identity_s"/>
                             </div>
                         </div>
                     </setting>

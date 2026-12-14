@@ -32,15 +32,15 @@
 |----|----------|--------|
 | MES-01 | **MES v1 is the capture interface for IE:** it records which worker did which bundle operation, and when. Only workers scan. QC, line leaders and managers work in Odoo. | Agreed 2026-12-10 |
 | MES-02 | **MES is a custom Odoo module serving a web app (PWA) at `/mes`.** The terminal is a thin pipe: Odoo validates and stores, and the terminal only records and forwards. | Premise 2026-10-20; confirmed 2026-12-10 |
-| MES-03 | **Hardware-agnostic.** Any device with a browser and a barcode reader. Two terminal modes: *dedicated* (one workstation, badge once) and *shared* (badge before every scan). | Agreed 2026-12-10 |
-| MES-04 | **Station protocol:** who, then what. A badge identifies the worker, then a coupon identifies the bundle operation. On a dedicated terminal the identity stays until another badge; on a shared one it clears after each coupon. | Agreed 2026-10-21 (TD-34); dedicated mode 2026-12-10 |
+| MES-03 | **Hardware-agnostic.** Any device with a browser and a barcode reader. A terminal has no modes: *dedicated* (one person, badge once) and *shared* (several people, each badging before their coupons) describe how it is used, not how it works (§5.1). | Agreed 2026-12-10; modes removed 2026-12-14 |
+| MES-04 | **Station protocol:** who, then what. A badge identifies the worker, then a coupon identifies the bundle operation. The identity stays until another badge, the terminal's idle time without a scan, or the day change (MES-11). The screen always shows the current worker's name, and every confirmation repeats it, so a worker who sees someone else's name undoes the scan (MES-12) and badges. | Agreed 2026-10-21 (TD-34); one rule for every terminal 2026-12-14 (Peter) |
 | MES-05 | **Offline first.** Scans are stored on the terminal and sent when possible. A whole day can be captured offline and transferred at its end. Real time is the default, but nothing depends on it. | Agreed 2026-12-10 |
 | MES-06 | **Data access:** terminals write one way, scan events only. They read a small reference set from Odoo, refreshed when online, to confirm scans and catch obvious errors. Capture never depends on that set. Never direct database access. Worker figures on terminals come later. | Agreed 2026-12-11 |
 | MES-07 | **Bundles are records under the MO,** generated at cutting, each with a ticket carrying one coupon per OB operation. | Agreed 2026-12-10 (IE DEC-25) |
 | MES-08 | **Start scan, plus a finish scan when the bundle is done.** The finish is encouraged, never required. No pause or resume. | Agreed 2026-12-11 (IE DEC-26) |
 | MES-09 | **Odoo judges each scan when it arrives.** The earlier scan of a coupon keeps the credit, and doubtful scans go to a review list that never blocks pay or the close. | Agreed 2026-12-10 (IE DEC-27, DEC-33) |
 | MES-10 | **No off-standard entry, maintenance call or breakdown button at terminals** in v1. Grants are entered in Odoo; leaders raise maintenance requests themselves. | Agreed 2026-10-21 (TD-31, TD-35); v1 2026-12-10 |
-| MES-11 | **A dedicated terminal's identity clears** after `[P 2 h]` without a scan and at the day change, so each shift starts with a badge. | Agreed 2026-12-11 |
+| MES-11 | **A terminal's identity clears** after its idle time without a scan, and at the day change, so each shift starts with a badge. The idle time is set per terminal, defaulting to the company's `[P 2 h]`: long where one person works, a minute or two where several share the terminal. | Agreed 2026-12-11; per terminal 2026-12-14 |
 | MES-12 | **Undo of the last scan** on the same terminal within `[P 60 s]`, for a wrong coupon. It reverses the decision of 2026-10-21 that there is no undo (§5.6). | Agreed 2026-12-11 |
 | MES-13 | **The reference set** holds all badged employees and all open bundles of the company, not just the terminal's line. | Agreed 2026-12-11 |
 | MES-14 | **Manual transfer:** a terminal exports its unsent scans to a file, which a supervisor uploads in the back office. The same rules apply as to a live upload. **Low priority:** automatic sync on reconnecting covers the realistic cases (§2.2), so it is built last or later. | Agreed 2026-12-11 |
@@ -161,7 +161,7 @@ MES turns physical work into records IE can trust: **this worker started (and fi
 - **No check against the MO:** the bundles' total is not required to equal the MO quantity. A difference is shown, not refused.
 - **Cancelling:** a bundle can be cancelled with a reason. A bundle with credits cannot be deleted.
 - **MO events:**
-  - **Cancelled MO:** its bundles are cancelled.
+  - **Cancelled MO:** its bundles are cancelled. Credits already earned on them stay, since the work was done; scans after the cancellation go to the review list.
   - **MO done:** its bundles stay valid for late scans, and their unscanned operations go to the review list (IE spec §4.4).
   - **MO done with a backorder:** its open bundles not yet finished move to the backorder MO (TD-63).
   - **Split or merged MO:** refused while the MO has open bundles.
@@ -188,16 +188,19 @@ Details, practice and options: `Bundle Tickets — Design Note v0.1.md`.
 
 ## 5. The terminal
 
-### 5.1 Modes
+### 5.1 Identity
+Every terminal works the same way (MES-03, MES-04):
+- **A badge sets the identity.** Every coupon scanned after it is that worker's.
+- **The identity stays** until another badge, the terminal's idle time without any scan, or the local day change (MES-11).
+- **How a terminal is used** decides only how often workers badge:
 
-| | Dedicated | Shared |
+| Use | Who | What the worker scans |
 |---|---|---|
-| Where | One workstation | Several workstations, or a line |
-| Identity | Set by a badge scan; stays until another badge, or the timeout of MES-11 | Set by a badge scan; clears after the next coupon, or after `[P 30 s]` with no coupon |
-| One trip | Coupon | Badge, then coupon |
-| A finish | One scan | Two scans (badge, coupon) |
+| One person (*dedicated*) | One workstation | A badge at the start of the shift, then coupons only |
+| Several people (*shared*) | Several workstations, or a line | Their badge, then their coupons, each time they come to the terminal |
 
-A terminal's mode and default line are set in the terminal register (§8.4).
+- **The idle time** is set per terminal in the register (§8.4), defaulting to the company setting `[P 2 h]`. A shared terminal gets a short one, so a worker who forgets to badge is stopped with "Scan your badge first" rather than credited to the previous worker.
+- **The previous worker's name is always on screen** and in every confirmation. A worker who sees someone else's name presses Undo (MES-12) and badges.
 
 ### 5.2 Scanning
 - **Start:** a worker scans an operation's coupon when they start it. At a station that does several operations, they scan each coupon.
@@ -212,16 +215,16 @@ From the reference set, at once, whether online or not:
 | Scan | Screen | Sound / colour |
 |------|--------|----------------|
 | Badge | The worker's name, or "Badge 041…" if not in the set | Short beep |
-| Start | "Started: *style · operation · quantity*" | Beep, green |
+| Start | "*Name* — Started: *style · operation · quantity*" | Beep, green |
 | Finish | "Finished: *operation* · *minutes* (standard *s*)" | Beep, green |
 | Repeat within 30 s | "Already started" | Soft beep |
 | Coupon not in the set | "Unknown ticket, saved for checking" | Warning tone, amber |
 | Coupon of a cancelled bundle | "Bundle cancelled, saved for checking" | Warning, amber |
 | Started by someone else on this terminal | "Started by *name*, saved for checking" | Warning, amber |
-| Coupon without a worker (shared mode) | "Scan your badge first" | Error tone, red; not saved |
+| Coupon with no worker identified | "Scan your badge first" | Error tone, red; not saved |
 
 - **Every scan with a worker is saved,** whatever the screen says (MES-06). Odoo makes the final judgement (§6).
-- **The screen always shows** the current worker (dedicated mode), the number of unsent scans, the time of the last sync, and whether the terminal is online.
+- **The screen always shows** the current worker, large, the number of unsent scans, the time of the last sync, and whether the terminal is online.
 - **Language:** the screens are in Vietnamese, with large text and colours. They need no reading beyond the name and the operation.
 
 ### 5.4 The queue and sync
@@ -307,7 +310,7 @@ When a scan arrives, Odoo applies the rules of IE spec §4.3. Summary:
 HR gives each worker a Badge ID and prints the card with core's tools. The MES back office lists scanning workers without a badge.
 
 ### 8.4 Terminals
-- **The register:** name, mode, default line, active, last sync, unsent scans reported, app version.
+- **The register:** name, default line, idle time, active, last sync, unsent scans reported, app version.
 - **Setting up a device:** a supervisor issues the terminal's token and scans the setup code into the device, once (§9.2), with a 2D scanner or a camera. Issuing a new token invalidates the old one.
 - **Security fields:** last address, refused requests and the time of the last refusal (§9.2).
 - **Monitoring:** during working hours, the back office lists terminals that have not synced for `[P 1 h]`.
@@ -394,10 +397,10 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 
 | ID | Item |
 |----|------|
-| OPEN-M2 | Devices and how many: likely PCs running Debian with HID scanners (2D imagers recommended), phones with cameras; the mix of dedicated and shared terminals per line. Setup, not design. |
+| OPEN-M2 | Devices and how many: likely PCs running Debian with HID scanners (2D imagers recommended), phones with cameras; how many terminals per line, and which are used by one person or several. Setup, not design. |
 | OPEN-M3 | Ticket media, printer, layout and symbology: decided by the pilot of the Bundle Tickets note §9. Who prints (planner or cutting room). |
 | OPEN-M4 | Bundle quantities: a fixed size with a remainder, or typed per bundle from the cut. Both are offered (§4.1); which is the norm is practice. |
-| OPEN-M6 | What cancelling an MO does to bundles that already hold credits, and whether terminals' reference set includes bundles of done MOs (technical design TD-OPEN-14). To settle in `mes_capture` step 2. |
+| OPEN-M6 | **Closed 2026-12-14** (Peter): cancelling an MO cancels its bundles and keeps the credits already earned; the reference set includes bundles of MOs done within the last 7 days (technical design §3.9, §3.11). |
 | OPEN-M5 | The scanning test (viability gate V5): now a test of batch sync and throughput with `workers = 2`, since the worker no longer waits for Odoo. |
 
 ### 11.2 Technical flags
@@ -424,3 +427,5 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 | 0.1 | 2026-12-12 | **Security review.** MES-16 revised by Peter: the allow-list covers the sync endpoint only, as one server-wide setting, and nginx restores the client address behind Cloudflare. MES-20 agreed, for all employees through `auth_totp_mail_enforce`. New MES-21: the *Shop Floor: Supervisor* group. Decision rows only: §9 still has the earlier wording. |
 | 0.1 | 2026-12-12 (tickets) | MES-22 (part tickets) agreed by Peter; MES-23 (coupon symbology as a company setting) proposed. Bundles and tickets now have their own document, `Bundle Tickets — Design Note v0.1.md`. Decision rows only: §4.2 still says one ticket per bundle. Later the same day, MES-22 reworded: ticket parts are sections in timeSSD's Group shape, one ticket per section (Peter). MES-23 agreed. |
 | 0.1 | 2026-12-12 (body) | **Body brought in line** with MES-16 and MES-20 to MES-23: companions (Bundle Tickets note, technical design v1.0, module doc); bundles' default line and MO events (§4.1); tickets per section (§4.2); planners and sections (§8.1); setup scanning (§8.4); the supervisor group (§9.1); the allow-list on the sync endpoint only, Cloudflare, two-factor login (§9.2); OPEN-M2, M3 and new M6; FLAG-TECH-M1, M2 and M7 resolved. |
+| 0.1 | 2026-12-14 | **No terminal modes** (Peter). MES-03, MES-04 and MES-11 revised: one rule for every terminal, the identity staying until another badge, the terminal's idle time or the day change; the idle time is set per terminal; the shared mode's clearing after each coupon is dropped. §5.1 rewritten, §5.3 and §8.4 updated, OPEN-M2 reworded. |
+| 0.1 | 2026-12-14 (step 2) | OPEN-M6 closed by Peter: an MO's cancel keeps earned credits (§4.1); bundles of MOs done within 7 days stay in the reference set. |

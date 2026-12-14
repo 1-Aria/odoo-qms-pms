@@ -4,6 +4,7 @@ import re
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import SQL
 
 COUPON_RE = re.compile(r"M(\d{1,9})-(\d{1,9})")
 
@@ -67,6 +68,9 @@ class MesBundle(models.Model):
     company_id = fields.Many2one(
         related="production_id.company_id", store=True, index=True
     )
+    credit_ids = fields.One2many(comodel_name="mes.credit", inverse_name="bundle_id", string="Credits")
+    credited_count = fields.Integer(string="Credited", compute="_compute_credited_count")
+    review_count = fields.Integer(string="Open Review Items", compute="_compute_review_count")
 
     _sql_constraints = [
         (
@@ -80,6 +84,27 @@ class MesBundle(models.Model):
     def _compute_operation_count(self):
         for bundle in self:
             bundle.operation_count = len(bundle._mes_operations())
+
+    def _compute_credited_count(self):
+        for bundle in self:
+            bundle.credited_count = len(bundle._mes_operations() & bundle._mes_credited_operations())
+
+    def _compute_review_count(self):
+        groups = self.env["mes.review"]._read_group(
+            [("bundle_id", "in", self.ids), ("state", "=", "open")], ["bundle_id"], ["__count"]
+        )
+        counts = {bundle.id: count for bundle, count in groups}
+        for bundle in self:
+            bundle.review_count = counts.get(bundle.id, 0)
+
+    def _mes_credits(self, active_only=True):
+        Credit = self.env["mes.credit"].sudo()
+        if not active_only:
+            Credit = Credit.with_context(active_test=False)
+        return Credit.search([("bundle_id", "in", self.ids)])
+
+    def _mes_credited_operations(self):
+        return self._mes_credits().operation_id
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -114,10 +139,18 @@ class MesBundle(models.Model):
                         bundles=", ".join(printed.mapped("name")),
                     )
                 )
+            credited = self._mes_credits().bundle_id
+            if credited:
+                raise UserError(
+                    self.env._(
+                        "The quantity of %(bundles)s cannot change: operations are credited.",
+                        bundles=", ".join(credited.mapped("name")),
+                    )
+                )
         return super().write(vals)
 
     @api.ondelete(at_uninstall=False)
-    def _unlink_except_printed(self):
+    def _unlink_except_used(self):
         printed = self.filtered("printed_at")
         if printed:
             raise UserError(
@@ -125,6 +158,18 @@ class MesBundle(models.Model):
                     "%(bundles)s cannot be deleted: the ticket is printed. "
                     "Cancel the bundle instead.",
                     bundles=", ".join(printed.mapped("name")),
+                )
+            )
+        used = (
+            self._mes_credits(active_only=False).bundle_id
+            | self.env["mes.scan"].sudo().search([("bundle_id", "in", self.ids)]).bundle_id
+        )
+        if used:
+            raise UserError(
+                self.env._(
+                    "%(bundles)s cannot be deleted: they have scans or credits. "
+                    "Cancel them instead.",
+                    bundles=", ".join(used.mapped("name")),
                 )
             )
 
@@ -176,15 +221,25 @@ class MesBundle(models.Model):
     def _mes_cancel(self, reason):
         if self.filtered(lambda bundle: bundle.state != "open"):
             raise UserError(self.env._("Only open bundles can be cancelled."))
+        credited = self._mes_credits().bundle_id
+        if credited and not self.env.context.get("mes_mo_cancel"):
+            raise UserError(
+                self.env._(
+                    "%(bundles)s cannot be cancelled: they have credits. "
+                    "Move or remove the credits first.",
+                    bundles=", ".join(credited.mapped("name")),
+                )
+            )
         self.write({"state": "cancelled", "cancel_reason": reason})
+        for bundle in credited:
+            # Cancelled with its MO: the work was done, so its credits stay.
+            bundle._message_log(body=self.env._("Cancelled with its MO; its credits stay."))
 
     def _mes_stays_on_done_mo(self):
-        """Whether the bundle stays on its MO when the MO is done with a backorder.
-
-        Step 2 keeps bundles whose last operation has an active credit.
-        """
+        """Whether the bundle stays on its MO when the MO is done with a backorder:
+        when its last operation has an active credit."""
         self.ensure_one()
-        return False
+        return self._mes_operations()[-1:] <= self._mes_credited_operations()
 
     def action_cancel(self):
         return {
@@ -195,6 +250,61 @@ class MesBundle(models.Model):
             "target": "new",
             "context": {"default_bundle_ids": self.ids},
         }
+
+    def _mes_lock(self):
+        """Lock the bundles' rows, so that a coupon is judged by one transaction at a time."""
+        if self.ids:
+            self.env.cr.execute(
+                SQL("SELECT id FROM mes_bundle WHERE id IN %s FOR UPDATE", tuple(self.ids))
+            )
+
+    def _mes_flag_unscanned(self):
+        """Open an item for each operation without a credit, once the bundle should be complete."""
+        self.ensure_one()
+        operations = self._mes_operations()
+        credited = self._mes_credited_operations()
+        if not operations:
+            return
+        if self.production_id.state != "done" and not operations[-1:] <= credited:
+            return
+        today = self.env["mes.credit"]._mes_local_date(fields.Datetime.now(), self.company_id)
+        for operation in operations - credited:
+            self.env["mes.review"]._mes_open(
+                {
+                    "review_type": "unscanned",
+                    "bundle_id": self.id,
+                    "operation_id": operation.id,
+                    "date": today,
+                    "company_id": self.company_id.id,
+                }
+            )
+
+    def action_credit_by_hand(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Credit by Hand"),
+            "res_model": "mes.credit.change",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_action": "assign", "default_bundle_id": self.id},
+        }
+
+    def _mes_view(self, xmlid, extra_context=None):
+        self.ensure_one()
+        action = self.env["ir.actions.act_window"]._for_xml_id(xmlid)
+        action["domain"] = [("bundle_id", "=", self.id)]
+        action["context"] = dict(extra_context or {})
+        return action
+
+    def action_view_credits(self):
+        return self._mes_view("mes_capture.action_mes_credit")
+
+    def action_view_scans(self):
+        return self._mes_view("mes_capture.action_mes_scan")
+
+    def action_view_reviews(self):
+        return self._mes_view("mes_capture.action_mes_review", {"search_default_open": 1})
 
     def action_print_ticket(self):
         self._mes_check_printable()

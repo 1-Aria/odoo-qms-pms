@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_review_view_list" model="ir.ui.view">
+        <field name="name">mes.review.list</field>
+        <field name="model">mes.review</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="date"/>
+                <field name="review_type"/>
+                <field name="employee_id"/>
+                <field name="bundle_id"/>
+                <field name="operation_id"/>
+                <field name="terminal_id" optional="hide"/>
+                <field name="credit_id" optional="show"/>
+                <field name="state" widget="badge" decoration-warning="state == 'open'"
+                       decoration-success="state == 'resolved'" decoration-muted="state == 'dismissed'"/>
+                <field name="note" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mes_review_view_form" model="ir.ui.view">
+        <field name="name">mes.review.form</field>
+        <field name="model">mes.review</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_credit_by_hand" type="object" string="Credit by Hand" class="btn-primary"
+                            groups="mes_capture.group_mes_supervisor"
+                            invisible="state != 'open' or review_type not in ('unscanned', 'unknown_badge', 'unknown_coupon') or not operation_id or credit_id"/>
+                    <button name="action_give_credit" type="object" string="Give Credit to This Worker" class="btn-primary"
+                            groups="mes_capture.group_mes_supervisor"
+                            invisible="state != 'open' or review_type != 'conflict'"/>
+                    <button name="action_dismiss" type="object" string="Dismiss"
+                            groups="mes_capture.group_mes_supervisor" invisible="state != 'open'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="review_type"/>
+                            <field name="date"/>
+                            <field name="employee_id"/>
+                            <field name="bundle_id"/>
+                            <field name="operation_id"/>
+                            <field name="credit_id"/>
+                        </group>
+                        <group>
+                            <field name="scan_id"/>
+                            <field name="terminal_id"/>
+                            <field name="badge"/>
+                            <field name="coupon"/>
+                            <field name="scan_time"/>
+                            <field name="resolved_by" invisible="not resolved_by"/>
+                            <field name="resolved_at" invisible="not resolved_at"/>
+                            <field name="note" invisible="not note"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mes_review_view_search" model="ir.ui.view">
+        <field name="name">mes.review.search</field>
+        <field name="model">mes.review</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="bundle_id"/>
+                <filter name="open" string="Open" domain="[('state', '=', 'open')]"/>
+                <separator/>
+                <filter name="type_conflict" string="Conflicts" domain="[('review_type', '=', 'conflict')]"/>
+                <filter name="type_unscanned" string="Unscanned" domain="[('review_type', '=', 'unscanned')]"/>
+                <filter name="type_unknown" string="Unknown Badges or Tickets" domain="[('review_type', 'in', ('unknown_badge', 'unknown_coupon'))]"/>
+                <filter name="type_cancelled" string="Cancelled Bundles" domain="[('review_type', '=', 'cancelled_bundle')]"/>
+                <filter name="type_clock" string="Unverified Clocks" domain="[('review_type', '=', 'clock')]"/>
+                <filter name="type_error" string="Errors" domain="[('review_type', '=', 'error')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_type" string="Type" context="{'group_by': 'review_type'}"/>
+                    <filter name="group_date" string="Date" context="{'group_by': 'date'}"/>
+                    <filter name="group_bundle" string="Bundle" context="{'group_by': 'bundle_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mes_review" model="ir.actions.act_window">
+        <field name="name">Review List</field>
+        <field name="res_model">mes.review</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing to review</p>
+            <p>Conflicting scans, unknown badges or tickets and operations left unscanned appear here. They never block anything.</p>
+        </field>
+    </record>
+
+    <record id="action_mes_review_dismiss_multi" model="ir.actions.act_window">
+        <field name="name">Dismiss</field>
+        <field name="res_model">mes.review.dismiss</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="model_mes_review"/>
+        <field name="binding_view_types">list</field>
+        <field name="groups_id" eval="[Command.link(ref('mes_capture.group_mes_supervisor'))]"/>
+        <field name="context">{'default_review_ids': active_ids}</field>
+    </record>
+</odoo>

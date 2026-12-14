@@ -35,7 +35,8 @@ class MrpProduction(models.Model):
         res = super()._action_cancel()
         bundles = self.filtered(lambda production: production.state == "cancel")._mes_open_bundles()
         if bundles:
-            bundles._mes_cancel(self.env._("MO cancelled"))
+            # Credits already earned stay: the work was done (TD-OPEN-14).
+            bundles.with_context(mes_mo_cancel=True)._mes_cancel(self.env._("MO cancelled"))
         return res
 
     def button_mark_done(self):

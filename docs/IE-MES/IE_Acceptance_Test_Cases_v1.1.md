@@ -84,7 +84,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | Grades | G4 ≥ 6 (≥ 2 A); G3 ≥ 4 (≥ 1 A); G2 ≥ 2 | Ramp R1 / R2 / R3 | 0.75, 0.90 / 0.500, 0.6875, 0.875 / 0.40, 0.55, 0.70, 0.85, 0.95 |
 | Default class, repeat window, run break | R1, 90 days, 2 production days | Bundle-time cap, combined-scan gap | 3 × standard, 2 min |
 | Repeat-scan window, undo window | 30 s, 60 s | Leader grant limit | 60 minutes per worker-day |
-| Dedicated-terminal identity timeout | 2 h | | |
+| Terminal idle time (company default) | 2 h | | |
 
 ---
 
@@ -176,20 +176,24 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
   - (a) Elapsed **885** minutes. The cap is 3 × 24 = **72.0**, so **72.0** count, on the start day; the rest shows as idle time.
   - (b) 80 minutes elapsed, less the 60-minute lunch, = **20**.
 
-### TC-CAP-09 · Identity on a dedicated terminal
+### TC-CAP-09 · Identity on a terminal used by one person
 **Spec:** MES §5.1, MES-11 · **Type:** Rule · **Priority:** P2
-- **Given / Then:**
+- **Given:** a terminal with the default idle time of 2 h.
+- **Then:**
   - A badges at 07:28 and scans coupons all morning → each scan is A's.
   - No scan between 12:00 and 14:05 → at 14:00 (2 h) the identity clears. The next coupon is refused with "Scan your badge first".
   - The identity also clears at the day change.
   - B badging at any time replaces A.
 
-### TC-CAP-10 · Shared terminal: badge, then coupon
-**Spec:** §4.2, MES §5.1 · **Type:** Rule · **Priority:** P1
-- **Given / Then:**
-  - A coupon without a badge → "Scan your badge first", and nothing is saved.
-  - A badge, then a coupon within 30 s → saved as that worker's.
-  - A badge, then nothing for 30 s → the identity clears.
+### TC-CAP-10 · Terminal used by several people: badge, then coupons
+**Spec:** §4.2, MES §5.1, MES-04 · **Type:** Rule · **Priority:** P1
+- **Given:** a terminal with an idle time of 2 minutes.
+- **Then:**
+  - A coupon with no worker identified → "Scan your badge first", and nothing is saved.
+  - A badges, then scans two coupons within a minute → both saved as A's: the identity does not clear after a coupon.
+  - B badges → B replaces A at once; B's coupons are B's.
+  - Nothing scanned for 2 minutes → the identity clears; the next coupon gets "Scan your badge first".
+  - Every confirmation shows the identified worker's name.
 
 ---
 
@@ -767,3 +771,4 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 |---------|------|--------|
 | 0.1–0.3 | 2026-10-18 to 2026-10-19 | See `Archive/IE_Acceptance_Test_Cases_v0.3.md`. |
 | 1.1 | 2026-12-11 | Rewritten for spec v1.1 and the MES specification v0.1.<br>• **New areas:** capture (TC-CAP) and periods (TC-PER).<br>• **Skill** rewritten around family efficiency on the attended clock, IE-confirmed qualifications and grades.<br>• **Bonus** without a multiplier and with one leeway factor.<br>• **Ramp-up** with the class on the style.<br>• **P3 cases deferred** with their functions.<br>• **64 cases** (25 P1, 39 P2). The calculator `ie_reference_calc_v1.py` computes or checks 45 of them. Appendix A maps every v0.3 case. |
+| 1.1 | 2026-12-14 | TC-CAP-09 and TC-CAP-10 rewritten for one terminal rule with an idle time per terminal (MES-03, MES-04, MES-11 revised); F4 names the company default idle time. No figures change. |

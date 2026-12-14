@@ -8,4 +8,7 @@ from . import (
     mrp_routing_workcenter,
     res_company,
     res_config_settings,
+    mes_scan,
+    mes_credit,
+    mes_review,
 )

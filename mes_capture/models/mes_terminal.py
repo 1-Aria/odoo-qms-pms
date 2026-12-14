@@ -1,6 +1,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 import base64
+import datetime
 import hashlib
 import hmac
 import ipaddress
@@ -9,12 +10,16 @@ import logging
 import re
 import secrets
 
+import pytz
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 _logger = logging.getLogger(__name__)
 
 NETWORK_SPLIT_RE = re.compile(r"[,;\s]+")
+# Bundles of MOs done within these days stay in the reference set: their late scans are valid.
+REFERENCE_DONE_DAYS = 7
 
 
 def split_networks(text):
@@ -32,13 +37,15 @@ class MesTerminal(models.Model):
     name = fields.Char(
         required=True, tracking=True, help="Where the device is, e.g. Line 3 – station 12."
     )
-    mode = fields.Selection(
-        selection=[("dedicated", "Dedicated"), ("shared", "Shared")],
+    # No modes (MES-03): one rule for every terminal, with its own idle time.
+    identity_timeout_min = fields.Integer(
+        string="Forget Worker After (min)",
         required=True,
-        default="dedicated",
+        default=lambda self: self.env.company.mes_identity_timeout_min,
         tracking=True,
-        help="Dedicated: one workstation, the worker badges once. "
-        "Shared: the worker badges before every coupon.",
+        help="Minutes without a scan after which the terminal forgets the worker, who must "
+        "badge again. Long where one person works, a minute or two where several share the "
+        "terminal.",
     )
     line_id = fields.Many2one(
         comodel_name="mrp.workcenter",
@@ -61,6 +68,22 @@ class MesTerminal(models.Model):
     )
     has_token = fields.Boolean(readonly=True, copy=False)
     network_open = fields.Boolean(compute="_compute_network_open")
+    last_sync_at = fields.Datetime(string="Last Sync", readonly=True, copy=False)
+    last_ip = fields.Char(string="Last Address", readonly=True, copy=False)
+    queued_count = fields.Integer(string="Unsent Scans", readonly=True, copy=False)
+    app_version = fields.Char(readonly=True, copy=False)
+    refused_count = fields.Integer(string="Refused Requests", readonly=True, copy=False)
+    last_refused_at = fields.Datetime(string="Last Refused", readonly=True, copy=False)
+    last_refused_reason = fields.Char(readonly=True, copy=False)
+    stale = fields.Boolean(compute="_compute_stale", search="_search_stale")
+
+    _sql_constraints = [
+        (
+            "identity_timeout_positive",
+            "CHECK (identity_timeout_min > 0)",
+            "The idle time must be positive.",
+        ),
+    ]
 
     def _compute_network_open(self):
         network_open = not self._mes_allowed_networks_text()
@@ -180,3 +203,164 @@ class MesTerminal(models.Model):
         if ip.version == 6 and ip.ipv4_mapped:
             ip = ip.ipv4_mapped
         return any(ip in network for network in self._mes_allowed_networks())
+
+    # ------------------------------------------------------------------
+    # Monitoring
+    # ------------------------------------------------------------------
+
+    def _mes_company_working(self, now):
+        """Whether the terminal's company calendar has working time at this moment."""
+        self.ensure_one()
+        calendar = self.company_id.resource_calendar_id
+        if not calendar:
+            return True
+        end = pytz.utc.localize(now)
+        intervals = calendar._work_intervals_batch(end - datetime.timedelta(minutes=1), end)
+        return bool(list(intervals[False]))
+
+    def _compute_stale(self):
+        now = fields.Datetime.now()
+        working = {}
+        for terminal in self:
+            company = terminal.company_id
+            if company.id not in working:
+                working[company.id] = terminal._mes_company_working(now)
+            silent_since = now - datetime.timedelta(minutes=company.mes_stale_min)
+            terminal.stale = bool(
+                terminal.active
+                and terminal.has_token
+                and working[company.id]
+                and (not terminal.last_sync_at or terminal.last_sync_at < silent_since)
+            )
+
+    def _search_stale(self, operator, value):
+        if operator not in ("=", "!="):
+            raise UserError(self.env._("Unsupported search on Stale."))
+        stale_ids = self.search([("has_token", "=", True)]).filtered("stale").ids
+        positive = (operator == "=") == bool(value)
+        return [("id", "in" if positive else "not in", stale_ids)]
+
+    # ------------------------------------------------------------------
+    # Sync (TD-56, TD-66, TD-67)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _mes_sync_request(self, address, authorization, params):
+        """Check a sync request and answer it. Called with elevated rights by the route."""
+        token = None
+        if isinstance(authorization, str):
+            scheme, _sep, value = authorization.strip().partition(" ")
+            if scheme.lower() == "bearer":
+                token = value.strip()
+        terminal = self._mes_terminal_for_token(token)
+        if not self._mes_address_allowed(address):
+            return self._mes_refuse("network", address, terminal, "address outside the allowed networks")
+        if not terminal:
+            return self._mes_refuse("not_authorised", address, terminal, "unknown, revoked or archived token")
+        params = params if isinstance(params, dict) else {}
+        events = params.get("events")
+        if not isinstance(events, list):
+            return self._mes_refuse("bad_request", address, terminal, "no list of events")
+        if len(events) > terminal.company_id.mes_max_events:
+            return self._mes_refuse(
+                "too_many_events", address, terminal, "%s events" % len(events)
+            )
+        return terminal._mes_sync(params, address=address)
+
+    @api.model
+    def _mes_refuse(self, code, address, terminal, detail):
+        _logger.warning("MES sync refused from %s: %s (%s)", address, code, detail)
+        if terminal:
+            terminal.sudo().write(
+                {
+                    "refused_count": terminal.refused_count + 1,
+                    "last_refused_at": fields.Datetime.now(),
+                    "last_refused_reason": "%s: %s" % (code, detail),
+                }
+            )
+        return {"refused": code}
+
+    @api.model
+    def _mes_ms(self, dt):
+        return int(pytz.utc.localize(dt).timestamp() * 1000)
+
+    def _mes_sync(self, params, address=None):
+        """Receive a terminal's events and answer with acks, settings and the reference set."""
+        self.ensure_one()
+        terminal = self.sudo()
+        now = fields.Datetime.now()
+        try:
+            queued = int(params.get("queued_count") or 0)
+        except (TypeError, ValueError):
+            queued = 0
+        terminal.write(
+            {
+                "last_sync_at": now,
+                "last_ip": address or False,
+                "queued_count": queued,
+                "app_version": str(params.get("app_version") or "")[:64] or False,
+            }
+        )
+        acks = self.env["mes.scan"].sudo()._mes_receive(params.get("events") or [], terminal)
+        reference, digest = terminal._mes_reference_set()
+        return {
+            "server_time": self._mes_ms(fields.Datetime.now()),
+            "acks": acks,
+            "settings": terminal._mes_settings(),
+            "reference_hash": digest,
+            "reference": reference if params.get("reference_hash") != digest else None,
+        }
+
+    def _mes_settings(self):
+        self.ensure_one()
+        company = self.company_id
+        return {
+            "repeat_window_s": company.mes_repeat_window_s,
+            "undo_window_s": company.mes_undo_window_s,
+            "identity_timeout_min": self.identity_timeout_min,
+            "refresh_min": company.mes_refresh_min,
+            "queue_warn_min": company.mes_queue_warn_min,
+            "max_events": company.mes_max_events,
+        }
+
+    def _mes_reference_set(self):
+        """What the terminal needs to confirm scans offline (MES-06, MES-13), and its hash."""
+        self.ensure_one()
+        company = self.company_id
+        employees = self.env["hr.employee"].sudo().search(
+            [("company_id", "=", company.id), ("barcode", "!=", False)], order="id"
+        )
+        cutoff = fields.Datetime.now() - datetime.timedelta(days=REFERENCE_DONE_DAYS)
+        bundles = self.env["mes.bundle"].sudo().search(
+            [
+                ("company_id", "=", company.id),
+                ("state", "=", "open"),
+                ("production_id.state", "!=", "cancel"),
+                "|",
+                ("production_id.state", "!=", "done"),
+                ("production_id.date_finished", ">=", cutoff),
+            ],
+            order="id",
+        )
+        keys, routings, rows = {}, {}, []
+        for bundle in bundles:
+            operations = bundle._mes_operations()
+            signature = tuple(operations.ids)
+            if signature not in keys:
+                keys[signature] = "r%d" % (len(keys) + 1)
+                routings[keys[signature]] = [
+                    [operation.id, number, operation.name]
+                    for number, operation in enumerate(operations, start=1)
+                ]
+            rows.append(
+                [bundle.id, bundle.name, bundle.product_id.display_name, bundle.qty, keys[signature]]
+            )
+        data = {
+            "employees": [[employee.barcode, employee.name] for employee in employees],
+            "bundles": rows,
+            "routings": routings,
+        }
+        digest = hashlib.sha256(
+            json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+        ).hexdigest()
+        return data, digest

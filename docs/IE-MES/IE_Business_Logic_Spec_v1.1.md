@@ -137,7 +137,7 @@ IE produces two things per worker per month:
 | **Line** | A sewing line. |
 | **Bundle** | A physical group of cut pieces of one MO and one shade, with a quantity and a line fixed when it is generated, and a ticket. |
 | **Coupon** | One code on a bundle's ticket per OB operation. It identifies bundle × operation. |
-| **Terminal** | A scanning station: dedicated to one workstation, or shared. |
+| **Terminal** | A scanning station, used by one person or shared by several; it works the same way either way. |
 | **Scan** | A worker's record of one coupon, with the terminal's time. |
 | **Start scan, finish scan** | The first scan of a coupon is its start. The same worker scanning it again is its finish (§4.2). |
 | **Credit** | One bundle operation credited to one worker: the bundle quantity × the SAM, on a date. A *production credit* comes from a start scan or is set by hand; a *repair credit* comes from a passed repair (§6.5). |
@@ -216,10 +216,10 @@ This section states what IE needs from capture. How terminals work, what they sh
 ### 4.1 Bundles
 - **Generation.** When an MO's cut panels are bundled, its bundles are generated, each with a quantity, a shade and a line. Each gets a ticket with one coupon per OB operation (DEC-25).
 - **Quantity.** A bundle's quantity is fixed when it is generated. The credited quantity of any of its operations is that quantity (DEC-04).
-- **Cancelled bundles.** A cancelled bundle earns nothing, and scans of its coupons go to the review list.
+- **Cancelled bundles.** A cancelled bundle earns nothing more: scans of its coupons go to the review list. Credits earned before the cancellation stay, since the work was done (MES specification §4.1, 2026-12-14).
 
 ### 4.2 Scanning
-- **Identity.** On a shared terminal the worker scans their badge before each coupon. On a dedicated terminal the identity stays until someone else badges.
+- **Identity.** A badge identifies the worker until another badge, the terminal's idle time without a scan, or the day change. Where several people share a terminal, each badges before their coupons (MES specification MES-04, MES-11).
 - **Start scan, required.** The worker scans an operation's coupon when they start it. At a station that does several operations, they scan each coupon. The first scan of a coupon credits that worker and starts its bundle time (DEC-26).
 - **Finish scan, encouraged.** When the bundle is done, the worker scans the same coupon again. That ends its bundle time.
   - It is never required. Without it, the bundle's time runs to the worker's next start scan, within the cap of §9.2.
@@ -821,3 +821,5 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 1.1 | 2026-12-11 (later) | Amendments from the MES specification (MES-12 and §5.5, agreed 2026-12-11): undo of the last scan (§4.2, §4.3); scans with an unverified clock on the review list (§4.4). Repeat-scan window renamed (§12); Appendix A wording; the rationale named among the companions. |
 | 1.1 | 2026-12-12 | **Master data restored** (Peter, 2026-12-12). The design review had dropped fit-gap FG-16 to FG-20 in its summary without a decision. DEC-38: machine types, each family on one machine type, the skill-evaluated default from the machine type, product types; sections belong to capture (MES-22); precedence deferred. DEC-39: no eligibility flag, recorded. DEC-12 amended. §2 definitions, §3.1, §3.5, §8.2, §15 and Appendix A updated. §12 notes the proposal to make the repeat window an MES setting (TD-62). |
 | 1.1 | 2026-12-12 (later) | TD-62 agreed by Peter: DEC-21 amended and §12 updated, the repeat-scan window is an MES company setting. |
+| 1.1 | 2026-12-14 (later) | §4.1: credits earned before a bundle is cancelled stay (Peter, technical design TD-OPEN-14). |
+| 1.1 | 2026-12-14 | Terminal and §4.2 *Identity* follow the MES specification's single terminal rule (MES-03, MES-04, MES-11 revised). |

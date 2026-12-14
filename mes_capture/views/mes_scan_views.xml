@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_scan_view_list" model="ir.ui.view">
+        <field name="name">mes.scan.list</field>
+        <field name="model">mes.scan</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="scan_time"/>
+                <field name="terminal_id"/>
+                <field name="employee_id"/>
+                <field name="badge" optional="hide"/>
+                <field name="bundle_id"/>
+                <field name="operation_id"/>
+                <field name="event_type" optional="hide"/>
+                <field name="result" widget="badge"
+                       decoration-success="result in ('start', 'finish')"
+                       decoration-warning="result in ('conflict', 'review', 'error')"
+                       decoration-muted="result in ('ignored', 'undone', 'undo_applied', 'undo_refused')"/>
+                <field name="message" optional="show"/>
+                <field name="clock_verified" optional="hide"/>
+                <field name="received_at" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mes_scan_view_form" model="ir.ui.view">
+        <field name="name">mes.scan.form</field>
+        <field name="model">mes.scan</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="uuid"/>
+                            <field name="event_type"/>
+                            <field name="undo_uuid" invisible="event_type != 'undo'"/>
+                            <field name="terminal_id"/>
+                            <field name="badge"/>
+                            <field name="employee_id"/>
+                            <field name="coupon"/>
+                            <field name="bundle_id"/>
+                            <field name="operation_id"/>
+                        </group>
+                        <group>
+                            <field name="result"/>
+                            <field name="message"/>
+                            <field name="credit_id"/>
+                            <field name="scan_time"/>
+                            <field name="device_time"/>
+                            <field name="clock_offset_ms"/>
+                            <field name="clock_verified"/>
+                            <field name="received_at"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mes_scan_view_search" model="ir.ui.view">
+        <field name="name">mes.scan.search</field>
+        <field name="model">mes.scan</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="bundle_id"/>
+                <field name="terminal_id"/>
+                <field name="badge"/>
+                <field name="coupon"/>
+                <filter name="started" string="Started" domain="[('result', '=', 'start')]"/>
+                <filter name="finished" string="Finished" domain="[('result', '=', 'finish')]"/>
+                <filter name="conflicts" string="Conflicts" domain="[('result', '=', 'conflict')]"/>
+                <filter name="for_review" string="For Review" domain="[('result', '=', 'review')]"/>
+                <filter name="undone" string="Undone" domain="[('result', '=', 'undone')]"/>
+                <filter name="errors" string="Errors" domain="[('result', '=', 'error')]"/>
+                <separator/>
+                <filter name="scan_date" string="Scan Date" date="scan_time"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_terminal" string="Terminal" context="{'group_by': 'terminal_id'}"/>
+                    <filter name="group_employee" string="Worker" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_result" string="Result" context="{'group_by': 'result'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'scan_time:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mes_scan" model="ir.actions.act_window">
+        <field name="name">Scans</field>
+        <field name="res_model">mes.scan</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No scans yet</p>
+            <p>Every event a terminal sends is kept here with what Odoo did with it.</p>
+        </field>
+    </record>
+</odoo>

@@ -20,8 +20,10 @@ decision logs, and their body sections were brought in line the same day.
 
 | # | Scope | Status | Result |
 |---|---|---|---|
-| 1 | Bundles: generation, numbering, cancelling, the MO hooks (cancel, backorder, split and merge refused). Sections on BoM operations. The ticket report: one ticket per section, coupons in Code 128 or QR. The terminal register with its token actions and look-up. Company settings and the server-wide allow-list. The supervisor group, access rules and menus. Tests | code delivered 2026-12-12 | 2026-12-12, first `-i` with tests: 40 post-tests, 2 errors. `test_supervisor_terminals`: `message_post` refuses a user without an email address, so the token actions used `_message_log` instead (a real bug: line leaders may have no email). `test_company_rule`: the second company's work centre took the current company's calendar; the fixture passes its own. Rerun pending |
-| 2 | `mes.scan`, `mes.credit`, judging (TD-55), `mes.review`, supervisor actions, the sync endpoint and reference set; the terminal's sync, refusal and *stale* fields; dependency on `hr`. The credit conditions on the quantity lock, cancelling, deleting and the backorder hook (D11). The MO cancel of bundles that hold credits (to decide) | planned | |
+| 1 | Bundles: generation, numbering, cancelling, the MO hooks (cancel, backorder, split and merge refused). Sections on BoM operations. The ticket report: one ticket per section, coupons in Code 128 or QR. The terminal register with its token actions and look-up. Company settings and the server-wide allow-list. The supervisor group, access rules and menus. Tests | done | 2026-12-12, first `-i` with tests: 40 post-tests, 2 errors. `test_supervisor_terminals`: `message_post` refuses a user without an email address, so the token actions use `_message_log` instead (a real bug: line leaders may have no email). `test_company_rule`: the second company's work centre took the current company's calendar; the fixture passes its own. Rerun with `-u`: `exit=0`, 40 post-tests, no failures. UI checked by Peter as administrator and as a supervisor: sections, generation, tickets in Code 128 and QR, terminals and tokens, the supervisor's menus and read-only MO |
+| 1.1 | No terminal modes (MES-03, MES-04, MES-11 revised 2026-12-14): the terminal's `mode` replaced by `identity_timeout_min`; the company setting `mes_shared_identity_s` removed; views, settings and tests adjusted | done | 2026-12-14: `-u` with tests: `exit=0`, 41 post-tests, no failures. UI checked by Peter: the terminal's idle time, the *Identity* setting |
+| 2 | Scans, credits, judging (TD-55), undo, the review list with unscanned detection, supervisor actions (credit by hand, move, remove, dismiss), the sync endpoint with its checks and the reference set; the terminal's sync and refusal fields and *stale*; the step-1 rules completed with credits (D11, D30); dependency on `hr` | done | 2026-12-14. First `-u`: `exit=255` before any test: the scan search view's `default_period="today"` failed view validation; replaced by a plain date filter. Second: 75 post-tests, 1 failure, `test_reference_set`: the test set an MO's finish date back by SQL while its ORM write was still pending, and `invalidate_recordset()` flushed it over the SQL; the test now flushes first. Third: `exit=0`, 75 post-tests, no failures. `curl` against `/mes/api/sync` (inside the container): a valid token answered with `server_time`, empty acks, settings and the reference set; a wrong token `not_authorised`; with the allowed networks set elsewhere, `network`. UI checked by Peter |
+| 3 | Manual transfer (MES-14, low priority): a supervisor uploads a terminal's exported file of events | later | |
 
 ## Technical design decisions this step rests on
 
@@ -34,6 +36,19 @@ All agreed by Peter on 2026-12-12, as recommended here:
 | TD-62 | Capture settings are company settings | Agree, without the allow-list, which is server-wide (TD-66 revised 2026-12-12). Adds the shared-terminal identity timeout and the coupon symbology (D13). Spec DEC-21 and §12 amended to match |
 | TD-63 | Bundles of an MO marked done with a backorder move to the backorder | Agree, with the hook in D5 |
 | TD-64 | Odoo work orders left alone | Agree. Nothing in this step touches work orders |
+
+## Step 2 decisions
+
+All agreed by Peter on 2026-12-14, as recommended, and recorded in the technical design (§0.1, §3.5–3.11, TD-OPEN-14) and the MES specification (OPEN-M6).
+
+| Item | Subject | Agreed as |
+|---|---|---|
+| TD-54 | The credit is the record: one `mes.credit` per credited bundle operation, which IE extends | Agree (D18) |
+| TD-55 | A coupon's credit is a function of its scans, re-read in scan-time order on every arrival or undo | Agree, with two additions (D19): a credit removed by a supervisor stays removed, and a change refused by `_mes_can_change()` keeps the current holder |
+| TD-58 | MES knows nothing of IE; IE refuses changes through a hook on `mes.credit` | Agree (D25). The hook returns the refusal's reason, so actions can show it |
+| TD-OPEN-14 (a) | What cancelling an MO does to bundles that already hold credits | The MO's open bundles are cancelled; credits already earned stay, since the work was done. Only scans after the cancellation go to the review list. Cancelling a credited bundle by hand stays refused (D30) |
+| TD-OPEN-14 (b) | Whether terminals' reference set includes bundles of done MOs, whose late scans are valid | Yes, for MOs done within the last 7 days (the terminal's capacity for unsent scans, MES §5.4). Older ones are left out; Odoo still judges their scans correctly (D27) |
+| — | How the sync route refuses | With a plain result (`{"refused": "<code>"}`), never an exception: on a `type='json'` route Odoo turns an exception into a reply carrying the traceback (technical design §3.10). The route keeps no session (`save_session=False`) (D26) |
 
 ## Divergences from the design
 
@@ -66,19 +81,41 @@ Against technical design §3.1–3.4 and §3.12 before 2026-12-12. The design wa
 | D10 | **Quantity and deletion.** A bundle's quantity cannot change once its ticket is printed (`printed_at` set). A printed bundle cannot be deleted; it is cancelled, so that scans of its ticket are recognised as scans of a cancelled bundle. Cancelling needs a reason and is final. |
 | D11 | **Rules waiting for step 2.** The design also bases these rules on credits, which come in step 2:<br>• quantity locked once a credit exists;<br>• no cancelling while a credit is active;<br>• no deleting with any scan or credit;<br>• the backorder keeps bundles whose last operation is credited.<br>Step 1 applies them on `printed_at` only, where the design says so, and through `_mes_stays_on_done_mo()` (D5). |
 | D12 | **The coupon code** is `M<bundle id>-<operation id>` (TD-57). `_mes_parse_coupon` accepts only `^M(\d{1,9})-(\d{1,9})$`. A badge cannot match it, since core allows only letters and digits in a Badge ID (`odoo/addons/hr/models/hr_employee.py:441-446`). |
-| D13 | **Settings.**<br>• **Company settings** (TD-62): bundle size, coupon symbology (D16), repeat and undo windows, the dedicated-terminal identity timeout, the shared-terminal identity timeout, refresh, queue warning, stale threshold, maximum events per sync. Step 1 uses the bundle size and the symbology; the rest are read by step 2 and `mes_terminal`.<br>• **Server-wide** (TD-66): the allowed networks, in `ir.config_parameter` `mes_capture.allowed_networks`. |
-| D14 | **Terminal tokens** (TD-56).<br>• **Storage:** a token is `secrets.token_urlsafe(32)`. The terminal stores its first 8 characters (`token_index`) and its SHA-256 (`token_hash`), never the token. Both fields are readable by `base.group_system` only and are written with elevated rights after an access check.<br>• **Setup code:** *New Token* shows the token once, as a setup QR in a transient wizard. The QR is drawn in Python (`ir.actions.report.barcode`, `odoo/odoo/addons/base/models/ir_actions_report.py:675`), never through the `/report/barcode` URL, which would put the token in the request logs. *Done* clears the image. A wizard closed otherwise keeps it until the transient vacuum.<br>• **Chatter:** issuing and revoking a token post a message on the terminal. |
+| D13 | **Settings.**<br>• **Company settings** (TD-62): bundle size, coupon symbology (D16), repeat and undo windows, the default idle time of new terminals (`mes_identity_timeout_min`, step 1.1), refresh, queue warning, stale threshold, maximum events per sync. Step 1 uses the bundle size and the symbology; the rest are read by step 2 and `mes_terminal`.<br>• **Server-wide** (TD-66): the allowed networks, in `ir.config_parameter` `mes_capture.allowed_networks`. |
+| D14 | **Terminal tokens** (TD-56).<br>• **Storage:** a token is `secrets.token_urlsafe(32)`. The terminal stores its first 8 characters (`token_index`) and its SHA-256 (`token_hash`), never the token. Both fields are readable by `base.group_system` only and are written with elevated rights after an access check.<br>• **Setup code:** *New Token* shows the token once, as a setup QR in a transient wizard. The QR is drawn in Python (`ir.actions.report.barcode`, `odoo/odoo/addons/base/models/ir_actions_report.py:675`), never through the `/report/barcode` URL, which would put the token in the request logs. *Done* clears the image. A wizard closed otherwise keeps it until the transient vacuum.<br>• **Chatter:** issuing and revoking a token log a note on the terminal (`_message_log`), which works for users without an email address. |
 | D15 | **Sections** (MES-22; design note §5).<br>• **The list:** `mes.section`, shaped like timeSSD's Group: code, name, sequence, active. It is master data, shared by the companies, entered by hand (TD-37). MRP administrators maintain it; planners and supervisors read it.<br>• **On the operation:** each BoM operation may name a section (`mrp.routing.workcenter.mes_section_id`). The section belongs to the style's OB, not to IE's method.<br>• **Kept apart from QMS object parts,** which are defect locations. The two are aligned by codes, never coupled (FG-26), so the module does not depend on `qms_catalog`.<br>• **Extended later:** IE can extend the model (product type, stage) when line engineering returns. |
+| D17 | **No terminal modes** (MES-03, MES-04, MES-11, revised 2026-12-14; step 1.1). Every terminal follows one rule: a badge holds until another badge, the terminal's idle time without a scan, or the day change. Each terminal carries its own idle time (`identity_timeout_min`), defaulting to the company's `mes_identity_timeout_min`; one person or several using it is a matter of that number. The rule itself is applied by `mes_terminal`, which reads the idle time from the sync reply (step 2). |
 | D16 | **Coupon symbology** (MES-23): a company setting, *Code 128* (default) or *QR*. It changes only how tickets are printed: the coupon's content is the same either way. |
+| D18 | **Scans and credits** (TD-54, step 2).<br>• **The journal:** one `mes.scan` per event received, scan or undo. Rows are never deleted; only their result fields change when a coupon is re-judged.<br>• **The credit:** one `mes.credit` per credited bundle operation, with the bundle quantity, the worker, the start and finish times and the local credit date. A partial unique index allows one active credit per bundle operation.<br>• **Never deleted:** undone, superseded and removed credits are archived. Nobody has delete rights on scans or credits. |
+| D19 | **Judging** (TD-55, technical design §3.7). For one coupon (bundle × operation), its scans with a result in `start`, `finish`, `ignored`, `conflict` are read in `(scan_time, id)` order, under a row lock on the bundle (`SELECT … FOR UPDATE`):<br>• **Removed credit:** if a supervisor removed the coupon's credit, its scans are `ignored` and no credit is made.<br>• **Fixed credit:** if the active credit was set or moved by a supervisor, its worker holds it; the credit is not changed.<br>• **Otherwise** the first scan's worker holds the credit, and that scan is `start`.<br>• **The holder's scans:** the first more than the repeat window (`mes_repeat_window_s` of the bundle's company) after the start is `finish`; the others are `ignored`.<br>• **Other workers' scans** are `conflict`, each with an open review item.<br>• **The credit** is created or updated to match (worker, start and finish scans and times, credit date). A change of worker or start, or archiving, first asks `_mes_can_change()`; if it refuses, the current holder stands and the other scans are `conflict`.<br>• **No scan left** (all undone): the credit is archived, if allowed.<br>• **Review items** of type `conflict` open for conflicting scans and resolve for scans no longer in conflict.<br>• **Order:** the result depends only on the scans, so it is the same whatever order they arrive in. |
+| D20 | **Undo** (MES-12). An `undo` event names the scan it cancels (`undo_uuid`). It is applied when that scan exists, came from the same terminal, is not already undone, and the two device times are at most the undo window apart (`mes_undo_window_s`). The target becomes `undone`, its open review items are resolved, and its coupon is re-judged. Otherwise the event is `undo_refused`. |
+| D21 | **Resolving a scan.**<br>• **Badge:** an active `hr.employee` of the terminal's company with that Badge ID, read with elevated rights (the field is HR-only, `odoo/addons/hr/models/hr_employee.py:145`). None → `review`, item `unknown_badge`.<br>• **Coupon:** `_mes_parse_coupon`, then a bundle of the terminal's company and one of `bundle._mes_operations()`. Otherwise → `review`, item `unknown_coupon`.<br>• **Cancelled bundle** → `review`, item `cancelled_bundle`. A bundle of a done MO is valid.<br>• **Unverified clock** (`clock_verified` false): judged as usual, plus an item `clock`. |
+| D22 | **The review list** (`mes.review`). Types: `conflict`, `unknown_badge`, `unknown_coupon`, `cancelled_bundle`, `clock`, `unscanned`, `error`. An item is `open` until its cause clears (`resolved`, automatically or by a supervisor's action) or a supervisor dismisses it with a note (`dismissed`). One item per type and scan, and one `unscanned` item per bundle operation (partial unique indexes). It never blocks anything. |
+| D23 | **Unscanned detection** (technical design §3.8). A scheduled action every 15 minutes looks at the bundles touched since its last run (a watermark in `ir.config_parameter` `mes_capture.unscanned_watermark`): bundles whose credits changed, and bundles of MOs done since. For each open bundle whose last operation has an active credit, or whose MO is done, every operation without an active credit gets an open `unscanned` item. An item resolves when an active credit appears for its operation. |
+| D24 | **Supervisor actions** (technical design §3.9), through one wizard (`mes.credit.change`), each with a required reason:<br>• **Credit by hand:** a bundle operation without an active credit, and a worker. It creates a `manual`, `fixed` credit, dated now (TC-CAP-05).<br>• **Move:** another worker; the credit becomes `fixed` and keeps its dates (spec §4.5).<br>• **Remove:** the credit is archived and marked `removed`; its scans cannot recreate it (D19).<br>• Move and remove ask `_mes_can_change()` and refuse with its reason.<br>• Every action records the user and time on the credit, resolves the review item it came from, and logs a note in the bundle's chatter (`_message_log`, which works for users without an email address): the operation, the old and new worker, the user and the reason. |
+| D25 | **The change hook** (TD-58). `mes.credit._mes_change_refusal()` returns `False`, or the reason a change is refused. `_mes_can_change()` is `not _mes_change_refusal()`. `ie_base` overrides the first to refuse credits booked in closed IE periods. |
+| D26 | **The sync endpoint** (technical design §3.10, TD-56, TD-66, TD-67).<br>• **Route:** `POST /mes/api/sync`, `type='json'`, `auth='public'`, `save_session=False`. It passes the client address (`request.httprequest.remote_addr`, after ProxyFix), the `Authorization` header and the parameters to `mes.terminal._mes_sync_request`, with elevated rights, and returns its result. All logic is in model methods, tested by `TransactionCase`; the route is checked with `curl`.<br>• **Checks, in order:** the address against the allow-list; a `Bearer` token of an active terminal; `events` a list of at most the company's `mes_max_events`. The first failure returns `{"refused": code}` (`network`, `not_authorised`, `too_many_events`, `bad_request`), logs a warning with the address and the reason, and, when the token names a terminal, counts the refusal on it.<br>• **Accepted:** `_mes_sync` updates the terminal's sync fields, receives the events and returns the reply.<br>• **One transaction per call.** Each event runs in a savepoint; an unexpected error stores the event with result `error` and an `error` review item, so a bad event never blocks a terminal's queue. |
+| D27 | **The reference set** (MES-06, MES-13, technical design §3.11).<br>• **Employees:** `[badge, name]` of active employees of the terminal's company with a Badge ID.<br>• **Bundles:** `[id, name, style and variant, quantity, routing key]` of the company's open bundles whose MO is not cancelled and not done, or done within the last 7 days (TD-OPEN-14 b).<br>• **Routings:** `{key: [[operation id, number, name], …]}`, one entry per distinct operation list, so bundles of one style share it.<br>• **Hash:** SHA-256 of the set as canonical JSON. The reply carries the set only when the terminal's `reference_hash` differs. |
+| D28 | **Times** (MES §5.5, technical design §3.5). Events carry `device_time` in milliseconds since the epoch (UTC) and `clock_offset_ms` (server minus device). `scan_time = device_time + clock_offset_ms`. Local dates use the time zone of the company's working calendar (`company.resource_calendar_id.tz`, UTC when empty). The reply carries `server_time` in milliseconds. |
+| D29 | **Stale terminals** (MES §8.4). A terminal is stale when it is active, has a token, has not synced for `mes_stale_min` (or never), and its company's working calendar has working time at the moment (`_work_intervals_batch`, `odoo/addons/resource/models/resource_calendar.py:525`). Non-stored, with a search method for the *Stale* filter. |
+| D30 | **The step-1 rules completed** (D11).<br>• **Quantity:** locked once printed or once any active credit exists.<br>• **Cancelling by hand** (`mes.bundle.cancel`): refused while the bundle has an active credit ("move or remove its credits first").<br>• **Cancelling the MO:** cancels its open bundles even with credits, which stay (TD-OPEN-14 a); the bundle's chatter notes it.<br>• **Deleting:** refused for a bundle with any scan or credit, active or not.<br>• **Backorder:** `_mes_stays_on_done_mo()` is true when the bundle's last operation has an active credit. |
 
 ## Folder structure
 
 ```
 mes_capture/
 ├── __init__.py, __manifest__.py
+├── controllers/                      (step 2)
+│   ├── __init__.py
+│   └── main.py
+├── data/                             (step 2)
+│   └── mes_capture_cron.xml
 ├── models/
 │   ├── __init__.py
 │   ├── mes_bundle.py
+│   ├── mes_credit.py                 (step 2)
+│   ├── mes_review.py                 (step 2)
+│   ├── mes_scan.py                   (step 2)
 │   ├── mes_section.py
 │   ├── mes_terminal.py
 │   ├── mrp_production.py
@@ -91,6 +128,10 @@ mes_capture/
 │   ├── mes_bundle_cancel_views.xml
 │   ├── mes_bundle_generate.py
 │   ├── mes_bundle_generate_views.xml
+│   ├── mes_credit_change.py          (step 2)
+│   ├── mes_credit_change_views.xml   (step 2)
+│   ├── mes_review_dismiss.py         (step 2)
+│   ├── mes_review_dismiss_views.xml  (step 2)
 │   ├── mes_terminal_token.py
 │   └── mes_terminal_token_views.xml
 ├── report/
@@ -104,6 +145,9 @@ mes_capture/
 │   └── mes_capture_security.xml
 ├── views/
 │   ├── mes_bundle_views.xml
+│   ├── mes_credit_views.xml          (step 2)
+│   ├── mes_review_views.xml          (step 2)
+│   ├── mes_scan_views.xml            (step 2)
 │   ├── mes_section_views.xml
 │   ├── mes_terminal_views.xml
 │   ├── mrp_production_views.xml
@@ -117,7 +161,12 @@ mes_capture/
 │   ├── test_mo_hooks.py
 │   ├── test_ticket.py
 │   ├── test_terminal.py
-│   └── test_access.py
+│   ├── test_access.py
+│   ├── common_capture.py             (step 2)
+│   ├── test_judging.py               (step 2)
+│   ├── test_review.py                (step 2)
+│   ├── test_sync.py                  (step 2)
+│   └── test_credit_rules.py          (step 2)
 └── readme/
     ├── DESCRIPTION.md
     └── USAGE.md
@@ -129,24 +178,25 @@ mes_capture/
 |---|---|
 | `name` | `MES Capture` |
 | `summary` | `Shop-floor capture: bundles under the MO with one coupon ticket per section, terminal register with device tokens` |
-| `version` | `18.0.1.0.0` |
+| `version` | `18.0.1.1.0` |
 | `author` | `1-Aria` |
 | `website` | `https://github.com/1-Aria/odoo-qms-pms` |
 | `license` | `AGPL-3` |
 | `category` | `Manufacturing/Manufacturing` |
-| `depends` | `mrp` |
-| `data` | `security/mes_capture_groups.xml`, `security/ir.model.access.csv`, `security/mes_capture_security.xml`, `report/mes_bundle_ticket_report.xml`, `report/mes_bundle_ticket_templates.xml`, `wizards/mes_bundle_generate_views.xml`, `wizards/mes_bundle_cancel_views.xml`, `wizards/mes_terminal_token_views.xml`, `views/mes_section_views.xml`, `views/mrp_routing_workcenter_views.xml`, `views/mes_bundle_views.xml`, `views/mes_terminal_views.xml`, `views/mrp_production_views.xml`, `views/res_config_settings_views.xml`, `views/mes_menus.xml` |
+| `depends` | `mrp`; step 2 adds `hr` |
+| `data` | `security/mes_capture_groups.xml`, `security/ir.model.access.csv`, `security/mes_capture_security.xml`, `report/mes_bundle_ticket_report.xml`, `report/mes_bundle_ticket_templates.xml`, `wizards/mes_bundle_generate_views.xml`, `wizards/mes_bundle_cancel_views.xml`, `wizards/mes_terminal_token_views.xml`, `views/mes_section_views.xml`, `views/mrp_routing_workcenter_views.xml`, `views/mes_bundle_views.xml`, `views/mes_terminal_views.xml`, `views/mrp_production_views.xml`, `views/res_config_settings_views.xml`, `views/mes_menus.xml`. Step 2 adds `data/mes_capture_cron.xml` after the security files, `wizards/mes_credit_change_views.xml` and `wizards/mes_review_dismiss_views.xml` after the other wizards, and `views/mes_scan_views.xml`, `views/mes_credit_views.xml`, `views/mes_review_views.xml` before `views/mes_bundle_views.xml`. Version `18.0.2.0.0` |
 | `installable` | `True` |
 
 ## Python packages
 
 | File | Content |
 |---|---|
-| `__init__.py` | `from . import models, report, wizards` |
-| `models/__init__.py` | `from . import mes_section, mes_bundle, mes_terminal, mrp_production, mrp_routing_workcenter, res_company, res_config_settings` |
-| `wizards/__init__.py` | `from . import mes_bundle_cancel, mes_bundle_generate, mes_terminal_token` |
+| `__init__.py` | `from . import models, report, wizards`; step 2 adds `controllers` |
+| `controllers/__init__.py` | `from . import main` (step 2) |
+| `models/__init__.py` | `from . import mes_section, mes_bundle, mes_terminal, mrp_production, mrp_routing_workcenter, res_company, res_config_settings`; step 2 adds `mes_scan, mes_credit, mes_review` |
+| `wizards/__init__.py` | `from . import mes_bundle_cancel, mes_bundle_generate, mes_terminal_token`; step 2 adds `mes_credit_change, mes_review_dismiss` |
 | `report/__init__.py` | `from . import mes_bundle_ticket` |
-| `tests/__init__.py` | `from . import test_access, test_bundle, test_mo_hooks, test_terminal, test_ticket` |
+| `tests/__init__.py` | `from . import test_access, test_bundle, test_mo_hooks, test_terminal, test_ticket`; step 2 adds `test_credit_rules, test_judging, test_review, test_sync` |
 
 ## Groups
 
@@ -177,6 +227,14 @@ mes_capture/
 | `access_mes_bundle_cancel_mrp_user` | `mes.bundle.cancel mrp user` | `model_mes_bundle_cancel` | `mrp.group_mrp_user` | 1 | 1 | 1 | 1 |
 | `access_mes_bundle_cancel_supervisor` | `mes.bundle.cancel supervisor` | `model_mes_bundle_cancel` | `group_mes_supervisor` | 1 | 1 | 1 | 1 |
 | `access_mes_terminal_token_supervisor` | `mes.terminal.token supervisor` | `model_mes_terminal_token` | `group_mes_supervisor` | 1 | 1 | 1 | 1 |
+| `access_mes_scan_mrp_user` (step 2) | `mes.scan mrp user` | `model_mes_scan` | `mrp.group_mrp_user` | 1 | 0 | 0 | 0 |
+| `access_mes_scan_supervisor` (step 2) | `mes.scan supervisor` | `model_mes_scan` | `group_mes_supervisor` | 1 | 0 | 0 | 0 |
+| `access_mes_credit_mrp_user` (step 2) | `mes.credit mrp user` | `model_mes_credit` | `mrp.group_mrp_user` | 1 | 0 | 0 | 0 |
+| `access_mes_credit_supervisor` (step 2) | `mes.credit supervisor` | `model_mes_credit` | `group_mes_supervisor` | 1 | 1 | 1 | 0 |
+| `access_mes_review_mrp_user` (step 2) | `mes.review mrp user` | `model_mes_review` | `mrp.group_mrp_user` | 1 | 0 | 0 | 0 |
+| `access_mes_review_supervisor` (step 2) | `mes.review supervisor` | `model_mes_review` | `group_mes_supervisor` | 1 | 1 | 0 | 0 |
+| `access_mes_credit_change_supervisor` (step 2) | `mes.credit.change supervisor` | `model_mes_credit_change` | `group_mes_supervisor` | 1 | 1 | 1 | 1 |
+| `access_mes_review_dismiss_supervisor` (step 2) | `mes.review.dismiss supervisor` | `model_mes_review_dismiss` | `group_mes_supervisor` | 1 | 1 | 1 | 1 |
 | `access_mrp_production_mes_supervisor` | `mrp.production mes supervisor` | `mrp.model_mrp_production` | `group_mes_supervisor` | 1 | 0 | 0 | 0 |
 | `access_mrp_bom_mes_supervisor` | `mrp.bom mes supervisor` | `mrp.model_mrp_bom` | `group_mes_supervisor` | 1 | 0 | 0 | 0 |
 | `access_mrp_routing_workcenter_mes_supervisor` | `mrp.routing.workcenter mes supervisor` | `mrp.model_mrp_routing_workcenter` | `group_mes_supervisor` | 1 | 0 | 0 | 0 |
@@ -184,7 +242,10 @@ mes_capture/
 
 `security/mes_capture_security.xml`: global record rules, `domain_force` `[('company_id', 'in', company_ids)]`:
 - `mes_bundle_company_rule` on `model_mes_bundle`;
-- `mes_terminal_company_rule` on `model_mes_terminal`.
+- `mes_terminal_company_rule` on `model_mes_terminal`;
+- step 2: `mes_scan_company_rule`, `mes_credit_company_rule`, `mes_review_company_rule` on `model_mes_scan`, `model_mes_credit`, `model_mes_review`.
+
+Nobody gets delete rights on scans, credits or review items (D18).
 
 ## Models
 
@@ -278,6 +339,25 @@ Then `super()`.
 
 **`action_print_ticket()`**: `_mes_check_printable()`, then returns `self.env.ref("mes_capture.action_report_bundle_ticket").report_action(self, config=False)`.
 
+**Step 2 adds to `mes.bundle`:**
+
+| Field | Type | Attributes |
+|---|---|---|
+| `credit_ids` | One2many `mes.credit` | inverse `bundle_id`; active credits only (`context={"active_test": True}` default) |
+| `credited_count` | Integer | string *Credited*; non-stored: the number of operations of `_mes_operations()` with an active credit |
+| `review_count` | Integer | non-stored: open review items of the bundle |
+
+- **`write(vals)`:** `qty` is also refused when any active credit exists (*The quantity of %(bundles)s cannot change: operations are credited.*) (D30).
+- **`_unlink_except_printed()`** becomes `_unlink_except_used()`: also refused when any `mes.scan` or `mes.credit` (archived included) names the bundle.
+- **`_mes_cancel(reason)`:** unless the context holds `mes_mo_cancel`, refused while any record has an active credit (*%(bundles)s cannot be cancelled: they have credits. Move or remove the credits first.*). With the key (the MO cancel, D30), it cancels and logs a note on each credited bundle: *Cancelled with its MO; its credits stay.*
+- **`_mes_stays_on_done_mo()`:** `True` when the last of `_mes_operations()` has an active credit.
+- **`action_credit_by_hand()`:** opens `mes.credit.change` with `action="assign"` and `default_bundle_id`.
+- **`action_view_credits()`, `action_view_scans()`, `action_view_reviews()`:** the bundle's credits, scans and open review items.
+- **`_mes_lock()`:** `SELECT id FROM mes_bundle WHERE id IN %s FOR UPDATE` on `self.ids` (D19).
+- **`_mes_credits(active_only=True)`** and **`_mes_credited_operations()`:** the bundles' credits, read with elevated rights, and the operations they credit.
+- **`_mes_flag_unscanned()`:** for one open bundle, opens the `unscanned` items of D23 when its MO is done or its last operation is credited.
+- **`_mes_view(xmlid, extra_context)`:** the action behind the three smart buttons, filtered on the bundle.
+
 All messages are translatable (`self.env._(...)`).
 
 ### `mes.terminal` — `models/mes_terminal.py`
@@ -288,7 +368,7 @@ All messages are translatable (`self.env._(...)`).
 | Field | Type | Attributes |
 |---|---|---|
 | `name` | Char | required; `tracking=True`; help *Where the device is, e.g. Line 3 – station 12.* |
-| `mode` | Selection | `[("dedicated", "Dedicated"), ("shared", "Shared")]`; required; default `"dedicated"`; `tracking=True`; help *Dedicated: one workstation, the worker badges once. Shared: the worker badges before every coupon.* |
+| `identity_timeout_min` | Integer | string *Forget Worker After (min)*; required; default `lambda self: self.env.company.mes_identity_timeout_min`; `tracking=True`; help *Minutes without a scan after which the terminal forgets the worker, who must badge again. Long where one person works, a minute or two where several share the terminal.* Replaces `mode` (step 1.1, MES-03) |
 | `line_id` | Many2one `mrp.workcenter` | string *Default Line*; `check_company=True`; `tracking=True` |
 | `active` | Boolean | default `True`; `tracking=True` |
 | `company_id` | Many2one `res.company` | required; default `lambda self: self.env.company`; `index=True` |
@@ -298,6 +378,8 @@ All messages are translatable (`self.env._(...)`).
 | `token_set_by` | Many2one `res.users` | string *Token Changed By*; `readonly=True`; `copy=False` |
 | `has_token` | Boolean | string *Has Token*; `readonly=True`; `copy=False`. Written with the token fields: True by `_mes_new_token`, False by `action_revoke_token` |
 | `network_open` | Boolean | non-stored compute `_compute_network_open`: no network is configured (`not self._mes_allowed_networks_text()`) |
+
+SQL constraint `identity_timeout_positive`: `CHECK (identity_timeout_min > 0)`, message *The idle time must be positive.*
 
 **`_mes_hash(token)`** — `@api.model`: `hashlib.sha256(token.encode()).hexdigest()`.
 
@@ -339,6 +421,154 @@ All messages are translatable (`self.env._(...)`).
 
 Step 2 calls these from the sync endpoint.
 
+**Step 2 adds to `mes.terminal`:**
+
+| Field | Type | Attributes |
+|---|---|---|
+| `last_sync_at` | Datetime | string *Last Sync*; `readonly=True`; `copy=False` |
+| `last_ip` | Char | string *Last Address*; `readonly=True`; `copy=False` |
+| `queued_count` | Integer | string *Unsent Scans*; `readonly=True`; `copy=False`: as reported by the device |
+| `app_version` | Char | `readonly=True`; `copy=False` |
+| `refused_count` | Integer | string *Refused Requests*; `readonly=True`; `copy=False` |
+| `last_refused_at` | Datetime | `readonly=True`; `copy=False` |
+| `last_refused_reason` | Char | `readonly=True`; `copy=False` |
+| `stale` | Boolean | non-stored compute `_compute_stale`, `search="_search_stale"` (D29) |
+
+**`_mes_sync_request(address, authorization, params)`** — `@api.model`, called with elevated rights by the route (D26):
+1. `token` = the part after `Bearer ` (scheme case-insensitive) of `authorization`, else `None`; `terminal = _mes_terminal_for_token(token)`.
+2. `not _mes_address_allowed(address)` → `_mes_refuse("network", …)`.
+3. No `terminal` → `_mes_refuse("not_authorised", …)`.
+4. `events = params.get("events")` not a list → `bad_request`; longer than `terminal.company_id.mes_max_events` → `too_many_events`.
+5. Returns `terminal._mes_sync(params)`.
+
+**`_mes_refuse(code, address, terminal, detail)`** — `@api.model`: logs a `WARNING` (*MES sync refused from %s: %s (%s)*); when `terminal` is set (the token was valid), adds 1 to its `refused_count` and sets `last_refused_at` and `last_refused_reason`; returns `{"refused": code}`.
+
+**`_mes_sync(params)`**: `ensure_one()`.
+1. Writes `last_sync_at` (now), `last_ip` (the address), `queued_count` and `app_version` from `params`.
+2. `acks = self.env["mes.scan"]._mes_receive(params["events"], self)`.
+3. `reference, digest = self._mes_reference_set()`.
+4. Returns `{"server_time": <now in ms>, "acks": acks, "settings": self._mes_settings(), "reference_hash": digest, "reference": reference if params.get("reference_hash") != digest else None}`.
+
+**`_mes_ms(dt)`** — `@api.model`: milliseconds since the epoch of a UTC datetime.
+
+**`_mes_settings()`**: `{"repeat_window_s", "undo_window_s", "refresh_min", "queue_warn_min", "max_events"}` from the company, and `"identity_timeout_min"` from the terminal.
+
+**`_mes_reference_set()`**: `ensure_one()`. Returns `(data, digest)` as in D27: `data = {"employees": …, "bundles": …, "routings": …}`, digest the SHA-256 hex of `json.dumps(data, sort_keys=True, separators=(",", ":"))`. Bundle rows: `[id, name, product display name, qty, routing key]`; routing keys `r1`, `r2` … in order of first use; routing rows `[operation id, number, name]`.
+
+**`_mes_company_working(now)`**: whether the company calendar has working time in the minute before `now` (true without a calendar). **`_compute_stale()`, `_search_stale(operator, value)`**: as D29; the search computes the stale terminals of the user's companies and returns `[("id", "in", ids)]` (or `not in` for a negative search).
+
+### `mes.scan` — `models/mes_scan.py` (step 2)
+
+`_name = "mes.scan"`, `_description = "MES Scan"`, `_order = "scan_time desc, id desc"`, `_rec_name = "uuid"`
+
+| Field | Type | Attributes |
+|---|---|---|
+| `uuid` | Char | required; `readonly=True`; the device's event ID |
+| `event_type` | Selection | `[("scan", "Scan"), ("undo", "Undo")]`; required; `readonly=True` |
+| `undo_uuid` | Char | `readonly=True`: for an undo, the scan it cancels |
+| `terminal_id` | Many2one `mes.terminal` | required; `readonly=True`; `index=True`; `ondelete="restrict"` |
+| `badge`, `coupon` | Char | `readonly=True`: as read |
+| `device_time` | Datetime | `readonly=True`: UTC |
+| `clock_offset_ms` | Integer | `readonly=True` |
+| `clock_verified` | Boolean | `readonly=True` |
+| `scan_time` | Datetime | `readonly=True`; `index=True`: `device_time + clock_offset_ms` (D28) |
+| `received_at` | Datetime | `readonly=True`; default now |
+| `employee_id` | Many2one `hr.employee` | `readonly=True`; `index=True`; `ondelete="restrict"` |
+| `bundle_id` | Many2one `mes.bundle` | `readonly=True`; `index=True`; `ondelete="restrict"` |
+| `operation_id` | Many2one `mrp.routing.workcenter` | `readonly=True`; `ondelete="restrict"` |
+| `result` | Selection | `start`, `finish`, `ignored`, `conflict`, `review`, `undone`, `undo_applied`, `undo_refused`, `error`; `readonly=True` |
+| `message` | Char | `readonly=True` |
+| `credit_id` | Many2one `mes.credit` | `readonly=True`: the credit the scan started, finished or conflicts with |
+| `company_id` | Many2one `res.company` | required; `readonly=True`; `index=True`: the terminal's |
+
+SQL constraint `uuid_unique`: `UNIQUE (uuid)`. **`init()`** creates the indexes `(employee_id, scan_time)` and `(bundle_id, operation_id)` (`odoo.tools.sql.create_index`).
+
+**`_mes_receive(events, terminal)`** — `@api.model`: for each event, in order, inside a savepoint, `_mes_receive_one(event, terminal)`; an exception is logged, and the event stored with result `error` and an `error` review item (D26). Returns the list of acknowledgements `{"uuid", "result", "message"}`.
+
+**`_mes_receive_one(event, terminal)`**:
+1. **No `uuid`** → ack `{"uuid": None, "result": "bad_request"}`; nothing stored.
+2. **Duplicate:** a scan with that `uuid` exists → its stored `result` and `message`; nothing else.
+3. **Store** the event: times from D28, `company_id` the terminal's.
+4. **Undo** (`event_type = "undo"`) → `_mes_apply_undo()` (D20).
+5. **Scan:** `_mes_resolve()` (D21). A `review` result opens its item. Otherwise `_mes_judge(bundle, operation)`, and a `clock` item when `clock_verified` is false.
+6. Returns the scan's ack.
+
+**`_mes_process()`**: D21. Before judging, the scan gets the provisional result `ignored`, so that judging reads it with the coupon's other scans.
+
+**`_mes_apply_undo()`**: D20.
+
+**`_mes_store_error(event, terminal)`** — `@api.model`: the error path of D26, in its own savepoint; if even that fails, the ack is `error` and nothing is stored, so the terminal sends the event again.
+
+**`_mes_open_review(review_type)`**, **`_mes_review_items(states)`**, **`_mes_ack()`**, **`_mes_from_ms(value)`**, **`_mes_messages()`**: helpers.
+
+**`_mes_judge(bundle, operation)`** — `@api.model`, with elevated rights: D19. Locks the bundle, reads the coupon's judged scans, decides the holder, writes each scan's `result`, `message` and `credit_id` when changed, creates, updates or archives the credit, and opens or resolves `conflict` items.
+
+Messages by result: `start` *Started*, `finish` *Finished*, `ignored` *Already scanned* (or *Credit removed by a supervisor*), `conflict` *Credited to another worker, saved for checking*, `review` the item's reason (*Unknown badge*, *Unknown ticket*, *Bundle cancelled*), `undone` *Undone*, `undo_applied` *Undo applied*, `undo_refused` *Undo refused: too late or not the last scan of this terminal*, `error` *Saved for checking*.
+
+### `mes.credit` — `models/mes_credit.py` (step 2)
+
+`_name = "mes.credit"`, `_description = "MES Credit"`, `_order = "date_start desc, id desc"`, `_check_company_auto = True`
+
+| Field | Type | Attributes |
+|---|---|---|
+| `bundle_id` | Many2one `mes.bundle` | required; `readonly=True`; `index=True`; `ondelete="restrict"`; `check_company=True` |
+| `operation_id` | Many2one `mrp.routing.workcenter` | required; `readonly=True`; `ondelete="restrict"` |
+| `production_id` | Many2one | `related="bundle_id.production_id"`; `store=True`; `index=True` |
+| `product_tmpl_id` | Many2one | string *Style*; `related="bundle_id.product_tmpl_id"`; `store=True` |
+| `line_id` | Many2one `mrp.workcenter` | `readonly=True`: the bundle's line when the credit was created; not changed afterwards |
+| `qty` | Float | `digits="Product Unit of Measure"`; `readonly=True`: the bundle quantity, copied |
+| `employee_id` | Many2one `hr.employee` | required; `readonly=True`; `index=True`; `ondelete="restrict"` |
+| `source` | Selection | `[("scan", "Scan"), ("manual", "By Hand")]`; required; `readonly=True` |
+| `fixed` | Boolean | `readonly=True`: set or moved by a supervisor (D19) |
+| `removed` | Boolean | `readonly=True`: removed by a supervisor (D24) |
+| `start_scan_id`, `finish_scan_id` | Many2one `mes.scan` | `readonly=True` |
+| `date_start` | Datetime | required; `readonly=True` |
+| `date_finish` | Datetime | `readonly=True` |
+| `credit_date` | Date | required; `readonly=True`; `index=True`: local date of `date_start` (D28) |
+| `set_by_id`, `set_at` | Many2one `res.users`, Datetime | `readonly=True`: the last supervisor action |
+| `note` | Char | `readonly=True`: the reason of the last supervisor action |
+| `active` | Boolean | default `True` |
+| `company_id` | Many2one | `related="bundle_id.company_id"`; `store=True`; `index=True` |
+
+**`init()`** creates the partial unique index `mes_credit_active_uniq` on `(bundle_id, operation_id) WHERE active` and the index `(employee_id, date_start)`.
+
+**`_compute_display_name()`**: `"<bundle> · <operation> · <employee>"`.
+
+**`_mes_local_date(dt, company)`** — `@api.model`: the date of `dt` (UTC) in the time zone of `company.resource_calendar_id.tz`, UTC when empty (D28). Scans, credits and review items all use it.
+
+**`_mes_change_refusal()`**: returns `False` (D25). **`_mes_can_change()`**: `not self._mes_change_refusal()`.
+
+**`create(vals_list)`** and **`write(vals)`**: after `super()`, active credits resolve the open `unscanned` review items of their bundle operations.
+
+### `mes.review` — `models/mes_review.py` (step 2)
+
+`_name = "mes.review"`, `_description = "MES Review Item"`, `_order = "state, date desc, id desc"`, `_check_company_auto = True`
+
+| Field | Type | Attributes |
+|---|---|---|
+| `review_type` | Selection | `conflict`, `unknown_badge`, `unknown_coupon`, `cancelled_bundle`, `clock`, `unscanned`, `error` (strings *Conflict*, *Unknown Badge*, *Unknown Ticket*, *Cancelled Bundle*, *Unverified Clock*, *Unscanned*, *Error*); required; `readonly=True` |
+| `scan_id` | Many2one `mes.scan` | `readonly=True`; `index=True` |
+| `bundle_id`, `operation_id` | Many2one | `readonly=True` |
+| `employee_id` | Many2one `hr.employee` | `readonly=True`: the scanning worker, when known |
+| `terminal_id` | Many2one `mes.terminal` | `related="scan_id.terminal_id"` |
+| `credit_id` | Many2one `mes.credit` | non-stored: the active credit of `bundle_id`/`operation_id` |
+| `date` | Date | required; `readonly=True`: local date of the scan, or of detection |
+| `state` | Selection | `[("open", "Open"), ("resolved", "Resolved"), ("dismissed", "Dismissed")]`; required; default `"open"`; `readonly=True` |
+| `resolved_by`, `resolved_at` | Many2one `res.users`, Datetime | `readonly=True` |
+| `note` | Char | `readonly=True` |
+| `company_id` | Many2one `res.company` | required; `readonly=True`; `index=True` |
+
+**`init()`** creates the partial unique indexes `(review_type, scan_id) WHERE scan_id IS NOT NULL` and `(bundle_id, operation_id) WHERE review_type = 'unscanned'`.
+
+**`_mes_open(vals)`** — `@api.model`: opens an item unless one already exists for the same key; an item the system resolved (no `resolved_by`) reopens, one a supervisor settled or dismissed does not. **`_mes_resolve(note, by_user=True)`**: open items → `resolved`, with the time, and the user when `by_user`.
+
+Related fields for the form: `badge`, `coupon`, `scan_time` from `scan_id`.
+
+**`_mes_detect_unscanned()`** — `@api.model`, the scheduled action (D23): collects the bundles of credits written since the watermark (archived included) and of MOs done since, calls `_mes_flag_unscanned()` on the open ones, then moves the watermark to the time the run started.
+
+**`action_dismiss()`**: opens `mes.review.dismiss` for the items. **`action_credit_by_hand()`** (`unscanned`, `unknown_badge`, `unknown_coupon` items with a bundle operation): opens `mes.credit.change`, `action="assign"`, with the bundle, operation and, when known, the worker. **`action_give_credit()`** (`conflict` items): opens `mes.credit.change`, `action="move"`, on the coupon's active credit with the scan's worker.
+
+
 ### `mrp.production` — `models/mrp_production.py`
 
 `_inherit = "mrp.production"`
@@ -350,7 +580,7 @@ Step 2 calls these from the sync endpoint.
 
 **`_mes_open_bundles()`**: `self.sudo().mes_bundle_ids` filtered on `state == "open"`. The hooks below use it, so they work for users without rights on bundles (a stock user cancelling moves, for example).
 
-**`_action_cancel()`**: `res = super()`; then `self.filtered(lambda p: p.state == "cancel")._mes_open_bundles()._mes_cancel(_("MO cancelled"))`; returns `res` (D4).
+**`_action_cancel()`**: `res = super()`; then `self.filtered(lambda p: p.state == "cancel")._mes_open_bundles().with_context(mes_mo_cancel=True)._mes_cancel(_("MO cancelled"))`; returns `res` (D4). Step 2 passes the context key, so bundles with credits are cancelled too and keep their credits (D30).
 
 **`button_mark_done()`**: `return super(MrpProduction, self.with_context(mes_bundle_backorder=True)).button_mark_done()` (D5).
 
@@ -377,14 +607,13 @@ Returns `res` (D5).
 | `mes_coupon_symbology` | Selection `[("Code128", "Code 128"), ("QR", "QR")]`, required | `"Code128"` | *Coupon Barcode* |
 | `mes_repeat_window_s` | Integer | 30 | *Repeat Window (s)* |
 | `mes_undo_window_s` | Integer | 60 | *Undo Window (s)* |
-| `mes_identity_timeout_min` | Integer | 120 | *Dedicated Identity Timeout (min)* |
-| `mes_shared_identity_s` | Integer | 30 | *Shared Identity Timeout (s)* |
+| `mes_identity_timeout_min` | Integer | 120 | *Default Terminal Idle Time (min)*: the default of new terminals' `identity_timeout_min` |
 | `mes_refresh_min` | Integer | 5 | *Reference Refresh (min)* |
 | `mes_queue_warn_min` | Integer | 240 | *Unsent Scans Warning (min)* |
 | `mes_stale_min` | Integer | 60 | *Stale Terminal After (min)* |
 | `mes_max_events` | Integer | 500 | *Maximum Events per Sync* |
 
-**`_check_mes_settings()`** — `@api.constrains` on the nine numeric fields: any value ≤ 0 → `ValidationError` *MES settings must be positive.*
+**`_check_mes_settings()`** — `@api.constrains` on the eight numeric fields: any value ≤ 0 → `ValidationError` *MES settings must be positive.*
 
 ### `res.config.settings` — `models/res_config_settings.py`
 
@@ -393,6 +622,14 @@ Returns `res` (D5).
 - `mes_allowed_networks`: Char, `config_parameter="mes_capture.allowed_networks"`, string *Allowed Networks*.
 
 **`_check_mes_allowed_networks()`** — `@api.constrains("mes_allowed_networks")`: each entry, split as in `mes.terminal._mes_allowed_networks()`, must pass `ipaddress.ip_network(entry, strict=False)`. Otherwise `ValidationError` *%(entry)s is not an IP address or network (e.g. 203.0.113.5 or 10.0.0.0/8).*
+
+## Controller (step 2)
+
+### `controllers/main.py` — `MesCaptureController(http.Controller)`
+
+**`sync(**params)`** — `@http.route("/mes/api/sync", type="json", auth="public", methods=["POST"], save_session=False)`: returns `request.env["mes.terminal"].sudo()._mes_sync_request(request.httprequest.remote_addr, request.httprequest.headers.get("Authorization"), params)`. Nothing else (D26).
+
+The request body is a JSON-RPC call whose `params` hold `app_version`, `queued_count`, `reference_hash` and `events`. Each event: `uuid`, `type` (`scan` or `undo`), `badge`, `coupon`, `device_time` (ms), `clock_offset_ms`, `clock_verified`, and `undo_uuid` for an undo.
 
 ## Wizards
 
@@ -455,6 +692,36 @@ Returns `res` (D5).
 | `qr_image` | Binary | string *Setup Code*; `attachment=False`; `readonly=True` |
 
 **`action_done()`**: `self.write({"qr_image": False})`; returns `{"type": "ir.actions.act_window_close"}`.
+
+### `mes.credit.change` — `wizards/mes_credit_change.py` (step 2)
+
+`_name = "mes.credit.change"`, `_description = "Change Credit"` (TransientModel)
+
+| Field | Type | Attributes |
+|---|---|---|
+| `action` | Selection | `[("assign", "Credit by Hand"), ("move", "Move"), ("remove", "Remove")]`; required |
+| `bundle_id` | Many2one `mes.bundle` | required for `assign` |
+| `operation_id` | Many2one `mrp.routing.workcenter` | required for `assign`; domain: the bundle's operations without an active credit (`allowed_operation_ids`, a non-stored compute) |
+| `credit_id` | Many2one `mes.credit` | required for `move` and `remove` |
+| `employee_id` | Many2one `hr.employee` | required for `assign` and `move`; domain: the bundle's company |
+| `reason` | Char | required |
+| `review_id` | Many2one `mes.review` | the item the action came from, resolved by it |
+
+**`action_confirm()`** (D24), with elevated rights after checking the user can write credits:
+- **`assign`:** refused when the operation has an active credit (*already credited: move it instead*). Creates the credit with `source="manual"`, `fixed=True`, `date_start` now, `credit_date` today (local), the bundle's line and quantity, `set_by_id`, `set_at`, `note`.
+- **`move`:** `credit_id._mes_change_refusal()` → `UserError` with its reason. Writes `employee_id`, `fixed=True`, `set_by_id`, `set_at`, `note`; `date_start` and `credit_date` stay. The coupon is re-judged, so scans in conflict are re-read.
+- **`remove`:** as for move; writes `active=False`, `removed=True`, `fixed=True`, `set_by_id`, `set_at`, `note`; re-judges the coupon.
+- Then resolves the coupon's open `conflict` items (*Decided by a supervisor*: the move or removal has re-judged the coupon, and the previous holder's scans would otherwise open new conflicts), resolves `review_id`, and logs on the bundle: *%(action)s: %(operation)s, %(old)s → %(new)s, by %(user)s. Reason: %(reason)s*.
+
+### `mes.review.dismiss` — `wizards/mes_review_dismiss.py` (step 2)
+
+`_name = "mes.review.dismiss"`, `_description = "Dismiss Review Items"` (TransientModel): `review_ids` (Many2many `mes.review`, required), `note` (Char, required). **`action_confirm()`**: checks the user can write review items, then open items → `dismissed`, with the note, user and time.
+
+## Data (step 2)
+
+### `data/mes_capture_cron.xml`
+
+`ir_cron_mes_unscanned` (`ir.cron`, `noupdate="1"`): name *MES: detect unscanned operations*; `model_id` `model_mes_review`; `state` `code`; `code` `model._mes_detect_unscanned()`; `interval_number` 15; `interval_type` `minutes`; `user_id` `base.user_root`; `active` True.
 
 ## Report
 
@@ -525,10 +792,51 @@ Returns `res` (D5).
 
 | Record id | Type | Content |
 |---|---|---|
-| `mes_terminal_view_list` | list | `name`, `mode`, `line_id`, `has_token` (`widget="boolean"`, string *Token*), `token_set_at` (`optional="show"`), `company_id` (`groups="base.group_multi_company"`) |
-| `mes_terminal_view_form` | form | **header:** button `action_new_token` *New Token* (`class="btn-primary"`, `invisible="not active"`, `confirm` *The device must be set up again with the new code, and the current token stops working at once. Continue?*); button `action_revoke_token` *Revoke Token* (`invisible="not has_token"`, `confirm` *The device stops syncing at once. Continue?*). **sheet:** `<div class="alert alert-warning" role="alert" invisible="not network_open">` *No allowed networks are set (Settings → Manufacturing → Shop Floor): terminals can sync from anywhere.*; `widget="web_ribbon"` *Archived* when `not active`; `<h1>` `name`. Group: `mode`, `line_id`, `company_id` (`groups="base.group_multi_company"`), `active` (invisible). Group *Token*: `has_token`, `token_set_at`, `token_set_by`. Then `<chatter/>` |
-| `mes_terminal_view_search` | search | `name`, `line_id`; filters `no_token` (*Without Token*, `[("has_token", "=", False)]`), `archived` (*Archived*, `[("active", "=", False)]`); group by `mode`, `line_id` |
+| `mes_terminal_view_list` | list | `name`, `line_id`, `identity_timeout_min`, `has_token` (`widget="boolean"`, string *Token*), `token_set_at` (`optional="show"`), `company_id` (`groups="base.group_multi_company"`) |
+| `mes_terminal_view_form` | form | **header:** button `action_new_token` *New Token* (`class="btn-primary"`, `invisible="not active"`, `confirm` *The device must be set up again with the new code, and the current token stops working at once. Continue?*); button `action_revoke_token` *Revoke Token* (`invisible="not has_token"`, `confirm` *The device stops syncing at once. Continue?*). **sheet:** `<div class="alert alert-warning" role="alert" invisible="not network_open">` *No allowed networks are set (Settings → Manufacturing → Shop Floor): terminals can sync from anywhere.*; `widget="web_ribbon"` *Archived* when `not active`; `<h1>` `name`. Group: `line_id`, `identity_timeout_min`, `company_id` (`groups="base.group_multi_company"`), `active` (invisible). Group *Token*: `has_token`, `token_set_at`, `token_set_by`. Then `<chatter/>` |
+| `mes_terminal_view_search` | search | `name`, `line_id`; filters `no_token` (*Without Token*, `[("has_token", "=", False)]`), `archived` (*Archived*, `[("active", "=", False)]`); group by `line_id` |
 | `action_mes_terminal` | `ir.actions.act_window` | name *Terminals*; `res_model` `mes.terminal`; `view_mode` `list,form` |
+
+### `views/mes_scan_views.xml` (step 2)
+
+| Record id | Type | Content |
+|---|---|---|
+| `mes_scan_view_list` | list | `create="0" edit="0" delete="0"`; `scan_time`, `terminal_id`, `employee_id`, `badge` (`optional="hide"`), `bundle_id`, `operation_id`, `event_type` (`optional="hide"`), `result` (badge: success for `start`/`finish`, warning for `conflict`/`review`/`error`, muted for `ignored`/`undone`), `message` (`optional="show"`), `clock_verified` (`optional="hide"`), `received_at` (`optional="hide"`) |
+| `mes_scan_view_form` | form | read-only: every field, the credit link |
+| `mes_scan_view_search` | search | `employee_id`, `bundle_id`, `terminal_id`, `badge`, `coupon`; filters by result (*Started*, *Finished*, *Conflicts*, *For Review*, *Undone*, *Errors*), a date filter *Scan Date* on `scan_time` (Odoo 18 accepts no `default_period="today"`); group by terminal, employee, result, day of `scan_time` |
+| `action_mes_scan` | `ir.actions.act_window` | *Scans*; `list,form` |
+
+### `views/mes_credit_views.xml` (step 2)
+
+| Record id | Type | Content |
+|---|---|---|
+| `mes_credit_view_list` | list | `create="0" edit="0" delete="0"`; `credit_date`, `employee_id`, `bundle_id`, `operation_id`, `qty`, `line_id`, `date_start`, `date_finish` (`optional="show"`), `source`, `fixed` (`optional="hide"`), `set_by_id` (`optional="hide"`) |
+| `mes_credit_view_form` | form | header (`groups="mes_capture.group_mes_supervisor"`): *Move* (`action_move`), *Remove* (`action_remove`), both `invisible="not active"`; all fields read-only; `web_ribbon` *Removed* when `removed`, *Archived* when not active |
+| `mes_credit_view_search` | search | `employee_id`, `bundle_id`, `production_id`, `product_tmpl_id`, `line_id`; filters *By Hand* (`source = manual`), *Set by Supervisor* (`fixed`), *Removed* (`removed`, `active = False`), *Archived*; group by employee, line, `credit_date`, style |
+| `action_mes_credit` | `ir.actions.act_window` | *Credits*; `list,form` |
+
+`mes.credit` methods for the buttons: **`action_move()`** and **`action_remove()`** open `mes.credit.change` with the credit, its bundle and the action (`_mes_open_change`).
+
+### `views/mes_review_views.xml` (step 2)
+
+| Record id | Type | Content |
+|---|---|---|
+| `mes_review_view_list` | list | `create="0" edit="0" delete="0"`; `date`, `review_type`, `employee_id`, `bundle_id`, `operation_id`, `terminal_id` (`optional="hide"`), `credit_id` (`optional="show"`), `state` (badge), `note` (`optional="hide"`) |
+| `mes_review_view_form` | form | header (`groups="mes_capture.group_mes_supervisor"`, `invisible="state != 'open'"`): *Credit by Hand* (`action_credit_by_hand`, for `unscanned`, `unknown_badge`, `unknown_coupon` with an operation), *Give Credit to This Worker* (`action_give_credit`, for `conflict`), *Dismiss* (`action_dismiss`); `state` statusbar; read-only fields; the scan's fields (badge, coupon, scan time) |
+| `mes_review_view_search` | search | `employee_id`, `bundle_id`; filters *Open* (default), one per type; group by type, `date`, `bundle_id` |
+| `action_mes_review` | `ir.actions.act_window` | *Review List*; `list,form`; context `{"search_default_open": 1}` |
+| `action_mes_review_dismiss_multi` | binding on `mes.review` (list) | *Dismiss* → `mes.review.dismiss` with `default_review_ids` |
+
+**Step 2 changes to existing views:**
+- `mes_bundle_view_form`: header button *Credit by Hand* (`action_credit_by_hand`, `groups="mes_capture.group_mes_supervisor"`, `invisible="state != 'open'"`); smart buttons *Credits* (`credited_count` of `operation_count`), *Scans*, *Review* (`review_count`).
+- `mes_terminal_view_list`: `last_sync_at`, `queued_count`, `refused_count` (`optional="show"`), `stale` (`invisible="1"`), with `decoration-warning="stale"`.
+- `mes_terminal_view_form`: a group *Sync* with `last_sync_at`, `last_ip`, `queued_count`, `app_version`, and *Refusals* with `refused_count`, `last_refused_at`, `last_refused_reason`.
+- `mes_terminal_view_search`: filter *Stale* (`[("stale", "=", True)]`).
+
+### `wizards/mes_credit_change_views.xml`, `wizards/mes_review_dismiss_views.xml` (step 2)
+
+- `mes_credit_change_view_form`: `action` (read-only), `bundle_id` and `operation_id` (visible for `assign`), `credit_id` (read-only, for `move` and `remove`), `employee_id` (for `assign` and `move`), `reason`; footer *Confirm* (`action_confirm`), *Cancel*.
+- `mes_review_dismiss_view_form`: `review_ids` (tags, read-only, `force_save`), `note`; footer *Dismiss*, *Cancel*.
 
 ### `wizards/mes_bundle_generate_views.xml`
 
@@ -563,7 +871,7 @@ Returns `res` (D5).
 `res_config_settings_view_form_mes` inherits `mrp.res_config_settings_view_form`. Inside `//app[@name='mrp']`, at the end, a block *Shop Floor* (`name="mes_capture_setting_container"`) with these settings, the first four `company_dependent="1"`:
 - *Bundles:* `mes_bundle_size`, `mes_coupon_symbology` (help *How coupons are printed on bundle tickets. The scanners must read it: 2D scanners read both.*).
 - *Scanning:* `mes_repeat_window_s`, `mes_undo_window_s`.
-- *Identity:* `mes_identity_timeout_min`, `mes_shared_identity_s`.
+- *Identity:* `mes_identity_timeout_min`, with help *Minutes without a scan after which a terminal forgets the worker; the default for new terminals, each of which can have its own.*
 - *Terminals:* `mes_refresh_min`, `mes_queue_warn_min`, `mes_stale_min`, `mes_max_events`.
 - *Allowed Networks:* `mes_allowed_networks`, with help *IP addresses or networks the terminals sync from, separated by commas (e.g. the factory's public IP). For the whole server. Empty: no restriction.*
 
@@ -573,6 +881,9 @@ Returns `res` (D5).
 |---|---|---|---|---|
 | `menu_mes_root` *Shop Floor* | — | — | `mrp.group_mrp_user`, `group_mes_supervisor` | 146; `web_icon` `mrp,static/description/icon.png` |
 | `menu_mes_bundle` *Bundles* | `menu_mes_root` | `action_mes_bundle` | — | 10 |
+| `menu_mes_review` *Review List* (step 2) | `menu_mes_root` | `action_mes_review` | — | 5 |
+| `menu_mes_credit` *Credits* (step 2) | `menu_mes_root` | `action_mes_credit` | — | 20 |
+| `menu_mes_scan` *Scans* (step 2) | `menu_mes_root` | `action_mes_scan` | `group_mes_supervisor` | 30 |
 | `menu_mes_configuration` *Configuration* | `menu_mes_root` | — | `group_mes_supervisor` | 100 |
 | `menu_mes_terminal` *Terminals* | `menu_mes_configuration` | `action_mes_terminal` | — | 10 |
 | `menu_mes_section` *Sections* | `menu_mes_configuration` | `action_mes_section` | `mrp.group_mrp_manager` | 20 |
@@ -663,6 +974,7 @@ All test classes are tagged `@tagged("post_install", "-at_install")`. The fixtur
 | `test_archived_refused` | after `active = False`, the token returns empty; after `active = True`, it returns the terminal again |
 | `test_action_new_token` | `action_new_token()` returns an action on `mes.terminal.token` whose record has a `qr_image`. After its `action_done()`, `qr_image` is empty. The terminal's chatter has a message for the issue |
 | `test_address_allowed` | `mes_capture.allowed_networks` set through `ir.config_parameter`:<br>• `""`: any address allowed, `network_open` True;<br>• `"203.0.113.5, 10.0.0.0/8"`: allowed `203.0.113.5`, `10.1.2.3`, `::ffff:10.1.2.3`; refused `198.51.100.1` and `"not-an-ip"`;<br>• `"garbage"`: everything refused |
+| `test_idle_time_default` | with `company.mes_identity_timeout_min = 90`, a new terminal's `identity_timeout_min` is 90; an idle time of 0 raises `IntegrityError` on flush (in `mute_logger("odoo.sql_db")` and a savepoint) |
 | `test_settings_validation` | `res.config.settings` created with `mes_allowed_networks` `"203.0.113.5, 10.0.0.0/8"` saves (positive control); with `"10.0.0.0/8, abc"` it raises `ValidationError`. A company `mes_bundle_size` of 0 raises `ValidationError` |
 
 ### `tests/test_access.py` — `TestAccess(MesCaptureCommon)`
@@ -675,9 +987,77 @@ All test classes are tagged `@tagged("post_install", "-at_install")`. The fixtur
 | `test_supervisor_terminals` | as `supervisor`, a user without an email address: creating a terminal and calling `_mes_new_token()` work (positive control). Reading `token_hash` raises `AccessError`; `has_token` reads True. `action_revoke_token()` works and `has_token` reads False |
 | `test_company_rule` | a bundle (on an MO for `plain` with `bom_no_ops` in a second new company, with its own work centre, created with that company's `resource_calendar_id`) and a terminal of that company are not found by `search` as `supervisor` |
 
+### Step 2 tests
+
+**`tests/common_capture.py` — `MesCaptureFlow(MesCaptureCommon)`**, the fixtures for the step-2 classes (the company calendar's time zone is set to `Asia/Ho_Chi_Minh`; times are on 2026-12-14):
+- employees `worker_a`, `worker_b`, `worker_x`, `worker_y`, `worker_z` of `company`, with Badge IDs made unique by a random prefix;
+- `terminal_1`, `terminal_2` of `company`, each with a token from `_mes_new_token()` kept on the class;
+- `bundle`: a bundle of 20 on a `variant_s` MO (operations `op_1`, `op_2`);
+- `_event(employee, operation, at, terminal=terminal_1, bundle=None, **extra)`: an event dict with a new `uuid`, the badge, the coupon, `device_time` from the local time `at` (a naive datetime in the company's time zone), `clock_offset_ms` 0, `clock_verified` True;
+- `_send(terminal, *events)`: `terminal._mes_sync({"events": list(events)})` and returns the acks;
+- `_credit(operation, bundle=None)`: the active credit of the bundle operation;
+- `_undo(event, at)`, `_scan(event)`, `_items(review_type, **domain)`, `_utc(local)`, `_new_bundle()`, and `_change(action, reason, **vals)`, which creates and confirms `mes.credit.change`.
+
+Times below are local (UTC+7 on the test company's calendar).
+
+**`tests/test_judging.py` — `TestJudging`**
+
+| Test | Asserts |
+|---|---|
+| `test_start_and_finish` | TC-CAP-01: A starts bundles 101, 102, 103 (three bundles of 20, `op_1`) at 08:02, 08:28, 09:11 and finishes 101 at 08:27. Three credits of 20, all A's; 101 has `date_start` 08:02 and `date_finish` 08:27; 102 and 103 have no finish; results `start`, `finish`, `start`, `start` |
+| `test_repeats_and_after_finish` | TC-CAP-02: A at 08:02:00, 08:02:10, 08:02:45, 08:05:00 on one coupon: `start`, `ignored`, `finish`, `ignored` |
+| `test_two_workers_offline` | TC-CAP-03: Y's 09:05 scan arrives first → Y credited. X's 09:00 scan arrives later from `terminal_2` → the credit is X's, Y's scan is `conflict` with an open `conflict` item, both scans are kept |
+| `test_arrival_order_independent` | the same four events (X 09:00, Y 09:05, X 09:40, Y 09:41) sent in three different orders, each on a fresh bundle: the same holder, start, finish and results each time |
+| `test_undo` | TC-CAP-04, server side: A's wrong scan at 10:00:00 undone at 10:00:40 → `undone`, `undo_applied`, the credit archived, no review item; B's later scan of that coupon is `start` and credited. An undo 75 s after its scan → `undo_refused`, the scan stands. An undo sent from `terminal_2` for a `terminal_1` scan → `undo_refused` |
+| `test_duplicate_event` | the same event sent twice: one `mes.scan`, the same ack both times |
+| `test_review_results` | an unknown badge, a coupon of an unknown bundle, a coupon naming an operation not in the bundle, a coupon of another company's bundle, and a coupon of a cancelled bundle → each `review` with its item type; none makes a credit |
+| `test_unverified_clock` | `clock_verified` false → `start` and credited, plus an open `clock` item |
+| `test_credit_date_local` | TC-EM-08: a scan at 06:30 local on day D (23:30 UTC on D−1) → `credit_date` D |
+| `test_fixed_credit_stands` | a credit moved to Z by a supervisor; then an earlier scan by X arrives → `conflict`; the credit stays Z's |
+| `test_removed_credit_not_recreated` | a credit removed by a supervisor; a new scan of that coupon → `ignored`, no active credit |
+| `test_change_refused_keeps_holder` | `_mes_change_refusal` patched to return a reason: Y holds the credit; X's earlier scan arrives → `conflict`, the credit stays Y's |
+| `test_conflict_item_resolves` | Y's conflict item resolves when X's earlier scan is undone and Y becomes the holder |
+| `test_error_stored` | `_mes_process` patched to raise for one badge (its logged traceback muted): the event is stored with result `error`, an `error` item opens, the next event of the batch is processed |
+
+**`tests/test_review.py` — `TestReview`**
+
+| Test | Asserts |
+|---|---|
+| `test_unscanned_after_last_operation` (each test of the class resets the watermark) | TC-CAP-05: `op_2` (the last) credited, `op_1` not; `_mes_detect_unscanned()` opens one `unscanned` item for `op_1`; running it again opens no second item |
+| `test_unscanned_on_done_mo` | the MO marked done with no credits: both operations get items |
+| `test_credit_by_hand` | TC-CAP-05 continued: *Credit by Hand* to Z from the item → a `manual`, `fixed` credit dated today, `set_by_id` the user; the item `resolved`; a note on the bundle's chatter naming the operation, Z and the reason |
+| `test_move_keeps_date` | a scanned credit dated D moved to B → B's, `fixed`, `credit_date` still D, `date_start` unchanged |
+| `test_remove` | *Remove* → the credit archived and `removed`; the bundle's chatter has the note |
+| `test_change_refused` | `_mes_change_refusal` patched to return *closed period*: *Move* and *Remove* raise `UserError` with that text |
+| `test_dismiss_needs_note` | a dismissal without a note raises `IntegrityError` on flush (required column; in `mute_logger("odoo.sql_db")` and a savepoint); with a note, the item is `dismissed` with the user |
+
+**`tests/test_sync.py` — `TestSync`**
+
+| Test | Asserts |
+|---|---|
+| `test_accepted_sync` | `_mes_sync_request("203.0.113.5", "Bearer <token>", params)` with the networks empty: acks for each event; `server_time`; `settings` with the terminal's idle time; `last_sync_at`, `last_ip`, `queued_count`, `app_version` written |
+| `test_refused_network` | networks `"10.0.0.0/8"`: `{"refused": "network"}`; a warning logged (`assertLogs`); the terminal's `refused_count` 1 and `last_refused_reason` set; no scan stored |
+| `test_refused_token` | a wrong token, a revoked token, an archived terminal's token, no header, a `Basic` header → `not_authorised` |
+| `test_refused_batch` | `events` not a list → `bad_request`; `mes_max_events + 1` events → `too_many_events` |
+| `test_reference_set` | employees with badges of the company only; open bundles of confirmed MOs; a bundle of an MO done today included, of an MO done 8 days ago (date set by SQL after `flush_all()`) excluded, of a cancelled bundle excluded; two bundles of one style share one routing key; the routing lists `[operation id, number, name]` |
+| `test_reference_hash` | the reply carries `reference` when `reference_hash` is missing or stale, and `None` when it matches |
+| `test_stale` | with `_mes_company_working` patched to True: a terminal with a token never synced is stale and found by the *Stale* filter; after a sync it is not. With it patched to False, a never-synced terminal is not stale |
+
+**`tests/test_credit_rules.py` — `TestCreditRules`**
+
+| Test | Asserts |
+|---|---|
+| `test_qty_locked_by_credit` | an unprinted bundle with a credit: writing `qty` raises `UserError` |
+| `test_cancel_refused_with_credit` | `_mes_cancel` on a credited bundle raises `UserError`; after removing the credit it works (positive control) |
+| `test_mo_cancel_keeps_credits` | cancelling the MO of a credited bundle: the bundle is `cancelled`, the credit stays active, the chatter notes it; a later scan of its coupon is `review` with a `cancelled_bundle` item |
+| `test_unlink_refused_with_scan` | an unprinted bundle with only an undone scan cannot be deleted |
+| `test_backorder_keeps_credited_bundle` | two bundles, the first with its last operation credited: marked done with a backorder, the first stays, the second moves |
+| `test_access` | as `planner`: reading credits, scans and review items works; writing a credit, dismissing an item and the change wizard raise `AccessError`. As `supervisor`: moving a credit works. As `manager`: deleting a scan or a credit raises `AccessError` |
+
 ## Readme
 
 | File | Content |
 |---|---|
 | `readme/DESCRIPTION.md` | Shop-floor capture for industrial engineering. Bundles are records under the manufacturing order, generated when the cut panels are bundled, each with a quantity, shade and line. Each BoM operation may name a section (collar, sleeve, front, body …). Each bundle prints one ticket per section, with one coupon per operation in Code 128 or QR, which workers scan at terminals. Terminals are registered company devices, each with its own token, which only the MES sync endpoint accepts, from the allowed networks. A *Shop Floor: Supervisor* group works the review list and terminals without manufacturing editing rights. Scans, credits and the review list come with step 2 |
+| Step 2 | `DESCRIPTION.md` replaces *Scans, credits and the review list come with step 2* with: terminals sync scan events to `/mes/api/sync`; Odoo turns them into credits, one per bundle operation, the earlier scan keeping the credit; doubtful scans and unscanned operations go to a review list that never blocks anything. `USAGE.md` adds: supervisors work *Shop Floor → Review List* (credit by hand, give the credit to a conflicting worker, dismiss with a note), and move or remove credits under *Credits*, each with a reason |
 | `readme/USAGE.md` | Maintain sections under *Shop Floor → Configuration → Sections* and give each BoM operation its section. On a confirmed MO, *Generate Bundles* by bundle size (the last bundle takes the remainder) or by a quantity per bundle, then print the tickets. A ticket's quantity is fixed once printed: cancel the bundle with a reason and generate a new one. Cancelling the MO cancels its bundles; marking it done with a backorder moves its open bundles to the backorder; MOs with bundles cannot be split or merged. Terminals are registered under *Shop Floor → Configuration → Terminals*. *New Token* shows a setup code once, which the device scans; *Revoke Token* stops a lost device at once. Set the factory's public IP under *Settings → Manufacturing → Shop Floor → Allowed Networks* |

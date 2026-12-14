@@ -16,3 +16,11 @@ access_mrp_production_mes_supervisor,mrp.production mes supervisor,mrp.model_mrp
 access_mrp_bom_mes_supervisor,mrp.bom mes supervisor,mrp.model_mrp_bom,group_mes_supervisor,1,0,0,0
 access_mrp_routing_workcenter_mes_supervisor,mrp.routing.workcenter mes supervisor,mrp.model_mrp_routing_workcenter,group_mes_supervisor,1,0,0,0
 access_mrp_workcenter_mes_supervisor,mrp.workcenter mes supervisor,mrp.model_mrp_workcenter,group_mes_supervisor,1,0,0,0
+access_mes_scan_mrp_user,mes.scan mrp user,model_mes_scan,mrp.group_mrp_user,1,0,0,0
+access_mes_scan_supervisor,mes.scan supervisor,model_mes_scan,group_mes_supervisor,1,0,0,0
+access_mes_credit_mrp_user,mes.credit mrp user,model_mes_credit,mrp.group_mrp_user,1,0,0,0
+access_mes_credit_supervisor,mes.credit supervisor,model_mes_credit,group_mes_supervisor,1,1,1,0
+access_mes_review_mrp_user,mes.review mrp user,model_mes_review,mrp.group_mrp_user,1,0,0,0
+access_mes_review_supervisor,mes.review supervisor,model_mes_review,group_mes_supervisor,1,1,0,0
+access_mes_credit_change_supervisor,mes.credit.change supervisor,model_mes_credit_change,group_mes_supervisor,1,1,1,1
+access_mes_review_dismiss_supervisor,mes.review.dismiss supervisor,model_mes_review_dismiss,group_mes_supervisor,1,1,1,1

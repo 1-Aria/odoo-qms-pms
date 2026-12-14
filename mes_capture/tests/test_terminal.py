@@ -2,8 +2,11 @@
 
 import hashlib
 
+from psycopg2 import IntegrityError
+
 from odoo.exceptions import ValidationError
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from .common import MesCaptureCommon
 
@@ -70,6 +73,14 @@ class TestTerminal(MesCaptureCommon):
             self.assertFalse(self.Terminal._mes_address_allowed(refused), refused)
         self._set_networks("garbage")
         self.assertFalse(self.Terminal._mes_address_allowed("10.1.2.3"))
+
+    def test_idle_time_default(self):
+        self.company.mes_identity_timeout_min = 90
+        terminal = self.Terminal.create({"name": "MES T2", "company_id": self.company.id})
+        self.assertEqual(terminal.identity_timeout_min, 90)
+        with mute_logger("odoo.sql_db"), self.assertRaises(IntegrityError), self.env.cr.savepoint():
+            terminal.identity_timeout_min = 0
+            self.env.flush_all()
 
     def test_settings_validation(self):
         Settings = self.env["res.config.settings"]

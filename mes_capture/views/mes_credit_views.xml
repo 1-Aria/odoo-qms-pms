@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_credit_view_list" model="ir.ui.view">
+        <field name="name">mes.credit.list</field>
+        <field name="model">mes.credit</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="credit_date"/>
+                <field name="employee_id"/>
+                <field name="bundle_id"/>
+                <field name="operation_id"/>
+                <field name="qty"/>
+                <field name="line_id"/>
+                <field name="date_start"/>
+                <field name="date_finish" optional="show"/>
+                <field name="source"/>
+                <field name="fixed" optional="hide"/>
+                <field name="set_by_id" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mes_credit_view_form" model="ir.ui.view">
+        <field name="name">mes.credit.form</field>
+        <field name="model">mes.credit</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_move" type="object" string="Move" class="btn-primary"
+                            groups="mes_capture.group_mes_supervisor" invisible="not active"/>
+                    <button name="action_remove" type="object" string="Remove"
+                            groups="mes_capture.group_mes_supervisor" invisible="not active"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Removed" bg_color="text-bg-danger" invisible="not removed"/>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-secondary" invisible="active or removed"/>
+                    <field name="active" invisible="1"/>
+                    <field name="removed" invisible="1"/>
+                    <group>
+                        <group>
+                            <field name="employee_id"/>
+                            <field name="bundle_id"/>
+                            <field name="operation_id"/>
+                            <field name="production_id"/>
+                            <field name="product_tmpl_id"/>
+                            <field name="qty"/>
+                            <field name="line_id"/>
+                        </group>
+                        <group>
+                            <field name="credit_date"/>
+                            <field name="date_start"/>
+                            <field name="date_finish"/>
+                            <field name="source"/>
+                            <field name="start_scan_id"/>
+                            <field name="finish_scan_id"/>
+                            <field name="fixed"/>
+                            <field name="set_by_id" invisible="not set_by_id"/>
+                            <field name="set_at" invisible="not set_by_id"/>
+                            <field name="note" invisible="not note"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="mes_credit_view_search" model="ir.ui.view">
+        <field name="name">mes.credit.search</field>
+        <field name="model">mes.credit</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="bundle_id"/>
+                <field name="production_id"/>
+                <field name="product_tmpl_id"/>
+                <field name="line_id"/>
+                <filter name="by_hand" string="By Hand" domain="[('source', '=', 'manual')]"/>
+                <filter name="fixed" string="Set by Supervisor" domain="[('fixed', '=', True)]"/>
+                <filter name="removed" string="Removed" domain="[('removed', '=', True), ('active', '=', False)]"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_employee" string="Worker" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_line" string="Line" context="{'group_by': 'line_id'}"/>
+                    <filter name="group_date" string="Credit Date" context="{'group_by': 'credit_date'}"/>
+                    <filter name="group_style" string="Style" context="{'group_by': 'product_tmpl_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_mes_credit" model="ir.actions.act_window">
+        <field name="name">Credits</field>
+        <field name="res_model">mes.credit</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No credits yet</p>
+            <p>One credit per bundle operation, to the worker who scanned it first, or set by a supervisor.</p>
+        </field>
+    </record>
+</odoo>

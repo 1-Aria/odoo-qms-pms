@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_review_dismiss_view_form" model="ir.ui.view">
+        <field name="name">mes.review.dismiss.form</field>
+        <field name="model">mes.review.dismiss</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="review_ids" widget="many2many_tags" readonly="1" force_save="1"/>
+                    <field name="note"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Dismiss" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

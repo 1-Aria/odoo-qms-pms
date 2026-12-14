@@ -20,9 +20,6 @@ class ResConfigSettings(models.TransientModel):
     mes_identity_timeout_min = fields.Integer(
         related="company_id.mes_identity_timeout_min", readonly=False
     )
-    mes_shared_identity_s = fields.Integer(
-        related="company_id.mes_shared_identity_s", readonly=False
-    )
     mes_refresh_min = fields.Integer(related="company_id.mes_refresh_min", readonly=False)
     mes_queue_warn_min = fields.Integer(related="company_id.mes_queue_warn_min", readonly=False)
     mes_stale_min = fields.Integer(related="company_id.mes_stale_min", readonly=False)

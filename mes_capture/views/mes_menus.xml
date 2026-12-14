@@ -13,6 +13,25 @@
               action="action_mes_bundle"
               sequence="10"/>
 
+    <menuitem id="menu_mes_review"
+              name="Review List"
+              parent="menu_mes_root"
+              action="action_mes_review"
+              sequence="5"/>
+
+    <menuitem id="menu_mes_credit"
+              name="Credits"
+              parent="menu_mes_root"
+              action="action_mes_credit"
+              sequence="20"/>
+
+    <menuitem id="menu_mes_scan"
+              name="Scans"
+              parent="menu_mes_root"
+              action="action_mes_scan"
+              groups="group_mes_supervisor"
+              sequence="30"/>
+
     <menuitem id="menu_mes_configuration"
               name="Configuration"
               parent="menu_mes_root"

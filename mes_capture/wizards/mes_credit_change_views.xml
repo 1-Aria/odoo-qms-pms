@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mes_credit_change_view_form" model="ir.ui.view">
+        <field name="name">mes.credit.change.form</field>
+        <field name="model">mes.credit.change</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="allowed_operation_ids" invisible="1"/>
+                <field name="company_id" invisible="1"/>
+                <field name="review_id" invisible="1"/>
+                <group>
+                    <field name="action" readonly="1" force_save="1"/>
+                    <field name="bundle_id" invisible="action != 'assign'" required="action == 'assign'"/>
+                    <field name="operation_id" invisible="action != 'assign'" required="action == 'assign'"/>
+                    <field name="credit_id" invisible="action == 'assign'" readonly="1" force_save="1"/>
+                    <field name="employee_id" invisible="action == 'remove'" required="action != 'remove'"/>
+                    <field name="reason"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary"/>
+                    <button special="cancel" string="Cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

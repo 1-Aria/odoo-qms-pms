@@ -23,11 +23,11 @@
 | ID | Decision | Status |
 |----|----------|--------|
 | TD-53 | **Seven modules.** `mes_capture` (bundles, terminals, scans, credits, review list, endpoints) and `mes_terminal` (the PWA), then `ie_base`, `ie_time`, `ie_quality`, `ie_skill`, `ie_incentive`, in one dependency chain (§1). | Agreed 2026-12-12 |
-| TD-54 | **The credit is the record.** `mes.credit` holds one row per credited bundle operation. IE adds its own fields to it (method, SAM, earned minutes, booking date, run, bundle minutes); there is no separate IE production record. | Proposed |
-| TD-55 | **A coupon's credit is a function of its scans.** On every arrival or undo, the coupon's accepted scans are re-read in scan-time order: the first worker holds the credit, their next scan after the repeat window is the finish, and other workers' scans are conflicts. The result is the same whatever order scans arrive in. A credit set or moved by a supervisor is fixed against later scans. | Proposed |
+| TD-54 | **The credit is the record.** `mes.credit` holds one row per credited bundle operation. IE adds its own fields to it (method, SAM, earned minutes, booking date, run, bundle minutes); there is no separate IE production record. | Agreed 2026-12-14 |
+| TD-55 | **A coupon's credit is a function of its scans.** On every arrival or undo, the coupon's accepted scans are re-read in scan-time order: the first worker holds the credit, their next scan after the repeat window is the finish, and other workers' scans are conflicts. The result is the same whatever order scans arrive in. A credit set or moved by a supervisor is fixed against later scans; one removed by a supervisor stays removed; when `_mes_can_change()` refuses, the current holder stands. | Agreed 2026-12-14 |
 | TD-56 | **Terminals authenticate with a per-terminal MES token** (MES-15), not an Odoo user.<br>• **Storage:** Odoo stores a hash of the token on the terminal's register entry.<br>• **Use:** the device sends it as `Authorization: Bearer <token>` to one route, `auth='public'`. The route checks the network and the token before anything else, then runs the MES methods with elevated rights.<br>• **Why not an Odoo API key** (the first draft of this version): a global API key also works as a password for Odoo's general external API (`odoo/odoo/addons/base/models/res_users.py:2306-2330`, `odoo/odoo/service/common.py:23-29`). A key copied off a device would read whatever its user can. | Agreed 2026-12-11 (MES-15) |
 | TD-57 | **Coupon code** `M<bundle id>-<operation id>`, printed as Code 128 through core's barcode route (`odoo/addons/web/controllers/report.py:56-59`). A badge can never look like one: core allows only letters and digits in a Badge ID (`odoo/addons/hr/models/hr_employee.py:441-446`). | Agreed 2026-12-12 |
-| TD-58 | **MES knows nothing of IE.** Rules about IE periods (booking dates, refusing changes in closed periods) are added by `ie_base` through a hook on `mes.credit`. | Proposed |
+| TD-58 | **MES knows nothing of IE.** Rules about IE periods (booking dates, refusing changes in closed periods) are added by `ie_base` through a hook on `mes.credit`. | Agreed 2026-12-14 |
 | TD-59 | **Bundle minutes are derived by IE,** not stored by capture. Capture keeps start and finish times; `ie_time` computes each credit's bundle minutes from the worker's scans (§6.3). | Proposed |
 | TD-60 | **Paid minutes come from `hr.employee._attendance_days()`** (`addons/hr_attendance_day/models/hr_employee.py:43`): (normal + overtime hours) × 60 on days up to the period's completeness date, expected hours × 60 after it. IE reads no attendance intervals. Calendar breaks for bundle minutes come from the contract-aware `_employee_attendance_intervals(…, lunch=True)` (`odoo/addons/hr_contract/models/hr_employee.py:225-232`). | Proposed (spec DEC-32 Agreed) |
 | TD-61 | **Parameters through `base_time_parameter_strict`** (`_strict_get(code, date, company)`, `addons/base_time_parameter_strict/models/base_time_parameter.py:14`), created per company by a Settings action that never overwrites. IE managers edit only parameters whose code starts with `ie.`, through a record rule. | Proposed; closes v0.4 TD-OPEN-02 and payroll PTD-OPEN-01 |
@@ -124,10 +124,10 @@ Version 1.0 first dropped these through the design review's summary, without a d
 
 | Step | Module | Ready when |
 |------|--------|-----------|
-| 1 | `mes_capture` | TC-CAP-01, 03, 05 to 08 pass as model tests; the sync route answers `curl` |
-| 2 | `mes_terminal` | The manual terminal checks pass on a dedicated and a shared device, online and offline (§14.3); the sync test (V5) is run |
-| 3 | `ie_base` | Credits carry method, SAM and earned minutes; TC-EM-07 and the run cases TC-CO-01 to 05 pass |
-| 4 | `ie_time` | TC-TA-01 to 07, TC-CAP-01 and TC-CAP-08 (bundle minutes), TC-MET-01, 02 pass |
+| 1 | `mes_capture` | The capture parts of TC-CAP-01 to 05 (credits, repeats, conflicts, undo on the server, unscanned operations and credits by hand) and TC-EM-08 (credit date) pass as model tests, with arrival order not changing the outcome; the sync route answers `curl`. Done 2026-12-14 (75 tests) |
+| 2 | `mes_terminal` | TC-CAP-04 (the undo on the device), TC-CAP-09 and TC-CAP-10, and the manual terminal checks, pass on a device used by one person and one shared by several, online and offline (§14.3); the sync test (V5) is run |
+| 3 | `ie_base` | Credits carry method, SAM and earned minutes; TC-EM-07, TC-CAP-06 (booking a late scan in the open period) and the run cases TC-CO-01 to 05 pass |
+| 4 | `ie_time` | TC-TA-01 to 07, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass |
 | 5 | `ie_quality` | TC-EM-01 to 06, 09 pass |
 | 6 | `ie_skill` | TC-SK-01 to 14 pass |
 | 7 | `ie_incentive` | TC-INC-01 to 12, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
@@ -230,7 +230,7 @@ Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is
 | Field | Type | Notes |
 |-------|------|-------|
 | `name` | Char | e.g. "Line 3 – station 12" |
-| `mode` | Selection | `dedicated` / `shared` |
+| `identity_timeout_min` | Integer | *Forget Worker After (min)*: the idle time after which the terminal forgets the worker; default the company's `mes_identity_timeout_min`; > 0. No modes (MES-03) |
 | `line_id` | Many2one `mrp.workcenter` | Default line, for display |
 | `token_index` | Char, index | The token's first 8 characters, for look-up. `groups="base.group_system"` |
 | `token_hash` | Char | SHA-256 of the token. Never shown; `groups="base.group_system"`, written with elevated rights after an access check |
@@ -261,14 +261,14 @@ One row per event received. Rows are append-only, except the result fields the j
 | `undo_uuid` | Char | For `undo`: the scan it cancels |
 | `terminal_id` | Many2one `mes.terminal` | Required |
 | `badge`, `coupon` | Char | As read |
-| `device_time` | Datetime | Converted to UTC |
+| `device_time` | Datetime | Sent in milliseconds since the epoch (UTC) |
 | `clock_offset_ms` | Integer | Server minus device, as known when the scan was made |
 | `clock_verified` | Boolean | False when the terminal had not synced since starting |
 | `scan_time` | Datetime | `device_time + clock_offset_ms`, indexed |
 | `received_at` | Datetime | |
 | `employee_id` | Many2one `hr.employee` | From the badge, with elevated rights (`hr_employee.py:145`, readable by HR officers only) |
 | `bundle_id`, `operation_id` | Many2one | From the coupon |
-| `result` | Selection | `start`, `finish`, `ignored`, `conflict`, `review`, `undone`, `undo_applied`, `undo_refused` |
+| `result` | Selection | `start`, `finish`, `ignored`, `conflict`, `review`, `undone`, `undo_applied`, `undo_refused`, `error` |
 | `message` | Char | |
 | `credit_id` | Many2one `mes.credit` | |
 | `company_id` | Many2one | The terminal's |
@@ -286,7 +286,9 @@ One row per event received. Rows are append-only, except the result fields the j
 | `qty` | Float | The bundle quantity, copied |
 | `employee_id` | Many2one `hr.employee` | Required, index |
 | `source` | Selection | `scan` / `manual` |
-| `fixed` | Boolean | Set by a supervisor's credit or move. The judging code no longer changes the worker |
+| `fixed` | Boolean | Set by a supervisor's credit, move or removal. The judging code no longer changes the worker |
+| `removed` | Boolean | Removed by a supervisor: archived, and its scans cannot recreate it |
+| `note` | Char | The reason of the last supervisor action |
 | `start_scan_id`, `finish_scan_id` | Many2one `mes.scan` | |
 | `date_start` | Datetime | The start scan's time, or the moment it was set by hand |
 | `date_finish` | Datetime | The finish scan's time, if any |
@@ -297,7 +299,7 @@ One row per event received. Rows are append-only, except the result fields the j
 
 - **Uniqueness:** a partial unique index on `(bundle_id, operation_id)` where `active`.
 - **Index:** `(employee_id, date_start)`.
-- **Hook** `_mes_can_change()` returns True. `ie_base` overrides it to refuse changes to credits booked in closed IE periods (TD-58).
+- **Hook** `_mes_change_refusal()` returns False, or the reason a change is refused; `_mes_can_change()` is its negation. `ie_base` overrides the first to refuse changes to credits booked in closed IE periods (TD-58).
 
 ### 3.7 Judging (TD-55)
 `mes.scan._mes_receive(events, terminal)` handles a batch in order and returns one acknowledgement per event:
@@ -315,14 +317,17 @@ One row per event received. Rows are append-only, except the result fields the j
    An unknown badge or coupon, or a cancelled bundle, gives `review` and a review item.
 5. **Unverified clock:** the scan is judged normally, plus a review item (spec §4.4).
 6. **Re-judge the coupon.** Take its scans with result in (`start`, `finish`, `ignored`, `conflict`), sorted by `scan_time`.
+   - **If the coupon's credit was removed by a supervisor,** its scans are `ignored` and no credit is made.
    - **If the coupon has a `fixed` credit,** its worker stands. Their scans are judged as below, and every other worker's scan is `conflict`.
    - **Otherwise** the first scan's worker holds the credit, and that scan is `start`.
    - **The holder's first scan more than the repeat setting `[P 30 s]` after the start** is `finish`. Their other scans are `ignored`.
    - **Other workers' scans** are `conflict`.
-   - **The active credit** is created or updated to match: worker, start, finish, `credit_date`. When it changes, `_mes_can_change()` is checked first; if it refuses, the new scan becomes `conflict`.
+   - **The active credit** is created or updated to match: worker, start, finish, `credit_date`. When it changes, `_mes_can_change()` is checked first; if it refuses, the current holder stands and the other worker's scans are `conflict`.
    - **Review items** of type `conflict` are opened for conflicting scans, and resolved for scans no longer in conflict.
    - **If no scan remains** (all undone), the credit is archived.
 7. **Messages** for the terminal: "Started", "Finished", "Already started", "Credited to another worker, saved for checking", and so on.
+
+**Errors:** each event runs in a savepoint; an unexpected error stores the event with result `error` and an `error` review item, so a bad event never blocks a terminal's queue.
 
 **Concurrency:** the coupon's rows are locked (`SELECT … FOR UPDATE` on the bundle) while it is re-judged, so two batches touching one coupon are applied one after the other.
 
@@ -330,7 +335,7 @@ One row per event received. Rows are append-only, except the result fields the j
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `review_type` | Selection | `conflict`, `unknown_badge`, `unknown_coupon`, `cancelled_bundle`, `clock`, `unscanned` |
+| `review_type` | Selection | `conflict`, `unknown_badge`, `unknown_coupon`, `cancelled_bundle`, `clock`, `unscanned`, `error` |
 | `scan_id` | Many2one `mes.scan` | For scan items |
 | `bundle_id`, `operation_id` | Many2one | |
 | `employee_id` | Many2one | The scanning worker, when known |
@@ -340,24 +345,26 @@ One row per event received. Rows are append-only, except the result fields the j
 | `company_id` | Many2one | |
 
 - **Uniqueness:** `(review_type, scan_id)` for scan items; `(review_type, bundle_id, operation_id)` for `unscanned`.
-- **Unscanned detection:** a scheduled job, every `[P 15 min]`. For each open bundle whose last operation has an active credit, or whose MO is done, every operation without an active credit gets an `unscanned` item. An item resolves itself when a credit appears.
+- **Unscanned detection:** a scheduled job, every `[P 15 min]`, over the bundles touched since its last run (credits changed, MOs done). For each open bundle whose last operation has an active credit, or whose MO is done, every operation without an active credit gets an `unscanned` item. An item resolves itself when a credit appears.
 - **Dismissing** needs a note. Every action records the user and time.
 
 ### 3.9 Supervisor actions
 In the back office, on the review list or the bundle:
 - **Credit by hand:** pick the bundle operation and the worker. This creates a `manual`, `fixed` credit with `date_start` = now, `set_by_id` and `set_at`.
 - **Move a credit:** pick another worker. The credit becomes `fixed` and keeps its `date_start` and `credit_date`. `_mes_can_change()` must allow it.
-- **Remove a credit:** archive it, with a note; `_mes_can_change()` must allow it.
-- **Notes on the bundle.** Each action posts a note in the bundle's chatter: the operation, the old and new worker, the user and the reason.
-- **Manual transfer upload** (MES-14, low priority): a file of events is passed to `_mes_receive`, for a terminal chosen on upload.
+- **Remove a credit:** archive it and mark it `removed`, with a note; `_mes_can_change()` must allow it.
+- **Every action needs a reason.**
+- **Notes on the bundle.** Each action logs a note in the bundle's chatter (`_message_log`, which works for users without an email address): the operation, the old and new worker, the user and the reason.
+- **Cancelling a bundle** by hand is refused while it has an active credit. **Cancelling its MO** cancels it anyway, and its credits stay: the work was done (TD-OPEN-14, decided 2026-12-14).
+- **Manual transfer upload** (MES-14, low priority, `mes_capture` step 3): a file of events is passed to `_mes_receive`, for a terminal chosen on upload.
 
 ### 3.10 The sync endpoint
-- **Route:** `POST /mes/api/sync`, our own JSON route with `auth='public'`: not Odoo's general JSON-RPC API (`/jsonrpc`, `/web/dataset/call_kw`), which needs a user. It checks, in this order:
+- **Route:** `POST /mes/api/sync`, our own JSON route with `auth='public'` and `save_session=False`, so terminals create no sessions: not Odoo's general JSON-RPC API (`/jsonrpc`, `/web/dataset/call_kw`), which needs a user. It checks, in this order:
   1. the client address against the server-wide allow-list (TD-66);
   2. the `Authorization: Bearer` token against an active terminal (TD-56);
   3. the batch size (TD-67).
 
-  It refuses with no data on the first failure and logs it. A refusal is returned as a plain result (e.g. `{"refused": "not_authorised"}`), never raised: on a `type='json'` route Odoo turns any exception into a reply carrying the traceback (`odoo/odoo/http.py:432-442, 2397-2412`). Otherwise it delegates to `mes.terminal._mes_sync(terminal, params)` with elevated rights.
+  It refuses with no data on the first failure and logs it. A refusal is returned as a plain result, never raised (codes `network`, `not_authorised`, `bad_request`, `too_many_events`; agreed 2026-12-14): on a `type='json'` route Odoo turns any exception into a reply carrying the traceback (`odoo/odoo/http.py:432-442, 2397-2412`). Otherwise it delegates to `mes.terminal._mes_sync(terminal, params)` with elevated rights.
 - **The terminal** is the one the token belongs to. Any terminal ID in the payload is ignored.
 - **Parameters:** `app_version`, `queued_count`, `events` (see below), `reference_hash`.
 - **Each event carries** `uuid`, `type`, `badge`, `coupon`, `device_time`, `clock_offset_ms`, `clock_verified`, and `undo_uuid` for an undo.
@@ -371,8 +378,8 @@ In the back office, on the review list or the bundle:
 
 ### 3.11 The reference set (MES-06, MES-13)
 - **Employees:** `[badge, name]` for every active employee of the company with a Badge ID.
-- **Bundles:** `[id, name, style and variant, qty, bom id, state]` for every open bundle of the company whose MO is not done or cancelled.
-- **Operations:** `{bom id: [[operation id, sequence, name], …]}` for those bundles' BoMs.
+- **Bundles:** `[id, name, style and variant, qty, routing key]` for every open bundle of the company whose MO is not cancelled and not done, or done within the last 7 days, whose late scans are valid (TD-OPEN-14, decided 2026-12-14).
+- **Routings:** `{key: [[operation id, number, name], …]}`, one per distinct operation list of those bundles (operations filtered by variant), the number being the position in the OB.
 - **Size:** a few hundred rows, rebuilt on request and compared by hash.
 
 ### 3.12 Settings (TD-62, TD-66)
@@ -384,8 +391,7 @@ In the back office, on the review list or the bundle:
 | `mes_coupon_symbology` | `Code128` (or `QR`, MES-23) |
 | `mes_repeat_window_s` | 30 |
 | `mes_undo_window_s` | 60 |
-| `mes_identity_timeout_min` | 120 |
-| `mes_shared_identity_s` | 30 |
+| `mes_identity_timeout_min` | 120: the default idle time of new terminals |
 | `mes_refresh_min` | 5 |
 | `mes_queue_warn_min` | 240 |
 | `mes_stale_min` | 60 |
@@ -402,14 +408,14 @@ In the back office, on the review list or the bundle:
 - **HTTPS only:** browsers allow service workers only on secure sites, so on-site hosting needs a certificate too.
 - **The service worker:** served by a route without a file extension (e.g. `GET /mes/sw`) with scope `/mes/`. The nginx rule `location ~* \.(…js|css|…|ogg)$` caches such files publicly for 60 minutes with a 30-day expiry (`images/odoo/nginx.conf`), which suits neither a service worker nor app updates; the module's scripts, styles and sounds are served the same way, by routes.
 - **Plain JavaScript,** with no dependency on Odoo's web client, so it stays small and works offline on modest devices (TD-OPEN-10).
-- **Storage:** IndexedDB stores for the queue, the reference set and the device settings: terminal ID, token, mode, current identity, clock offset. The device is locked to the app (MES-18), which keeps the stored token out of reach.
+- **Storage:** IndexedDB stores for the queue, the reference set and the device settings: terminal ID, token, idle time, current identity, clock offset. The device is locked to the app (MES-18), which keeps the stored token out of reach.
 
 ### 4.2 Behaviour
 The MES specification §5 is the behaviour of record. Its implementation points:
 - **Scanner input** is read as keyboard events (HID scanners), with camera scanning optional. A badge or a coupon is recognised by the coupon pattern (TD-57).
 - **Identity:**
-  - *Dedicated:* the identity stays until another badge, `mes_identity_timeout_min` without a scan, or the local day change.
-  - *Shared:* the identity clears after the next coupon, or 30 s.
+  - one rule for every terminal (MES-04): the identity stays until another badge, the terminal's `identity_timeout_min` without a scan, or the local day change;
+  - the current worker's name stays on screen and in every confirmation.
 - **Feedback** comes from the reference set, and from the reply when online. Every scan with a worker is queued, whatever the screen shows.
 - **Undo:** only the last scan made on the device, within the undo window, measured on the device clock. It queues an `undo` event.
 - **Sync loop:**
@@ -1018,7 +1024,7 @@ Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
 - **Routes:** `curl` against `/mes` and `/mes/api/sync`:
   - a valid token from an allowed address, with duplicates, an undo and a conflicting batch;
   - refusals: a wrong token, a revoked token, an archived terminal, an oversized batch, a request from an address outside the allow-list. For the last, set the list to exclude the tester's own address: a forged `X-Forwarded-For` cannot produce it, since nginx appends the real address and ProxyFix reads only the last entry (`odoo/odoo/http.py:185`).
-- **The PWA** is checked by hand on a dedicated and a shared device:
+- **The PWA** is checked by hand on a device used by one person and one shared by several:
   - scanning online and offline;
   - a day's queue synced at once;
   - the identity timeout, the undo, unknown codes;
@@ -1074,7 +1080,7 @@ Data and configuration, not design:
 | TD-OPEN-11 | Ticket paper format and printer (MES OPEN-M3). |
 | TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16). |
 | TD-OPEN-13 | Still Proposed: TD-54, TD-55, TD-58 to TD-61, TD-65, each to be settled in the module doc of the module it concerns. TD-53, 57, 62, 63 and 64 were agreed on 2026-12-12. DEC-21a (parameter dates) is still Proposed in the spec. |
-| TD-OPEN-14 | For `mes_capture` step 2: what cancelling an MO does to bundles that already hold credits (spec §4.1 "a cancelled bundle earns nothing" against refusing to cancel a credited bundle), and whether the reference set includes bundles of done MOs, whose late scans are valid. |
+| TD-OPEN-14 | **Closed 2026-12-14.** Cancelling an MO cancels its bundles and keeps their credits; the reference set includes bundles of MOs done within the last 7 days (§3.9, §3.11). Was: for `mes_capture` step 2: what cancelling an MO does to bundles that already hold credits (spec §4.1 "a cancelled bundle earns nothing" against refusing to cancel a credited bundle), and whether the reference set includes bundles of done MOs, whose late scans are valid. |
 
 ### 17.2 Flags of the spec and the MES specification
 
@@ -1109,3 +1115,6 @@ Data and configuration, not design:
 | 1.0 | 2026-12-12 (security review) | **Decisions agreed by Peter:**<br>• TD-66 revised: the allow-list covers the sync endpoint only, as one server-wide setting, with nginx restoring the client address behind Cloudflare;<br>• TD-62 notes the allow-list is not a company setting;<br>• new TD-68: the *Shop Floor: Supervisor* group;<br>• MES-20 (two-factor login for all employees) agreed in the MES specification.<br>Decision rows only: §3.1, §3.10, §3.12, §4.1, §12 and §14.3 still have the earlier wording; the `mes_capture` module doc applies the decisions. |
 | 1.0 | 2026-12-12 (master data, body) | **TD-69:** machine types, each family on one machine type, the skill-evaluated default, product types, sections from `mes_capture` (spec DEC-38). New §0.3 records fit-gap FG-16 to FG-20. **Body brought in line** with the decisions of 2026-12-12: groups (§3.1), bundle rules from the code reading (§3.2), sections and tickets per section with the symbology setting (§3.3, MES-22, MES-23), token fields (§3.4), the endpoint's refusals and its difference from Odoo's JSON-RPC (§3.10), settings (§3.12), the unrestricted shell and the service worker's route (§4.1), master data (§1, §5.1–5.3), security summary (§12), route tests (§14.3), setup (§15), open items TD-OPEN-13 and 14 (§17). |
 | 1.0 | 2026-12-12 (agreements) | TD-53, TD-57, TD-62, TD-63 and TD-64 agreed by Peter, as recommended in the `mes_capture` module doc. TD-OPEN-13 updated. |
+| 1.0 | 2026-12-14 | No terminal modes (MES-03, MES-04, MES-11 revised): `mes.terminal.mode` replaced by `identity_timeout_min` (§3.4); `mes_shared_identity_s` removed (§3.12); identity rule (§4.2); readiness and PWA checks reworded (§1, §14.3). |
+| 1.0 | 2026-12-14 (capture, step 2) | TD-54, TD-55 and TD-58 agreed by Peter, TD-55 with two additions: a removed credit stays removed, and a refused change keeps the holder. TD-OPEN-14 closed: an MO's cancel keeps earned credits; the reference set includes bundles of MOs done in the last 7 days. Refusals as plain codes and `save_session=False` agreed. §3.5–3.11 updated: `error` results and items, `removed` and `note` on credits, the refusal hook, unscanned detection over touched bundles, reasons for every action, routings in the reference set. |
+| 1.0 | 2026-12-14 (readiness) | §1 readiness corrected: each TC-CAP case is assigned to the module that owns its rule (capture parts to `mes_capture`, the device's behaviour to `mes_terminal`, booking dates to `ie_base`, bundle minutes to `ie_time`). `mes_capture` marked done. |

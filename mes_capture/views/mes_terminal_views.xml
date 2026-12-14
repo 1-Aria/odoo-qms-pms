@@ -5,12 +5,16 @@
         <field name="name">mes.terminal.list</field>
         <field name="model">mes.terminal</field>
         <field name="arch" type="xml">
-            <list>
+            <list decoration-warning="stale">
                 <field name="name"/>
-                <field name="mode"/>
                 <field name="line_id"/>
+                <field name="identity_timeout_min"/>
                 <field name="has_token" widget="boolean" string="Token"/>
                 <field name="token_set_at" optional="show"/>
+                <field name="last_sync_at"/>
+                <field name="queued_count"/>
+                <field name="refused_count" optional="show"/>
+                <field name="stale" column_invisible="1"/>
                 <field name="company_id" groups="base.group_multi_company"/>
             </list>
         </field>
@@ -38,8 +42,8 @@
                     </div>
                     <group>
                         <group>
-                            <field name="mode"/>
                             <field name="line_id"/>
+                            <field name="identity_timeout_min"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <field name="active" invisible="1"/>
                         </group>
@@ -47,6 +51,17 @@
                             <field name="has_token"/>
                             <field name="token_set_at"/>
                             <field name="token_set_by"/>
+                        </group>
+                        <group string="Sync">
+                            <field name="last_sync_at"/>
+                            <field name="last_ip"/>
+                            <field name="queued_count"/>
+                            <field name="app_version"/>
+                        </group>
+                        <group string="Refusals">
+                            <field name="refused_count"/>
+                            <field name="last_refused_at"/>
+                            <field name="last_refused_reason"/>
                         </group>
                     </group>
                 </sheet>
@@ -63,9 +78,9 @@
                 <field name="name"/>
                 <field name="line_id"/>
                 <filter name="no_token" string="Without Token" domain="[('has_token', '=', False)]"/>
+                <filter name="stale" string="Stale" domain="[('stale', '=', True)]"/>
                 <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
                 <group expand="0" string="Group By">
-                    <filter name="group_mode" string="Mode" context="{'group_by': 'mode'}"/>
                     <filter name="group_line" string="Default Line" context="{'group_by': 'line_id'}"/>
                 </group>
             </search>
