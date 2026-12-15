@@ -47,7 +47,7 @@
 | DEC-10 | **Earned minutes stay pure** (pieces × SAM). Pay adjustments live only in the leeway and the threshold. | Agreed 2026-10-12 |
 | DEC-11 | **Families are graded A/B/C** by the rubric (§3.5). | Agreed 2026-10-16 |
 | DEC-12 | **Families on automatic or programmable machines are not skill-evaluated.** They earn and take deductions, but get no qualification and no leeway, and do not count towards the grade. The flag defaults from the family's machine type: not skill-evaluated for automatic and semi-automatic machines; the IE can override it (DEC-38). | Agreed 2026-10-16; default from the machine type 2026-10-20 (FG-18), restored 2026-12-12 |
-| DEC-13 | **Ramp-up on new styles:** a lower threshold on a run's first production days, following its ramp class's curve. The IE sets the class on the style; a repeat within `[P 90]` days has no ramp; the curves are fixed parameters. No familiarity score and no automatic fitting in v1. | Agreed 2026-10-16; simplified 2026-12-10 (D7) |
+| DEC-13 | **Ramp-up on new styles:** a lower threshold on a run's first production days, following a curve (§8.2).<br>• **Difficulty:** the class R1–R3 the IE sets on the style; a style without one takes the default `[P R1]`.<br>• **Familiarity:** worked out from the line's runs. A line that made the style within `[P 90]` days gets no ramp. Otherwise each earlier run of the style on that line within `[P 365]` days lowers the class by one (R3 → R2 → R1 → none). A line relearns a style faster than it learned it.<br>• **The start:** runs that start within `[P 90]` days of the company's IE start date get no ramp, since the line's earlier production is unknown. The IE overrides runs of new styles by hand.<br>• **Override:** the IE may set any curve on one run, none included, with a reason.<br>• The curves are fixed parameters. No familiarity score and no automatic fitting in v1. | Agreed 2026-10-16; simplified 2026-12-10 (D7); difficulty and familiarity, the start rule 2026-12-15 |
 | DEC-14 | **Scope:** all SAM-measured work, by whoever does it. A worker is in scope for a period when they have at least one credit or defect deduction in it; there is no employee flag. | Agreed 2026-10-16; scope rule 2026-12-10 (review) |
 | DEC-15 | **Floaters and other special cases** get no scheme adjustment. Payroll decides, using IE's skill data. | Agreed 2026-10-16 |
 | DEC-16 | **Shadow mode before pay** (§14). | Agreed 2026-10-16 |
@@ -66,8 +66,10 @@
 | DEC-34 | **v1 scope:** capture, standards, time, grants, quality, runs and ramp-up, skill, the bonus, periods and the payroll read. Line engineering, targets and plateaus, real-time, valuation from IE's SAM, SAM dispute records and costing come later (§15). | Agreed 2026-12-10 (D12) |
 | DEC-35 | **No maintenance link.** Line leaders raise maintenance requests themselves. | Agreed 2026-10-21 (TD-35) |
 | DEC-36 | **Monthly periods, closed in order.** The close evaluates skill for the next period. Payroll reads only closed records. | Agreed 2026-10-22 (TD-48 checks and order, TD-49) |
-| DEC-38 | **IE's master data keeps timeSSD's structure** (fit-gap FG-16 to FG-19, agreed 2026-10-20). The design review's summary had dropped it without a decision; it is restored:<br>• **Machine types** (timeSSD's Machine): code, name, purpose, complexity, and a skill-evaluated switch that defaults from the complexity. There are no machine classes or principles: the grade counts no machines (DEC-29).<br>• **Each family belongs to one machine type,** and its methods share it (FG-17). Families on different machines are different families, so a worker qualified in more families has covered more machines.<br>• **Product types** (timeSSD's Product), one per style. Reports group by it; ramp class R3 refers to it (§8.3); plateaus will key on it when they come (§15).<br>• **Sections** (timeSSD's Group) belong to capture: each OB operation may name one, and a bundle prints one ticket per section (MES specification MES-22).<br>• **Deferred,** with line engineering: section stages and the default precedence built from them (FG-20). | Agreed 2026-12-12 |
+| DEC-38 | **IE's master data keeps timeSSD's structure** (fit-gap FG-16 to FG-19, agreed 2026-10-20). The design review's summary had dropped it without a decision; it is restored:<br>• **Machine types** (timeSSD's Machine): code, name, purpose, complexity, and a skill-evaluated switch that defaults from the complexity. There are no machine classes or principles: the grade counts no machines (DEC-29).<br>• **Each family belongs to one machine type,** and its methods share it (FG-17). Families on different machines are different families, so a worker qualified in more families has covered more machines.<br>• **Product types** (timeSSD's Product), one per style. Reports group by it; a line's first garment of a new product type is a reason for the IE to override a run's ramp (§8.2; until 2026-12-15 it defined class R3); plateaus will key on it when they come (§15).<br>• **Sections** (timeSSD's Group) belong to capture: each OB operation may name one, and a bundle prints one ticket per section (MES specification MES-22).<br>• **Deferred,** with line engineering: section stages and the default precedence built from them (FG-20). | Agreed 2026-12-12; product type no longer defines R3 2026-12-15 (DEC-13) |
 | DEC-39 | **IE has no bonus eligibility flag.** The attendance-based eligibility of technical design v0.4 (TD-50) stays dropped: payroll reads attendance itself and decides who is paid a bonus (DEC-08). | Agreed 2026-12-12 |
+| DEC-40 | **IE start date.** Each company using IE has a start date, the first day of a month, set when its IE parameters are created (§12).<br>• Periods run month by month from it, with no gaps (§11.1).<br>• Credits dated before it are outside IE.<br>• Runs starting within `[P 90]` days of it get no ramp (DEC-13). | Agreed 2026-12-15 |
+| DEC-41 | **Booking credits, and late credits.**<br>• **Booking:** a credit is booked when it reaches Odoo, on its credit date. When that date falls in a closed period, it is booked on the first day of the first open period (DEC-33). While its booking period is open, the booking follows changes to its credit date.<br>• **A late credit** counts in the period it is booked in. It keeps the SAM version in force on its credit date (§3.3), and the ramp of its run on that date, if any. It never adds a production day to a run (§8.1).<br>• **Changes:** a credit booked in a closed period cannot be moved, removed or re-dated. A late credit is booked in the open period, so it can be (§4.5).<br>• **SAM versions** cannot be dated in a closed period (§3.4). | Agreed 2026-12-15 |
 | DEC-37 | **Bundle time and idle time are analytics.** Idle time per worker-day = paid − granted − bundle minutes. It is reported per worker, line and day, and is the evidence leaders use when granting off-standard time. Neither enters pay. | Agreed 2026-12-11 |
 
 ### 0.2 Decisions of v0.6 no longer in force
@@ -141,6 +143,7 @@ IE produces two things per worker per month:
 | **Scan** | A worker's record of one coupon, with the terminal's time. |
 | **Start scan, finish scan** | The first scan of a coupon is its start. The same worker scanning it again is its finish (§4.2). |
 | **Credit** | One bundle operation credited to one worker: the bundle quantity × the SAM, on a date. A *production credit* comes from a start scan or is set by hand; a *repair credit* comes from a passed repair (§6.5). |
+| **Credit date, booking date** | A production credit's *credit date* is the local date of its start scan, or the day it was set by hand: the day the work was done. Its *booking date* is the day its figures count on: the credit date, or the first day of the first open period for a late credit (§4.3, DEC-41). |
 | **Bundle time** | The minutes a worker spent on a credited bundle operation: from its start scan to its finish, or to the worker's next start when there is no finish; less calendar breaks; capped (§9.2). |
 | **Idle time** | Paid minutes not covered by grants or bundle time (§7.3). |
 | **Review list** | Scans and bundle operations that need a supervisor's decision (§4.4). |
@@ -159,8 +162,8 @@ IE produces two things per worker per month:
 | **Qualification** | A worker is qualified, or not, in a skill-evaluated family (§9.4). |
 | **Grade** | One grade per worker, G1 to G4, from their qualifications (§9.5). |
 | **Production run** | One style on one line, from its first production day (§8.1). |
-| **Ramp class, ramp curve** | R0 to R3. The curve r(d) is the share of the normal threshold on production day d of a run (§8.3). |
-| **Period** | A calendar month: open or closed, in shadow or live mode (§11). |
+| **Ramp class, ramp curve** | The ramp class is the style's difficulty, R1 to R3, set by the IE. A run's curve comes from that class and the line's familiarity with the style; R0 means no ramp (§8.2). The curve r(d) is the share of the normal threshold on production day d of a run (§8.3). |
+| **Period** | A calendar month from the company's IE start date: open or closed, in shadow or live mode (§11). |
 | **Worker-day** | One worker's figures for one date (§7.1). |
 
 ---
@@ -180,7 +183,7 @@ Each operation of a style's OB points to one library method. A style's garment S
 
 ### 3.3 SAM versions
 - **Each method's SAM is versioned** with an effective date.
-- **A credit uses the version in force on its date.**
+- **A credit uses the version in force on its credit date,** the day the work was done, also when it is booked in a later period (DEC-41).
 - **A new or corrected version** re-rates the credits of open periods only. Closed periods never change (DEC-33).
 
 ### 3.4 Amendments
@@ -188,7 +191,7 @@ A SAM may be amended only for:
 1. **a method or specification change** (new attachment, construction, buyer requirement), effective from the change date;
 2. **a proven standard error,** shown by the IE's verification, effective from the first day of the current period `[P]`.
 
-"The target cannot be reached" is not a reason in itself. Each version records its reason and a note. Formal dispute records come later (§15). Verification is IE practice outside the system: check the method first, and prefer a timeSSD re-analysis of the observed method.
+"The target cannot be reached" is not a reason in itself. No version may be dated in a closed period (DEC-41). Each version records its reason and a note. Formal dispute records come later (§15). Verification is IE practice outside the system: check the method first, and prefer a timeSSD re-analysis of the observed method.
 
 ### 3.5 Grades and the skill-evaluated flag
 The IE grades each **family** once, using four questions:
@@ -244,7 +247,9 @@ Scans can arrive hours after they were made (DEC-27). Each is judged when it arr
 
 - **Order.** A worker's scans are taken in the order of their scan times, whatever order they arrive in.
 - **Device time.** A scan's time is the terminal's clock, which is kept in step with Odoo whenever the terminal is online (FLAG-TECH-16).
-- **Late scans.** A scan whose date falls in a closed period is credited on the first day of the first open period (DEC-33).
+- **Booking.** A credit is booked on its credit date when it reaches Odoo. While its booking period is open, the booking follows any change to its credit date (DEC-41).
+- **Late scans.** A credit whose credit date falls in a closed period is booked on the first day of the first open period, and counts in that period's figures (DEC-33). It keeps the SAM of its credit date (§3.3) and never adds a production day to a run (§8.1).
+- **Before the start.** Credits dated before the company's IE start date are outside IE (DEC-40).
 
 ### 4.4 The review list
 **It holds:**
@@ -262,7 +267,8 @@ Scans can arrive hours after they were made (DEC-27). Each is judged when it arr
 ### 4.5 Credits set or moved by hand
 - **Recorded.** A credit set or moved by a supervisor records who did it and when.
 - **A credit set by hand** is dated the day it is entered and has no bundle time.
-- **Moving a credit** to another worker keeps its date. It is refused when that date falls in a closed period.
+- **Moving a credit** to another worker keeps its date.
+- **Moving or removing a credit is refused** when it is booked in a closed period. A late credit (§4.3) is booked in the open period, so it can still be moved or removed (DEC-41).
 
 ---
 
@@ -404,23 +410,44 @@ IE keeps a worker-day for every date on which a worker in scope (DEC-14) has pai
 - **It continues** while the line goes no more than `[P 2]` of its production days without that style.
 - **Ramp days** are numbered in production days of the run: day 1 is its first day.
 - **Not new runs:** colour and size variants, new SAM versions and new versions of the style's OB.
+- **Days of work.** Runs follow the days the work was done: credit dates, not booking dates. A late credit (§4.3) never adds a production day or starts a run. It takes the ramp of its line and style's run on its credit date when that day was one of the run's production days, and has no ramp otherwise (DEC-41).
 
-### 8.2 Ramp class
-- **On the style.** Each style carries a ramp class, R0 to R3, set by the IE. A style without one takes the default class `[P R1]`.
-- **Repeats.** A run of a style that this line produced within the `[P 90]` days before the run's first day has no ramp (R0).
-- **Override.** The IE may set a different class for one run, with a reason. The change is recorded with who made it and when.
-- **Product type.** The style's product type (§3.1) shows whether a run is the line's first of a new kind of garment, which class R3 covers.
-- **Reporting.** Class mix and overrides are reported per line and month.
+### 8.2 Ramp class: difficulty and familiarity
+A run's curve combines two separate things (DEC-13):
+- **Difficulty,** on the style: the ramp class R1 to R3 the IE sets (§8.3). A style without one takes the default class `[P R1]`.
+- **Familiarity,** from the line's runs: measured from the line's last production day of the style to the new run's first day.
+
+| The line last made the style | Curve |
+|------------------------------|-------|
+| Within the repeat window `[P 90]` days | None (R0) |
+| Within the return window `[P 365]` days | The style's class, lowered by one for each earlier run of the style on this line whose last production day falls within the return window: R3 → R2 → R1 → none |
+| Longer ago, or never | The style's class |
+
+*Example, an R3 style on one line:*
+
+| The line's earlier production of the style | The new run |
+|---------------------------------------------|-------------|
+| None | R3 |
+| One run, ending 6 months before | R2 |
+| Two runs in the last year, the latest ending 4 months before | R1 |
+| Three runs in the last year, the latest ending 4 months before | None (R0) |
+| A run ending 60 days before | None (R0) |
+| Runs, all ending more than a year before | R3 |
+
+- **The start.** Runs that start within the repeat window `[P 90]` days of the company's IE start date get no ramp, since the line's earlier production is unknown (DEC-40). The IE overrides runs of styles that are new to the line.
+- **Override.** The IE may set any curve on one run, none included, with a reason. The change is recorded with who made it and when. A line's first garment of a new product type (§3.1) is a typical reason.
+- **R0 is never set on a style.** It is what familiarity, the start rule or an override gives.
+- **Reporting.** Class mix and overrides are reported per line and month. Each run is labelled *new* (the line's first in the return window), *return*, *repeat* or *start*, so the IE can judge returns separately.
 
 ### 8.3 Ramp curves `[P]`
 The curve gives r(d), the share of the normal threshold on run day d. After the curve's last day, r = 1.
 
 | Class | Meaning | r(d), starting values |
 |-------|---------|-----------------------|
-| R0 | Repeat or minor change | no ramp |
-| R1 | Similar style | 0.75 → 0.90 |
+| R0 | No ramp: a recent repeat, a familiar return, a run in the start window, or an override. Never set on a style | no ramp |
+| R1 | Easy for this factory: construction the plant handles routinely | 0.75 → 0.90 |
 | R2 | New construction | 0.500 → 0.6875 → 0.875 |
-| R3 | Complex: new product type or difficult fabric | 0.40 → 0.55 → 0.70 → 0.85 → 0.95 |
+| R3 | Hard construction or difficult fabric | 0.40 → 0.55 → 0.70 → 0.85 → 0.95 |
 
 - **Which curves a run uses:** those in force on its first day (DEC-21a).
 - **A report** shows each finished run's observed line efficiency by day against its curve. The IE adjusts the curves by dating new parameter versions; nothing is fitted automatically.
@@ -431,6 +458,7 @@ The curve gives r(d), the share of the normal threshold on run day d. After the 
 ```
 - **k** runs over the runs in ramp-up that the worker earned in that day. **s_k** is the share of the day's EM_g earned in run k. **r_k** is that run's r for the day.
 - **Repair credits** count at r = 1.
+- **Late credits** count at the r of their run on their credit date, or at r = 1 without one (§8.1).
 - **A day without EM_g** has θ_day = θ.
 - **θ** `[P 0.70]` must be reachable by a typical qualified worker on an established style. **θ_floor** `[P 0.30]`.
 
@@ -599,6 +627,7 @@ X  = max(0, IM − TM)            over the period, never summed per day
 
 ### 11.1 Periods
 - **A period** is a calendar month, open or closed.
+- **Periods run month by month** from the company's IE start date, with no gaps (DEC-40). A date in a month up to the last closed one counts as closed.
 - **Its mode,** shadow or live, comes from the dated mode parameter in force on its first day. Both modes compute everything the same way.
 
 ### 11.2 Close
@@ -648,7 +677,7 @@ Every `[P]` is a dated parameter (DEC-21). The values are the starting values fo
 | Consecutive failures to lose a qualification, lapse | 2, 180 days | B | period's first day |
 | Grade rules | §9.5 | B | period's first day |
 | Ramp curves R1–R3, default class | §8.3, R1 | B | run's first day |
-| Run break, repeat window | 2 production days, 90 days | B | run's first day |
+| Run break, repeat window, return window | 2 production days, 90 days, 365 days | B | run's first day. The run break is read on the first day of the run a day would continue. The repeat window also sets the start window (§8.2) |
 | Bundle-time cap, combined-scan gap | 3 × standard, 2 min | B | period's first day |
 | Leader grant limit | 60 minutes per worker-day | C | grant's date |
 | Repeat-scan window | 30 s | C | An MES company setting, not a dated parameter (DEC-21, TD-62, agreed 2026-12-12) |
@@ -823,3 +852,4 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 1.1 | 2026-12-12 (later) | TD-62 agreed by Peter: DEC-21 amended and §12 updated, the repeat-scan window is an MES company setting. |
 | 1.1 | 2026-12-14 (later) | §4.1: credits earned before a bundle is cancelled stay (Peter, technical design TD-OPEN-14). |
 | 1.1 | 2026-12-14 | Terminal and §4.2 *Identity* follow the MES specification's single terminal rule (MES-03, MES-04, MES-11 revised). |
+| 1.1 | 2026-12-15 | **Ramp, start date and late credits** (Peter, 2026-12-15).<br>• **DEC-13 amended:** the ramp class is the style's difficulty (R1–R3); familiarity from the line's runs lowers it, by one per earlier run in the `[P 365]`-day return window, with none within `[P 90]` days; runs in the first `[P 90]` days after the IE start date get no ramp. Product type no longer defines R3 (DEC-38 amended).<br>• **DEC-40:** a start date per company; periods without gaps from it.<br>• **DEC-41:** booking at arrival; late credits keep the SAM and ramp of their credit date and never add production days; changes refused by booking period; no SAM versions dated in closed periods.<br>• §2 (credit and booking dates, ramp class, period), §3.3, §3.4, §4.3, §4.5, §8.1–8.4, §11.1 and §12 (return window, run-break read date) updated. |

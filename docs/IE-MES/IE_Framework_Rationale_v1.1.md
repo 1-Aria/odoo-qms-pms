@@ -59,7 +59,7 @@ Payroll decides what both are worth (DEC-08). Everything is measured in **standa
   - one learner factor;
   - one grade per worker;
   - no skill multiplier;
-  - a ramp class set on the style.
+  - a ramp from the style's difficulty and the line's familiarity with it.
 
   §14 lists each alternative and why it was set aside.
 
@@ -134,7 +134,7 @@ A side-seam bundle of 20 pieces has 20 × 1.20 = **24** standard minutes.
 - **Overnight.** A bundle started at 16:50 with no finish runs to the next morning's first start. Its counted time stops at 3 × standard, and the excess shows as idle.
 - **Forgotten start.** Nobody is credited. Once the bundle's last operation is credited, the operation shows on the review list as unscanned; a supervisor credits it by hand or leaves it.
 - **Mid-bundle breakdown.** No scan is needed; the leader grants the time.
-- **A scan arriving after its month closed** is credited on the first day of the open month. Closed months never change.
+- **A scan arriving after its month closed** is booked on the first day of the open month. It keeps the SAM of the day the work was done and never adds a ramp day (DEC-41). Closed months never change.
 
 ---
 
@@ -204,14 +204,14 @@ Repair credit to the repairer = repaired quantity × the defect's SAM, when re-i
   - Repairing someone else's earns you the pieces.
   - This matches "only QC-passed output counts", a common practice in Vietnamese factories, and needs no off-standard time for repair.
 - **Booked on the detection date.** Closed months are never reopened. A defect found next month reduces next month.
-- **SAM versions per method.** A credit uses the version in force on its date. A change applies to open months only.
+- **SAM versions per method.** A credit uses the version in force on the day the work was done, also when it arrives after its month closed. A change applies to open months only, and no version is dated in a closed month.
   - **Allowed reasons:** a method or specification change, or a proven standard error.
   - **Not a reason:** "the target cannot be reached". It is the change pay can most easily erode.
   - This guards against the ratchet effect: workers holding back effort for fear that the rate will be cut.
 - **Master data keeps timeSSD's structure (DEC-38).** Machine types, families, methods and product types, with sections on the capture side. Each piece has a job:
   - **Family on one machine type:** families then carry machine range by construction, which is why the grade needs no machine count (§7.3).
   - **Skill-evaluated default from the machine's complexity:** DEC-12 applied once, on the machine, instead of judged family by family; the IE can still override it.
-  - **Product type on the style:** the IE's judgement of a run's class (R3, a new kind of garment), reports by kind of garment, and history for plateaus when line engineering comes.
+  - **Product type on the style:** reports by kind of garment; a reason for the IE to override a run's ramp when a line makes its first garment of a new kind (§9.4); and history for plateaus when line engineering comes.
   - **Sections:** one ticket per section, so components sewn in parallel carry their own coupons (MES-22).
   - The design review's summary had dropped all of these without a decision. Without the machine type, nothing would tie a family to a machine, and the grade could stop reflecting machine range.
 
@@ -407,7 +407,10 @@ X      = max(0, IM − TM)                                                   ove
 ### 9.1 Formula
 ```
 Production run   one style on one line, continuing across ≤ [P 2] production days without it
-Ramp class       on the style, set by the IE (default R1); a repeat within [P 90] days has none
+Difficulty       the style's class R1–R3, set by the IE (default R1)
+Familiarity      made on this line within [P 90] days → no ramp;
+                 else one class lower per earlier run of the style on this line within [P 365] days
+Start            runs within [P 90] days of the IE start date → no ramp, unless the IE overrides
 r(d)             R1 0.75 → 0.90; R2 0.500 → 0.6875 → 0.875; R3 0.40 → 0.55 → 0.70 → 0.85 → 0.95; then 1
 θ_day            θ lowered by the share of the day's output on ramping runs (§8.1)
 ```
@@ -435,13 +438,30 @@ r(d)             R1 0.75 → 0.90; R2 0.500 → 0.6875 → 0.875; R3 0.40 → 0.
 
 A worker who performs at the curve keeps about 95% of a normal month's bonus. Beating the curve still pays more.
 
-**Repeat rule.** Line 1 runs style S for the first time: the style's class, R2. It comes back 60 days after its last production day: R0, no ramp. It comes back after 120 days: R2 again.
+**Familiarity.** Line 1 runs style S, an R2 style, for the first time: R2, a day-1 bar of **35.0%**. It comes back 60 days after its last production day: no ramp, **70.0%**. It comes back after 120 days, with that one earlier run in the year: R1, **52.5%**. It comes back after more than a year: R2 again.
+
+**What the ramp is worth, and why returns get less.** For a worker on the run all day with NAM 465, the ramp lowers the month's threshold by Σ (θ − θ_day) × NAM over the ramp days:
+
+| Run of an R3 style | Curve | Day-by-day bar | Threshold lowered by |
+|--------------------|-------|----------------|----------------------|
+| First on the line, or after more than a year | R3 | 30.0%, 38.5%, 49.0%, 59.5%, 66.5% | **495.2** minutes |
+| Return, one earlier run in the year | R2 | 35.0%, 48.1%, 61.3% | **305.2** minutes |
+| Return, two earlier runs in the year | R1 | 52.5%, 63.0% | **113.9** minutes |
+| Within 90 days, or three earlier runs in the year | none | 70.0% | **0** |
+
+Under the earlier rule every return after 90 days got the full 495.2 minutes, however often the line had made the style.
 
 ### 9.3 Why this form
 - **Practice** is a lower threshold for the first days of a new style, from the factory's own learning curves, set by the IE. That is this rule.
-- **The class sits on the style** because the IE knows when a style is new or difficult.
-  - The familiarity score of v0.6 (the share of the style's standard minutes the line had run in 90 days) was elegant, but it needed per-line method history and a scoring rule.
-  - Its main outcome, "a repeat has no ramp", is kept as the simple repeat rule.
+- **Two separate questions** (DEC-13, amended 2026-12-15):
+  - **How hard is the style?** The IE knows, so the class sits on the style: R1 for construction the plant handles routinely, R2 for new construction, R3 for hard construction or difficult fabric.
+  - **How well does this line know it?** The line's own runs answer that, so the system works it out: nobody has to remember when a line last made a style.
+- **A line relearns faster than it learned.** Under the earlier rule a hard style returning after more than 90 days got its full ramp every time, however often the line had made it. That overstated the ramp and gave away threshold minutes (§9.2). Each earlier run in the last year now takes the class down one step; a year without the style resets it. The research cites first-run curves only (Research Findings item 8): the steps are the factory's judgement, and shadow mode checks them, since every run is labelled *new*, *return* or *repeat* and returns can be compared on their own.
+- **Kept simple.**
+  - The familiarity score of v0.6 (the share of the style's standard minutes the line had run in 90 days) needed per-line method history and a scoring rule. The bands need only the dates of the line's runs of the style.
+  - The count looks at runs, not days, so a long run and a short one weigh the same. The run break (2 production days) already keeps one stretch of production as one run.
+- **The start.** On the IE start date the system knows none of the lines' earlier production, so it cannot tell a return from a first run. Runs that start in the first 90 days get no ramp, and the IE overrides the runs of styles that are really new to a line. A ramp given by mistake would lower thresholds; a missing one is put right by one override.
+- **Late credits keep the days the work was done.** A scan from the last day of a closed month is booked on the first day of the open month, but it belongs to the run of the day it was sewn. Counting it on the 1st would create a production day that never happened and could start a run or shift its day numbers (DEC-41).
 - **Fixed curves, adjusted by the IE.** A report shows each finished run's observed efficiency against its curve. The IE adjusts curves by dating new parameter versions. Automatic fitting would let the curves drift without anyone deciding.
 - **Leeway and ramp stack without double counting.** The leeway corrects a worker's unfamiliarity with a family; the ramp corrects a style's newness for everyone. Each is tuned on data that excludes the other's cause.
 
@@ -455,6 +475,9 @@ A worker who performs at the curve keeps about 95% of a normal month's bonus. Be
 - **A new version of the style's OB:** the same run. A new SAM is not a new style.
 - **The same style on a line that never ran it:** a new run, with the style's class. Familiarity is per line.
 - **A difficult variant of a familiar style:** the IE overrides the run's class, with a reason. Overrides are reported per line and month.
+- **A line's first garment of a new kind** (a new product type), for a style the plant handles routinely elsewhere: the style's class is about the style, not the line, so the IE overrides the run, with that reason.
+- **A style made on a line every two months:** always within 90 days of its last run, so never a ramp after its first run.
+- **A late scan from a run's last day:** it counts at that day's r, booked in the open month; no new run day appears.
 - **Changeover setup time** (machines, attachments) is granted under OS-09. It is separate from the ramp.
 
 ---
@@ -472,6 +495,7 @@ A worker who performs at the curve keeps about 95% of a normal month's bonus. Be
   - Unresolved items are reported and left uncredited, which gives every worker a reason to scan.
   - Anything that arrives late is booked in the open month, as a late defect is.
 - **No reopening.** Payroll has used the figures. A correction lands in the next month, like everything else that arrives late.
+- **A start date per company, and months without gaps (DEC-40).** Months exist only from the day IE starts, one after another. A terminal whose clock was wrong cannot open a stray month years back, which would otherwise become the "first open month" every late scan is booked into. Credits from before the start, test data included, stay outside IE.
 - **Shadow mode first (DEC-16).** Everything is computed but nothing is payable, for a calibration period. It:
   - builds skill history;
   - lets scanning settle;
@@ -553,9 +577,11 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Bundle time cut to attendance intervals (v0.6 option B) | Interval arithmetic, a calendar fallback and an exception, only to refine shares that calendar breaks already handle |
 | A hard 60-minute grant cap | Made long non-production work impossible to protect |
 | Four levels per family (ILUO) and tiers by machine class | More rules without better answers; families imply machine diversity, since each belongs to one machine type |
-| No machine types or product types (the design review's summary) | Nothing would tie a family to a machine, so the grade could stop reflecting machine range; the R3 class and later plateaus need the product type. Restored (DEC-38) |
+| No machine types or product types (the design review's summary) | Nothing would tie a family to a machine, so the grade could stop reflecting machine range; reports, ramp overrides and later plateaus need the product type. Restored (DEC-38) |
 | A skill multiplier on the bonus | Pays skill twice once skill pay exists; hid floaters' skill when their output was low |
-| Familiarity score and automatic fitting of ramp curves | Per-line method history and a scoring rule for an outcome the repeat rule gives |
+| Familiarity score and automatic fitting of ramp curves (v0.6) | Per-line method history and a scoring rule for an outcome the familiarity bands give. A score of how much of a style's construction a line already knows may later be reported beside the IE's class, before it ever decides anything |
+| The full class on every return after 90 days (v1.1 until 2026-12-15) | Overstated the ramp for styles a line makes several times a year: a line relearns faster than it learns |
+| Entering the lines' earlier runs by hand at the start | Work for the IE whose effect fades within weeks; the 90-day start window and overrides cover it |
 | Exceptions that block the close | Bad data would hold up everyone's pay |
 | Leeway factors by level and caps by grade | One factor and one cap do the job, and are easier to explain |
 | A team or line scheme | Simpler capture, but no individual skill data; kept as a later option (OPEN-10) |
@@ -568,7 +594,7 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 2. **Grants.** By code, line and granting user, against idle time. Many grants without idle, or idle without grants, both need a look.
 3. **Threshold reachability.** The share of qualified workers with X > 0 in a normal month.
 4. **Leeway sizing.** Whether the leeway roughly offsets the learning loss, without becoming a windfall.
-5. **Ramp curves.** Observed curves against the classes; the class mix and overrides per line.
+5. **Ramp curves.** Observed curves against the classes, separately for new runs, returns and repeats, so the steps for returns can be checked; the class mix and overrides per line.
 6. **Skill.** Proposed upgrades against what the IE and leaders know of the workers; confirmations and rejections; how grades settle over the first months.
 7. **SAM accuracy.** Pace by family and operation in the first months.
 8. **Defect attribution.** Disputes mean QC's operation coding or the defect codes need attention.
@@ -582,3 +608,4 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | 0.1–0.6 | 2026-10-13 to 2026-10-19 | See `Archive/IE_Framework_Rationale_v0.6.md`. |
 | 1.1 | 2026-12-11 | Rewritten for spec v1.1:<br>• capture with bundles under the MO, start and optional finish scans, offline rules;<br>• paid minutes from attendance, grants with limits by role, idle time as evidence;<br>• repair credit;<br>• skill as family efficiency on the attended clock, with the gaming test, IE-confirmed upgrades and one grade;<br>• bonus with one leeway and no multiplier, including C's case;<br>• ramp class on the style with the repeat rule;<br>• close that never blocks;<br>• alternatives and watch list updated.<br>Figures checked by script. |
 | 1.1 | 2026-12-12 | Master data restored (spec DEC-38): why each family sits on one machine type, the skill-evaluated default, product types and sections (§2.1, §5.3, §7.3, §14). |
+| 1.1 | 2026-12-15 | Spec DEC-13 amended, DEC-40, DEC-41: the ramp as difficulty and familiarity, with the relearning reason, the worth of the ramp per run, the start window and late credits (§1, §9.1–9.4); late scans and SAM by the day the work was done (§3.4, §5.3); product type no longer tied to R3 (§5.3, §14); the start date and months without gaps (§10.2); alternatives and the watch list updated (§14, §15). Figures checked by script. |

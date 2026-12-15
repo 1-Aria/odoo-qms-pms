@@ -62,7 +62,7 @@
 | 1.4 | **Grading** | Grade A/B/C per family by the rubric: critical, visibility, precision, machine. | §3.5, DEC-11 |
 | 1.6 | **Operation families** *(rev.)* | Generic classes of methods, each on one machine type, with a grade and a skill-evaluated flag that follows the machine type. Families on automatic machines are not skill-evaluated. | §3.1, DEC-12, DEC-38 |
 | 1.7 | **Machine types** *(restored)* | timeSSD's machines: code, name, purpose, complexity, and a skill-evaluated switch defaulting from the complexity. No machine classes. | §3.1, DEC-38 |
-| 1.8 | **Product types** *(restored)* | timeSSD's products; one per style. For reports, the R3 ramp class, and plateaus later. | §3.1, §8.2, DEC-38 |
+| 1.8 | **Product types** *(restored)* | timeSSD's products; one per style. For reports, as a reason for the IE to override a run's ramp (a line's first garment of a new kind), and plateaus later. | §3.1, §8.2, DEC-38 |
 | 1.9 | **Sections** *(restored, in capture)* | timeSSD's groups, named on OB operations; one ticket per section. Aligned with QMS object parts by code, never coupled. | §3.1; MES-22; Bundle Tickets note §4–5 |
 
 ## 2. Operation bulletin and standards control
@@ -70,7 +70,7 @@
 | # | Function | Description | Spec |
 |---|----------|-------------|------|
 | 2.1 | **Operation bulletin (OB)** *(v1 light)* | A style's operations, each pointing to a library method. Garment SAM = Σ SAM. Precedence and flow charts come with line engineering. | §3.2 |
-| 2.2 | **SAM versions** | Dated per method. A credit uses the version in force on its date. A change re-rates open periods only. | §3.3 |
+| 2.2 | **SAM versions** | Dated per method. A credit uses the version in force on the day the work was done, also when it arrives late. A change re-rates open periods only; no version is dated in a closed period. | §3.3, §3.4, DEC-41 |
 | 2.3 | **SAM amendments** *(v1 light)* | Only for a method or specification change, or a proven standard error. Each version records its reason and a note. Formal dispute records come later. | §3.4 |
 
 ## 3. Costing
@@ -83,7 +83,7 @@
 
 | # | Function | Description | Spec |
 |---|----------|-------------|------|
-| 4.5 | **Production runs and ramp-up** *(rev.)* | A run = one style on one line. The ramp class (R0–R3) is set on the style by the IE, with a default. A repeat within 90 days has no ramp; the IE can override per run. Fixed curves, adjusted by dated versions. The threshold is lowered on ramp days. No familiarity score and no automatic fitting. Plateaus and planning curves come later. | §8, DEC-13 |
+| 4.5 | **Production runs and ramp-up** *(rev. 2026-12-15)* | A run = one style on one line, on the days the work was done. The ramp combines the style's difficulty, the class R1–R3 set by the IE with a default, and the line's familiarity: no ramp within 90 days of the line's last run of the style, otherwise one class lower per earlier run in the last 365 days. No ramp in the first 90 days after the company's IE start date. The IE can override any run. Fixed curves, adjusted by dated versions. The threshold is lowered on ramp days. No familiarity score and no automatic fitting. Plateaus and planning curves come later. | §8, DEC-13, DEC-40, DEC-41 |
 
 ## 5. Shop-floor capture (MES)
 
@@ -131,7 +131,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 8.3 | **Lost-time analysis** | Grants by code, line and worker. | §5.2, §7.3 |
 | 8.4 | **Quality analytics** | Defect rate per worker and family; defects by operation, code and detection point; failed repairs by repairer. | §6.6 |
 | 8.6 | **Incentive health** *(v1 light)* | Projected bonus volume, the share of qualified workers above threshold, incentive efficiency on ramp days against normal days, for the shadow-mode checks. | §14 |
-| 8.8 | **Changeover report** *(rev.)* | Class mix and overrides per line and month; each finished run's observed efficiency against its curve. | §8.2–8.3 |
+| 8.8 | **Changeover report** *(rev.)* | Class mix and overrides per line and month, each run labelled new, return, repeat or start; each finished run's observed efficiency against its curve. | §8.2–8.3 |
 | 8.9 | **Grant audit** *(rev.)* | Grants by code, granting user and line, as a share of paid time. | §5.2 |
 | 8.10 | **Idle-time analysis** *(rev.; was a later addition)* | Idle minutes per worker, line and day: paid − granted − bundle time. The evidence for grants and line balancing. | §7.3, DEC-37 |
 | 8.11 | **Skill review** *(new)* | Proposed qualifications for the IE to confirm; warnings and lapses; grade changes. | §9.4 |
@@ -145,9 +145,9 @@ Rules in spec §4; the terminal and back office in the MES specification.
 
 | # | Function | Description | Spec |
 |---|----------|-------------|------|
-| 10.1 | **Periods** | Calendar months, open or closed, shadow or live by a dated parameter. | §11.1 |
+| 10.1 | **Periods** | Calendar months from the company's IE start date, without gaps; open or closed, shadow or live by a dated parameter. Credits dated before the start are outside IE. | §11.1, DEC-40 |
 | 10.2 | **Close** | When the month has ended, earlier months are closed and attendance is complete. Makes figures final, evaluates skill, proposes upgrades, locks. Never blocked by review items. | §11.2, DEC-33, DEC-36 |
-| 10.3 | **Late items** | Scans, defects and repairs dated in a closed month are booked in the open month. No reopening. | §11.3 |
+| 10.3 | **Late items** | Scans, defects and repairs dated in a closed month are booked in the open month. A late credit keeps the SAM and ramp of the day the work was done. Credits booked in a closed month cannot be moved or removed. No reopening. | §4.3, §4.5, §11.3, DEC-41 |
 
 ---
 
@@ -197,7 +197,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | ILUO levels (four per family) and tiers by machine class, with machine principles | v1.0 | One qualification per family and one grade (DEC-29). Machine types stay (DEC-38) |
 | Eligibility flag (minimum attendance) | v1.0 | Payroll reads attendance itself (DEC-39, recorded 2026-12-12) |
 | 9.3 Breakdown call to maintenance | TD v0.3 | No maintenance link (DEC-35) |
-| Familiarity score, automatic ramp-profile fitting | v1.0 | Class on the style with a repeat rule; curves adjusted by the IE |
+| Familiarity score, automatic ramp-profile fitting | v1.0 | Difficulty on the style and familiarity bands from the line's runs (DEC-13, 2026-12-15); curves adjusted by the IE. A construction score may later be reported beside the IE's class, never deciding it |
 | Skill from pace | v1.1 | Pace can be gamed by scan timing; it stays a diagnostic |
 | Blocking data-quality exceptions | v1.0 | Review list that never blocks (DEC-33) |
 
@@ -219,3 +219,4 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 1.1 | 2026-12-11 | Rewritten to the v1.1 scope, aligned with spec and rationale v1.1 and the MES specification v0.1. First versioned file of the map.<br>• **Document set and workflow** updated, with the same-day decision-log rule.<br>• **Areas 1, 2, 4.5, 5, 6 and 7** revised.<br>• **New:** area 10 (periods and close); items 5.3, 5.4, 8.11 and 8.12; idle-time analysis (8.10) moved into v1.<br>• **Removed** and **later** tables updated.<br>• **Spec references** on every item. |
 | 1.1 | 2026-12-12 | Master data restored (spec DEC-38, DEC-39): items 1.6 revised, 1.7 machine types, 1.8 product types, 1.9 sections; 5.1 tickets per section; later and removed tables corrected. The Bundle Tickets note joins the document set; the technical design's decision log named in the workflow. |
 | 1.1 | 2026-12-14 | 5.3: no terminal modes (MES-03, MES-04, MES-11 revised). |
+| 1.1 | 2026-12-15 | Spec DEC-13 amended, DEC-40, DEC-41 (Peter, 2026-12-15): 1.8 (product type no longer tied to R3), 2.2 (SAM by the day the work was done), 4.5 (difficulty and familiarity, the start window), 8.8 (run labels), 10.1 (start date, no gaps), 10.3 (late credits, changes refused by booking period); the removed familiarity-score row reworded. |

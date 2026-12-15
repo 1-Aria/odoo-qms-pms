@@ -194,8 +194,17 @@ decides the implementation, business and technical, with Peter's confirmation.
   MES-25; 5 tests, routes checked); its device checks wait for the hardware. **Order agreed 2026-12-14:** the IE
   modules go next (`ie_base` first) without waiting for hardware; a simulation script outside `addons/` (built
   with `ie_time`) feeds realistic scans through the sync route and carries V5; device checks and a one-line
-  pilot run in parallel once the hardware is ready (technical design §1, §14.3). Still Proposed: TD-59–61 and
-  TD-65 (IE modules), settled in the module doc of the module each concerns.
+  pilot run in parallel once the hardware is ready (technical design §1, §14.3). Still Proposed: TD-59 and
+  TD-60, settled in `ie_time`'s module doc (TD-61 and TD-65 agreed 2026-12-15).
+- **2026-12-15 decisions** (review before `ie_base`): the ramp class becomes the style's difficulty (R1–R3),
+  lowered by the line's familiarity, with no ramp in the first 90 days after a company's IE start date
+  (spec DEC-13 amended); an IE start date per company with periods without gaps (DEC-40); credits booked at
+  arrival, late credits keeping the SAM and ramp of their credit date (DEC-41); technical design TD-61, TD-65
+  agreed, TD-70 to TD-75 (booking at creation, enrichment flag, start date and periods, fields and access,
+  the archive's OB items, runs). TD-59/60 are settled in `ie_time`'s doc. A template is the style; IE
+  engineers are MRP administrators. Brought in line the same day, one at a time: spec, rationale, function
+  map, test cases (67; calculator 47 passing) and the technical design (decisions and body; the body awaits
+  Peter's review). **Next:** the `ie_base` module doc.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

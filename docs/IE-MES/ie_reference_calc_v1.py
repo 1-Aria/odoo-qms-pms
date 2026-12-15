@@ -44,7 +44,8 @@ P1 = {
         "R3": [0.40, 0.55, 0.70, 0.85, 0.95],
     },
     "default_class": "R1",                       # §8.2
-    "run_break_days": 2, "repeat_days": 90,      # §8.1, §8.2
+    "run_break_days": 2, "repeat_days": 90,      # §8.1, §8.2 (the repeat window is also the start window)
+    "return_days": 365,                          # §8.2 (DEC-13 amended 2026-12-15)
     "bundle_cap": 3.0, "combined_gap_min": 2.0,  # §9.2
     "repeat_window_s": 30, "undo_window_s": 60,  # §4.2, MES-12
     "leader_grant_limit": 60.0,                  # §5.2
@@ -192,11 +193,26 @@ def excess(im, tm):
     return max(0.0, im - tm)
 
 
-def run_class(style_class, days_since_last_on_line, p=P):
-    """§8.2: the style's class (default when unset); a repeat within repeat_days has none."""
-    if days_since_last_on_line is not None and days_since_last_on_line <= p["repeat_days"]:
+LOWER = {"R3": "R2", "R2": "R1", "R1": "R0", "R0": "R0"}
+
+
+def run_class(style_class, earlier_run_ends=(), days_after_start=None, p=P):
+    """§8.2 (DEC-13 amended 2026-12-15): difficulty lowered by familiarity.
+
+    style_class       the style's class R1-R3, or None for the default class
+    earlier_run_ends  for each earlier run of the style on this line, the days from its
+                      last production day to the new run's first day
+    days_after_start  days from the company's IE start date to the run's first day;
+                      the first repeat_days days (0 to repeat_days - 1) have no ramp
+    """
+    if days_after_start is not None and days_after_start < p["repeat_days"]:
         return "R0"
-    return style_class or p["default_class"]
+    if earlier_run_ends and min(earlier_run_ends) <= p["repeat_days"]:
+        return "R0"
+    cls = style_class or p["default_class"]
+    for _ in [d for d in earlier_run_ends if d <= p["return_days"]]:
+        cls = LOWER[cls]
+    return cls
 
 
 def leader_grant_ok(existing_leader_minutes, new_minutes, p=P):
@@ -334,7 +350,8 @@ def _():
 
 @case("TC-EM-07")
 def _():
-    return {"before": em(100, 1.40), "after": em(100, 1.55)}
+    # late: 100 pieces dated 31 October (closed), booked in November at its credit date's SAM
+    return {"before": em(100, 1.40), "after": em(100, 1.55), "late": em(100, 1.40)}
 
 
 # ---- 4. Metrics -------------------------------------------------------------------------
@@ -584,14 +601,21 @@ def _():
 # ---- 7. Ramp-up -----------------------------------------------------------------------
 @case("TC-CO-01")
 def _():
-    first = run_class("R2", None)
-    after60 = run_class("R2", 60)
-    after120 = run_class("R2", 120)
-    unset = run_class(None, None)
-    assert (first, after60, after120, unset) == ("R2", "R0", "R2", "R1")
-    return {"bar first": theta_day([(1, r_of(first, 1))]) * 100,
-            "bar after 60": theta_day([(1, r_of(after60, 1))]) * 100,
-            "bar unset": theta_day([(1, r_of(unset, 1))]) * 100}
+    def bar(cls):
+        return theta_day([(1, r_of(cls, 1))]) * 100
+    # style S, class R2: the line's earlier runs given as days since their last production day
+    s = {"first": run_class("R2", []), "after 60": run_class("R2", [60]),
+         "after 120": run_class("R2", [120]), "after year": run_class("R2", [400]),
+         "unset": run_class(None, [])}
+    assert tuple(s.values()) == ("R2", "R0", "R1", "R2", "R1")
+    # style H, class R3
+    h = {"H first": run_class("R3", []), "H one": run_class("R3", [182]),
+         "H two": run_class("R3", [120, 240]), "H three": run_class("R3", [120, 240, 330]),
+         "H year": run_class("R3", [400, 520])}
+    assert tuple(h.values()) == ("R3", "R2", "R1", "R0", "R3")
+    out = {f"bar {k}": bar(c) for k, c in s.items()}
+    out.update({f"bar {k}": bar(c) for k, c in h.items()})
+    return out
 
 
 @case("TC-CO-02")
@@ -600,9 +624,31 @@ def _():
     # without S, so the run continues and Friday is ramp day 3.
     gap = 2
     day = 3 if gap <= P["run_break_days"] else 1
-    cls_new = run_class("R2", 5)   # variant: a 3-day break ends the run; S ran 5 days ago -> R0
+    cls_new = run_class("R2", [5])   # variant: a 3-day break ends the run; S ran 5 days ago -> R0
     return {"day3 bar": theta_day([(1, r_of("R2", day))]) * 100,
             "new run bar": theta_day([(1, r_of(cls_new, 1))]) * 100}
+
+
+@case("TC-CO-06")
+def _():
+    # IE start date Fri 1 January 2027 (day 0)
+    start_run = run_class("R2", [], days_after_start=19)        # S starts on Line 1 on 20 January
+    later_run = run_class("R2", [], days_after_start=104)       # S starts on Line 2 on 15 April
+    assert (start_run, later_run) == ("R0", "R2")
+    return {"start bar": theta_day([(1, r_of(start_run, 1))]) * 100,
+            "override bar": theta_day([(1, r_of("R2", 1))]) * 100,
+            "later bar": theta_day([(1, r_of(later_run, 1))]) * 100}
+
+
+@case("TC-CO-07")
+def _():
+    # R3 run of S on Line 1: Fri 30 Oct day 1, Sat 31 Oct day 2; October closed.
+    # A credit dated 31 Oct arrives on 3 Nov and is booked on Sun 1 Nov: it counts at day 2's r
+    # and adds no production day, so Mon 2 Nov is day 3.
+    late_day = theta_day([(1, r_of("R3", 2))]) * 100
+    next_day = theta_day([(1, r_of("R3", 3))]) * 100
+    no_run = theta_day([(1, 1.0)]) * 100       # a late credit whose date was not a run day
+    return {"late credit bar": late_day, "2 Nov bar": next_day, "no run bar": no_run}
 
 
 # ---- 8. Payroll feed ------------------------------------------------------------------
@@ -630,7 +676,7 @@ EXPECTED = {
     "TC-EM-03": {"first": "15", "DD": "18.0", "DD corrected": "24.0"},
     "TC-EM-05": {"DD": "8.5"},
     "TC-EM-06": {"A DD": "3.6", "B repair credit": "3.6", "own repair net": "0.0"},
-    "TC-EM-07": {"before": "140.0", "after": "155.0"},
+    "TC-EM-07": {"before": "140.0", "after": "155.0", "late": "140.0"},
     "TC-MET-01": {"M1": "76.4%", "M3": "70.0%", "gross": "77.2%", "M5": "9.4%", "M6": "86.2%",
                   "M7": "89.7%", "M8": "9.4%", "identity": "70.0%"},
     "TC-MET-02": {"M6": "77.2%", "M7": "100.0%", "M8": "0.0%", "M1": "76.4%"},
@@ -664,8 +710,13 @@ EXPECTED = {
                   "flat change": "-61.5%", "ramp share": "94.6%"},
     "TC-INC-09": {"TM": "672", "X": "28", "daily sum": "114"},
     "TC-INC-10": {"X Nov": "1,168", "TM Dec": "9,561.6", "X Dec": "902.4"},
-    "TC-CO-01": {"bar first": "35.0%", "bar after 60": "70.0%", "bar unset": "52.5%"},
+    "TC-CO-01": {"bar first": "35.0%", "bar after 60": "70.0%", "bar after 120": "52.5%",
+                 "bar after year": "35.0%", "bar unset": "52.5%", "bar H first": "30.0%",
+                 "bar H one": "35.0%", "bar H two": "52.5%", "bar H three": "70.0%",
+                 "bar H year": "30.0%"},
     "TC-CO-02": {"day3 bar": "61.3%", "new run bar": "70.0%"},
+    "TC-CO-06": {"start bar": "70.0%", "override bar": "35.0%", "later bar": "35.0%"},
+    "TC-CO-07": {"late credit bar": "38.5%", "2 Nov bar": "49.0%", "no run bar": "70.0%"},
     "TC-PAY-01": {"A": "13,680", "NAM": "13,280", "EM_g": "10,500", "DD": "36", "EM_n": "10,464",
                   "IM": "10,464", "TM": "9,296.00", "X": "1,168.00", "M1": "78.8%", "M2": "78.8%"},
 }

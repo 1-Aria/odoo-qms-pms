@@ -21,7 +21,7 @@
 | Priority | Meaning | Cases |
 |----------|---------|-------|
 | **P1** | Capture, the core pay chain, skill evaluation and the close. **Must pass before shadow mode starts.** | 25 |
-| **P2** | Edge cases, the rest of skill and ramp-up, the payroll refusal. Built early in shadow mode; **must pass before pay goes live.** | 39 |
+| **P2** | Edge cases, the rest of skill and ramp-up, the payroll refusal. Built early in shadow mode; **must pass before pay goes live.** | 42 |
 
 P1 checklist:
 - **Capture:** TC-CAP-01, 03, 05, 10
@@ -82,7 +82,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | k_learn, leeway cap | 1.20, 2,400 minutes per family | Efficiency criterion, defect-rate limit | 80%, 1.5% |
 | Minimum volume, window | 600 minutes, 60 days | Failures to lose, lapse | 2, 180 days |
 | Grades | G4 ≥ 6 (≥ 2 A); G3 ≥ 4 (≥ 1 A); G2 ≥ 2 | Ramp R1 / R2 / R3 | 0.75, 0.90 / 0.500, 0.6875, 0.875 / 0.40, 0.55, 0.70, 0.85, 0.95 |
-| Default class, repeat window, run break | R1, 90 days, 2 production days | Bundle-time cap, combined-scan gap | 3 × standard, 2 min |
+| Default class, repeat window, return window, run break | R1, 90 days, 365 days, 2 production days | Bundle-time cap, combined-scan gap | 3 × standard, 2 min |
 | Repeat-scan window, undo window | 30 s, 60 s | Leader grant limit | 60 minutes per worker-day |
 | Terminal idle time (company default) | 2 h | | |
 
@@ -98,8 +98,8 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 4. Metrics | TC-MET-01 … 03 | 6.3, 8.10 |
 | 5. Skill | TC-SK-01 … 14 | 6.4, 6.5, 7.7 |
 | 6. Bonus | TC-INC-01 … 12 | 6.6, 6.7, 7.1–7.3 |
-| 7. Ramp-up | TC-CO-01 … 05 | 4.5, 8.8 |
-| 8. Periods and payroll | TC-PER-01 … 02, TC-PAY-01 … 02 | 7.8, 10.1–10.3 |
+| 7. Ramp-up | TC-CO-01 … 07 | 4.5, 8.8 |
+| 8. Periods and payroll | TC-PER-01 … 03, TC-PAY-01 … 02 | 7.8, 10.1–10.3 |
 
 ---
 
@@ -156,9 +156,12 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
   - An item left open at the close stays uncredited and is reported. The close is not blocked.
 
 ### TC-CAP-06 · A scan that arrives after its month closed
-**Spec:** §4.3, §11.3 · **Type:** Rule · **Priority:** P2
+**Spec:** §4.3, §11.3, DEC-41 · **Type:** Rule · **Priority:** P2
 - **Given:** A terminal offline since 31 October syncs on 3 November, after October closed. One scan is dated 31 October 16:20.
-- **Then:** Its credit is dated **1 November**. October's figures do not change.
+- **Then:**
+  - Its credit date stays **31 October**. It is booked on **1 November** and counts in November's figures.
+  - It uses the SAM in force on 31 October (TC-EM-07) and adds no production day to any run (TC-CO-07).
+  - October's figures do not change.
 
 ### TC-CAP-07 · Combined operations at one station
 **Spec:** §9.2 · **Type:** Calc · **Priority:** P2
@@ -288,7 +291,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
   - No off-standard time results in any case.
 
 ### TC-EM-07 · SAM versions
-**Spec:** §3.3, §3.4 · **Type:** Calc · **Priority:** P1
+**Spec:** §3.3, §3.4, DEC-41 · **Type:** Calc + Rule · **Priority:** P1
 - **Given:**
   - Sleeve attach SAM 1.40.
   - A standard error is proven on 12 November, giving a new version of 1.55 effective 1 November (the current period).
@@ -297,6 +300,8 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
   - October's credit stays **140.0**.
   - November's credit is re-rated to **155.0**.
   - **Variant, a method change dated 20 November:** the 5 November credit stays 140.0, and only credits from 20 November use 1.55.
+  - **A late credit:** 100 pieces dated 31 October that reach Odoo on 3 November, after October closed, are booked in November at **140.0**, the SAM of their credit date, whichever version is in force in November.
+  - **Refused:** a new version dated in October, a closed period.
 
 ### TC-EM-08 · Credit date from the start scan, in local time
 **Spec:** §4.3, DEC-26 · **Type:** Rule · **Priority:** P2
@@ -310,7 +315,8 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 - **Then:**
   - The credit is now Y's, still dated 10 November. The move records the supervisor and the time.
   - **The defect stays with X,** because attribution is fixed at entry.
-  - **Moving a credit dated in a closed period** is refused.
+  - **Moving or removing a credit booked in a closed period** is refused.
+  - **A late credit** dated 31 October and booked on 1 November, after October closed (TC-CAP-06), can still be moved: it is booked in the open period.
 
 ---
 
@@ -633,14 +639,22 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 
 ## 7. Ramp-up
 
-### TC-CO-01 · Class on the style, and the repeat rule
-**Spec:** §8.2 · **Type:** Calc + Rule · **Priority:** P2
-- **Given:** Style S has class R2.
-- **Then:**
+### TC-CO-01 · Difficulty on the style, familiarity from the line
+**Spec:** §8.2, DEC-13 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** Style S has class R2, style H class R3. Days are counted from the last production day of each earlier run of the style on Line 1 to the new run's first day.
+- **Then, style S:**
   - **First run on Line 1:** R2, day-1 bar **35.0%**.
-  - **S returns to Line 1** 60 days after its last production day there: R0, bar **70.0%**.
-  - **S returns after 120 days:** R2 again.
-  - **A style with no class set:** the default R1, day-1 bar **52.5%**.
+  - **Returns 60 days after its last run:** none, bar **70.0%**.
+  - **Returns 120 days after its only earlier run:** one class lower, R1, bar **52.5%**.
+  - **Returns more than a year after its last run:** R2 again, bar 35.0%.
+  - **A style with no class set:** the default R1, day-1 bar 52.5%.
+- **Then, style H:**
+  - **First run on Line 1:** R3, day-1 bar **30.0%** (0.70 × 0.40 = 28.0%, raised to the floor).
+  - **One earlier run, ending 182 days before:** R2, bar 35.0%.
+  - **Two earlier runs, ending 120 and 240 days before:** R1, bar 52.5%.
+  - **Three earlier runs, ending 120, 240 and 330 days before:** none, bar 70.0%.
+  - **Earlier runs, all ending more than a year before (400 and 520 days):** R3, bar 30.0%.
+- **Rule:** the style's class offers R1 to R3 only; R0 comes from familiarity, the start window or an override.
 
 ### TC-CO-02 · Ramp days count production days of the style on the line
 **Spec:** §8.1 · **Type:** Calc + Rule · **Priority:** P2
@@ -666,6 +680,23 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 - **Given:** A run starts on 3 November with R2 as it then is. On 5 November the IE dates a new R2 curve from 5 November.
 - **Then:** The running run keeps its curve to the end. Runs starting from 5 November use the new one. The observed-curve report shows the finished run against the curve it used.
 
+### TC-CO-06 · Runs at the start of IE
+**Spec:** §8.2, DEC-13, DEC-40 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** The company's IE start date is 1 January 2027. Style S has class R2. No earlier runs are known.
+- **Then:**
+  - **S starts on Line 1 on 20 January,** within 90 days of the start: no ramp, bar **70.0%**, labelled *start*.
+  - **The IE overrides that run to R2** with a reason (S is new to Line 1): bar **35.0%**. The override records the IE, the date and the reason.
+  - **S starts on Line 2 on 15 April,** 104 days after the start, with no earlier run there: R2, bar 35.0%, labelled *new*.
+
+### TC-CO-07 · A late credit keeps its run day
+**Spec:** §8.1, §8.4, DEC-41 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** An R3 run of style S on Line 1 has production days Friday 30 October (day 1) and Saturday 31 October (day 2). October is closed. A worker's credit on S dated 31 October reaches Odoo on 3 November and is booked on Sunday 1 November, the open period's first day, where it is that worker's only credit.
+- **Then:**
+  - **The late credit counts at day 2's r** (0.55): that worker's bar on 1 November is **38.5%**.
+  - **It adds no production day:** the run keeps its days 1 and 2 in October, and Monday 2 November, the line's next production day of S, is day 3, with a full-day bar of **49.0%**.
+  - **A late credit whose credit date was not one of its line and style's run days** has no ramp: bar **70.0%**.
+  - **October's runs and figures do not change.**
+
 ---
 
 ## 8. Periods and payroll
@@ -680,9 +711,20 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 ### TC-PER-02 · After close
 **Spec:** §11.3 · **Type:** Rule · **Priority:** P2
 - **Given / Then:**
-  - Nothing in a closed period changes: grants and credit moves dated in it are refused (TC-TA-07, TC-EM-09).
+  - Nothing in a closed period changes: grants dated in it, and moves of credits booked in it, are refused (TC-TA-07, TC-EM-09).
   - Late scans, defects and repairs are booked in the open period (TC-CAP-06, TC-EM-02).
   - There is no reopening.
+
+### TC-PER-03 · The IE start date
+**Spec:** §4.3, §11.1, DEC-40 · **Type:** Rule · **Priority:** P2
+- **Given:** The garment company's IE start date is 1 January 2027, set when its IE parameters are created. The other company has none. It is now 10 March 2027; January and February are closed.
+- **Then:**
+  - **Periods** exist for January, February and March 2027, one after another, and the next month is created ahead.
+  - **A credit dated 14 December 2026** (before the start) is outside IE: it gets no booking and appears in no IE figure.
+  - **A scan from a terminal whose clock read 10 June 2025** gives a credit outside IE; no period is created for June 2025.
+  - **A late credit dated 28 February** is booked on 1 March.
+  - **Credits of the other company** are outside IE.
+  - **The start date** must be the first day of a month.
 
 ### TC-PAY-01 · Monthly record for worker A
 **Spec:** §11.4 · **Type:** Calc + Rule (values from TC-INC-02) · **Priority:** P1
@@ -772,3 +814,4 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 0.1–0.3 | 2026-10-18 to 2026-10-19 | See `Archive/IE_Acceptance_Test_Cases_v0.3.md`. |
 | 1.1 | 2026-12-11 | Rewritten for spec v1.1 and the MES specification v0.1.<br>• **New areas:** capture (TC-CAP) and periods (TC-PER).<br>• **Skill** rewritten around family efficiency on the attended clock, IE-confirmed qualifications and grades.<br>• **Bonus** without a multiplier and with one leeway factor.<br>• **Ramp-up** with the class on the style.<br>• **P3 cases deferred** with their functions.<br>• **64 cases** (25 P1, 39 P2). The calculator `ie_reference_calc_v1.py` computes or checks 45 of them. Appendix A maps every v0.3 case. |
 | 1.1 | 2026-12-14 | TC-CAP-09 and TC-CAP-10 rewritten for one terminal rule with an idle time per terminal (MES-03, MES-04, MES-11 revised); F4 names the company default idle time. No figures change. |
+| 1.1 | 2026-12-15 | Spec DEC-13 amended, DEC-40, DEC-41 (Peter, 2026-12-15). **TC-CO-01** rewritten: difficulty on the style lowered by the line's earlier runs (R2 and R3 styles; returns at 60 and 120 days, after a year; one, two and three earlier runs). **New:** TC-CO-06 (the start window and an override), TC-CO-07 (a late credit keeps its run day), TC-PER-03 (the IE start date). **Changed:** TC-CAP-06 (credit date kept, booked on 1 November, SAM of the credit date, no production day), TC-EM-07 (a late credit's SAM; no version dated in a closed period), TC-EM-09 and TC-PER-02 (changes refused by booking period). F4 names the return window. **67 cases** (25 P1, 42 P2); the calculator computes or checks 47. |
