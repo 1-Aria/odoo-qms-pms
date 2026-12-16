@@ -23,7 +23,7 @@ decision logs, and their body sections were brought in line the same day.
 | 1 | Bundles: generation, numbering, cancelling, the MO hooks (cancel, backorder, split and merge refused). Sections on BoM operations. The ticket report: one ticket per section, coupons in Code 128 or QR. The terminal register with its token actions and look-up. Company settings and the server-wide allow-list. The supervisor group, access rules and menus. Tests | done | 2026-12-12, first `-i` with tests: 40 post-tests, 2 errors. `test_supervisor_terminals`: `message_post` refuses a user without an email address, so the token actions use `_message_log` instead (a real bug: line leaders may have no email). `test_company_rule`: the second company's work centre took the current company's calendar; the fixture passes its own. Rerun with `-u`: `exit=0`, 40 post-tests, no failures. UI checked by Peter as administrator and as a supervisor: sections, generation, tickets in Code 128 and QR, terminals and tokens, the supervisor's menus and read-only MO |
 | 1.1 | No terminal modes (MES-03, MES-04, MES-11 revised 2026-12-14): the terminal's `mode` replaced by `identity_timeout_min`; the company setting `mes_shared_identity_s` removed; views, settings and tests adjusted | done | 2026-12-14: `-u` with tests: `exit=0`, 41 post-tests, no failures. UI checked by Peter: the terminal's idle time, the *Identity* setting |
 | 2 | Scans, credits, judging (TD-55), undo, the review list with unscanned detection, supervisor actions (credit by hand, move, remove, dismiss), the sync endpoint with its checks and the reference set; the terminal's sync and refusal fields and *stale*; the step-1 rules completed with credits (D11, D30); dependency on `hr` | done | 2026-12-14. First `-u`: `exit=255` before any test: the scan search view's `default_period="today"` failed view validation; replaced by a plain date filter. Second: 75 post-tests, 1 failure, `test_reference_set`: the test set an MO's finish date back by SQL while its ORM write was still pending, and `invalidate_recordset()` flushed it over the SQL; the test now flushes first. Third: `exit=0`, 75 post-tests, no failures. `curl` against `/mes/api/sync` (inside the container): a valid token answered with `server_time`, empty acks, settings and the reference set; a wrong token `not_authorised`; with the allowed networks set elsewhere, `network`. UI checked by Peter |
-| 2.1 | The unscanned-operations job re-reads a few minutes before its watermark: `write_date` is a transaction's start time, so a sync that commits after a run with an earlier `write_date` is otherwise never seen (technical design TD-71, 2026-12-15) | later | |
+| 2.1 | Before `ie_base` step 2. **Retries:** `_mes_receive` and `_mes_store_error` re-raise `PG_CONCURRENCY_EXCEPTIONS_TO_RETRY` (`odoo/odoo/service/model.py:25`) ahead of their general `except`, so a lost lock or serialization race fails the whole sync and Odoo retries it (`odoo/odoo/http.py:2167`) instead of storing the event as `error`; a rerun is safe, since nothing was committed and events are matched by `uuid` (technical design TD-70, 2026-12-16). **Look-back:** the unscanned-operations job re-reads a few minutes before its watermark: `write_date` is a transaction's start time, so a sync that commits after a run with an earlier `write_date` is otherwise never seen (TD-71, 2026-12-15). D31, D32; version `18.0.2.1.0`. Tests: `test_concurrency_reraised`, `test_unscanned_lookback` | done | 2026-12-16, `-u mes_capture` with tests: `exit=0`, 100 post-tests (`mes_capture` 77, `ie_base` 23), no failures. Two corrections before the run: the retry test sends a good event before the failing one inside a savepoint (a direct `_mes_sync` call has no request rollback), and checks error items of the test company only (the instance may hold real ones) |
 | 3 | Manual transfer (MES-14, low priority): a supervisor uploads a terminal's exported file of events | later | |
 
 ## Technical design decisions this step rests on
@@ -99,6 +99,8 @@ Against technical design §3.1–3.4 and §3.12 before 2026-12-12. The design wa
 | D27 | **The reference set** (MES-06, MES-13, technical design §3.11).<br>• **Employees:** `[badge, name]` of active employees of the terminal's company with a Badge ID.<br>• **Bundles:** `[id, name, style and variant, quantity, routing key]` of the company's open bundles whose MO is not cancelled and not done, or done within the last 7 days (TD-OPEN-14 b).<br>• **Routings:** `{key: [[operation id, number, name], …]}`, one entry per distinct operation list, so bundles of one style share it.<br>• **Hash:** SHA-256 of the set as canonical JSON. The reply carries the set only when the terminal's `reference_hash` differs. |
 | D28 | **Times** (MES §5.5, technical design §3.5). Events carry `device_time` in milliseconds since the epoch (UTC) and `clock_offset_ms` (server minus device). `scan_time = device_time + clock_offset_ms`. Local dates use the time zone of the company's working calendar (`company.resource_calendar_id.tz`, UTC when empty). The reply carries `server_time` in milliseconds. |
 | D29 | **Stale terminals** (MES §8.4). A terminal is stale when it is active, has a token, has not synced for `mes_stale_min` (or never), and its company's working calendar has working time at the moment (`_work_intervals_batch`, `odoo/addons/resource/models/resource_calendar.py:525`). Non-stored, with a search method for the *Stale* filter. |
+| D31 | **Concurrency failures are retried, not stored** (step 2.1; technical design TD-70).<br>• `_mes_receive` and `_mes_store_error` catch `PG_CONCURRENCY_EXCEPTIONS_TO_RETRY` (`odoo/odoo/service/model.py:25`: lock not available, serialization failure, deadlock) ahead of their `except Exception` and re-raise it.<br>• The whole sync then fails; Odoo's request loop rolls the transaction back and calls the route again, up to 5 times (`odoo/odoo/service/model.py:140-185`, through `odoo/odoo/http.py:2167`). Events are matched by `uuid`, so a rerun receives each one once.<br>• After the last try the route answers with a JSON-RPC error; the terminal keeps its queue and retries with backoff (`addons/mes_terminal/static/src/sync.js:73-79`). |
+| D32 | **The unscanned job looks back** (step 2.1; TD-71). It reads credits whose `write_date`, and MOs whose `date_finished`, are on or after the watermark minus `UNSCANNED_LOOKBACK` (10 minutes, a module constant). `write_date` is the writing transaction's start time, so a sync that began before a run and committed after it carries a `write_date` before the run's watermark. Re-reading a bundle is harmless: items are unique per bundle operation (D22). |
 | D30 | **The step-1 rules completed** (D11).<br>• **Quantity:** locked once printed or once any active credit exists.<br>• **Cancelling by hand** (`mes.bundle.cancel`): refused while the bundle has an active credit ("move or remove its credits first").<br>• **Cancelling the MO:** cancels its open bundles even with credits, which stay (TD-OPEN-14 a); the bundle's chatter notes it.<br>• **Deleting:** refused for a bundle with any scan or credit, active or not.<br>• **Backorder:** `_mes_stays_on_done_mo()` is true when the bundle's last operation has an active credit. |
 
 ## Folder structure
@@ -179,7 +181,7 @@ mes_capture/
 |---|---|
 | `name` | `MES Capture` |
 | `summary` | `Shop-floor capture: bundles under the MO with one coupon ticket per section, terminal register with device tokens` |
-| `version` | `18.0.1.1.0` |
+| `version` | `18.0.1.1.0`; step 2 `18.0.2.0.0`; step 2.1 `18.0.2.1.0` |
 | `author` | `1-Aria` |
 | `website` | `https://github.com/1-Aria/odoo-qms-pms` |
 | `license` | `AGPL-3` |
@@ -498,7 +500,7 @@ SQL constraint `uuid_unique`: `UNIQUE (uuid)`. **`init()`** creates the indexes 
 
 **`_mes_apply_undo()`**: D20.
 
-**`_mes_store_error(event, terminal)`** — `@api.model`: the error path of D26, in its own savepoint; if even that fails, the ack is `error` and nothing is stored, so the terminal sends the event again.
+**`_mes_store_error(event, terminal)`** — `@api.model`: the error path of D26, in its own savepoint; if even that fails, the ack is `error` and nothing is stored, so the terminal sends the event again. Step 2.1: in both `_mes_receive` and `_mes_store_error`, an exception in `PG_CONCURRENCY_EXCEPTIONS_TO_RETRY` is re-raised before the general handler (D31).
 
 **`_mes_open_review(review_type)`**, **`_mes_review_items(states)`**, **`_mes_ack()`**, **`_mes_from_ms(value)`**, **`_mes_messages()`**: helpers.
 
@@ -565,7 +567,7 @@ Messages by result: `start` *Started*, `finish` *Finished*, `ignored` *Already s
 
 Related fields for the form: `badge`, `coupon`, `scan_time` from `scan_id`.
 
-**`_mes_detect_unscanned()`** — `@api.model`, the scheduled action (D23): collects the bundles of credits written since the watermark (archived included) and of MOs done since, calls `_mes_flag_unscanned()` on the open ones, then moves the watermark to the time the run started.
+**`_mes_detect_unscanned()`** — `@api.model`, the scheduled action (D23): collects the bundles of credits written since the watermark (archived included) and of MOs done since (step 2.1: since the watermark minus `UNSCANNED_LOOKBACK`, D32), calls `_mes_flag_unscanned()` on the open ones, then moves the watermark to the time the run started.
 
 **`action_dismiss()`**: opens `mes.review.dismiss` for the items. **`action_credit_by_hand()`** (`unscanned`, `unknown_badge`, `unknown_coupon` items with a bundle operation): opens `mes.credit.change`, `action="assign"`, with the bundle, operation and, when known, the worker. **`action_give_credit()`** (`conflict` items): opens `mes.credit.change`, `action="move"`, on the coupon's active credit with the scan's worker.
 
@@ -1018,6 +1020,7 @@ Times below are local (UTC+7 on the test company's calendar).
 | `test_removed_credit_not_recreated` | a credit removed by a supervisor; a new scan of that coupon → `ignored`, no active credit |
 | `test_change_refused_keeps_holder` | `_mes_change_refusal` patched to return a reason: Y holds the credit; X's earlier scan arrives → `conflict`, the credit stays Y's |
 | `test_conflict_item_resolves` | Y's conflict item resolves when X's earlier scan is undone and Y becomes the holder |
+| `test_concurrency_reraised` (step 2.1) | `_mes_process` patched to raise `psycopg2.errors.SerializationFailure` for one badge; a batch of a good event, then the failing one, sent inside `self.assertRaises(SerializationFailure)` and `self.env.cr.savepoint()` (the savepoint stands in for the request's rollback, which a direct `_mes_sync` call does not do): the exception propagates; afterwards neither event has a `mes.scan` and the test company has no `error` item (D31) |
 | `test_error_stored` | `_mes_process` patched to raise for one badge (its logged traceback muted): the event is stored with result `error`, an `error` item opens, the next event of the batch is processed |
 
 **`tests/test_review.py` — `TestReview`**
@@ -1030,6 +1033,7 @@ Times below are local (UTC+7 on the test company's calendar).
 | `test_move_keeps_date` | a scanned credit dated D moved to B → B's, `fixed`, `credit_date` still D, `date_start` unchanged |
 | `test_remove` | *Remove* → the credit archived and `removed`; the bundle's chatter has the note |
 | `test_change_refused` | `_mes_change_refusal` patched to return *closed period*: *Move* and *Remove* raise `UserError` with that text |
+| `test_unscanned_lookback` (step 2.1) | the watermark set to now; a bundle whose last operation's credit has `write_date` 5 minutes before it (set by SQL after `flush_all()`) gets its `unscanned` item; a second bundle whose credit was written 30 minutes before it gets none (D32) |
 | `test_dismiss_needs_note` | a dismissal without a note raises `IntegrityError` on flush (required column; in `mute_logger("odoo.sql_db")` and a savepoint); with a note, the item is `dismissed` with the user |
 
 **`tests/test_sync.py` — `TestSync`**

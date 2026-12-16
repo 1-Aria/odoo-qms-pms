@@ -625,8 +625,16 @@ def _():
     gap = 2
     day = 3 if gap <= P["run_break_days"] else 1
     cls_new = run_class("R2", [5])   # variant: a 3-day break ends the run; S ran 5 days ago -> R0
+    # Variant, another style's late credit: S Mon, Tue; T Wed, Thu; no production Fri; S Sat.
+    # Sat continues the run (2 production days without S) until a T credit dated Fri arrives:
+    # then 3 production days without S, so Sat starts a new run; S's last day was 4 days before.
+    gap_before, gap_after = 2, 3
+    assert gap_before <= P["run_break_days"] < gap_after
+    sat_before = theta_day([(1, r_of("R2", 3))]) * 100
+    sat_after = theta_day([(1, r_of(run_class("R2", [4]), 1))]) * 100
     return {"day3 bar": theta_day([(1, r_of("R2", day))]) * 100,
-            "new run bar": theta_day([(1, r_of(cls_new, 1))]) * 100}
+            "new run bar": theta_day([(1, r_of(cls_new, 1))]) * 100,
+            "sat before": sat_before, "sat after": sat_after}
 
 
 @case("TC-CO-06")
@@ -714,7 +722,7 @@ EXPECTED = {
                  "bar after year": "35.0%", "bar unset": "52.5%", "bar H first": "30.0%",
                  "bar H one": "35.0%", "bar H two": "52.5%", "bar H three": "70.0%",
                  "bar H year": "30.0%"},
-    "TC-CO-02": {"day3 bar": "61.3%", "new run bar": "70.0%"},
+    "TC-CO-02": {"day3 bar": "61.3%", "new run bar": "70.0%", "sat before": "61.3%", "sat after": "70.0%"},
     "TC-CO-06": {"start bar": "70.0%", "override bar": "35.0%", "later bar": "35.0%"},
     "TC-CO-07": {"late credit bar": "38.5%", "2 Nov bar": "49.0%", "no run bar": "70.0%"},
     "TC-PAY-01": {"A": "13,680", "NAM": "13,280", "EM_g": "10,500", "DD": "36", "EM_n": "10,464",

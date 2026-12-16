@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <menuitem id="menu_ie_root"
+              name="Industrial Engineering"
+              groups="group_ie_user"
+              web_icon="mrp,static/description/icon.png"
+              sequence="147"/>
+
+    <menuitem id="menu_ie_period"
+              name="Periods"
+              parent="menu_ie_root"
+              action="action_ie_period"
+              sequence="30"/>
+
+    <menuitem id="menu_ie_master_data"
+              name="Master Data"
+              parent="menu_ie_root"
+              sequence="40"/>
+    <menuitem id="menu_ie_machine_type"
+              name="Machine Types"
+              parent="menu_ie_master_data"
+              action="action_ie_machine_type"
+              sequence="10"/>
+    <menuitem id="menu_ie_family"
+              name="Families"
+              parent="menu_ie_master_data"
+              action="action_ie_family"
+              sequence="20"/>
+    <menuitem id="menu_ie_method"
+              name="Methods"
+              parent="menu_ie_master_data"
+              action="action_ie_method"
+              sequence="30"/>
+    <menuitem id="menu_ie_sam_version"
+              name="SAM Versions"
+              parent="menu_ie_master_data"
+              action="action_ie_sam_version"
+              sequence="40"/>
+    <menuitem id="menu_ie_product_type"
+              name="Product Types"
+              parent="menu_ie_master_data"
+              action="action_ie_product_type"
+              sequence="50"/>
+
+    <menuitem id="menu_ie_configuration"
+              name="Configuration"
+              parent="menu_ie_root"
+              groups="group_ie_manager"
+              sequence="100"/>
+    <menuitem id="menu_ie_parameter"
+              name="Parameters"
+              parent="menu_ie_configuration"
+              action="action_ie_parameter"
+              sequence="10"/>
+    <menuitem id="menu_ie_start"
+              name="Start IE"
+              parent="menu_ie_configuration"
+              action="action_ie_start"
+              sequence="20"/>
+</odoo>

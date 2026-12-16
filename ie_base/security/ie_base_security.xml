@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_period_company_rule" model="ir.rule">
+        <field name="name">IE Period: multi-company</field>
+        <field name="model_id" ref="model_ie_period"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <!-- IE managers edit IE's parameters only. -->
+    <record id="ie_parameter_rule_ie_manager" model="ir.rule">
+        <field name="name">Time Parameter: IE managers, IE codes</field>
+        <field name="model_id" ref="base_time_parameter.model_base_time_parameter"/>
+        <field name="groups" eval="[Command.link(ref('group_ie_manager'))]"/>
+        <field name="domain_force">[('code', '=like', 'ie.%')]</field>
+    </record>
+    <record id="ie_parameter_version_rule_ie_manager" model="ir.rule">
+        <field name="name">Time Parameter Version: IE managers, IE codes</field>
+        <field name="model_id" ref="base_time_parameter.model_base_time_parameter_version"/>
+        <field name="groups" eval="[Command.link(ref('group_ie_manager'))]"/>
+        <field name="domain_force">[('code', '=like', 'ie.%')]</field>
+    </record>
+
+    <!-- Group rules are OR-ed over a user's groups: these keep every parameter visible to users
+         who also manage time parameters. -->
+    <record id="ie_parameter_rule_time_parameter" model="ir.rule">
+        <field name="name">Time Parameter: time parameter managers, all</field>
+        <field name="model_id" ref="base_time_parameter.model_base_time_parameter"/>
+        <field name="groups" eval="[Command.link(ref('base_time_parameter.group_time_parameter'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="ie_parameter_version_rule_time_parameter" model="ir.rule">
+        <field name="name">Time Parameter Version: time parameter managers, all</field>
+        <field name="model_id" ref="base_time_parameter.model_base_time_parameter_version"/>
+        <field name="groups" eval="[Command.link(ref('base_time_parameter.group_time_parameter'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+</odoo>

@@ -204,7 +204,11 @@ decides the implementation, business and technical, with Peter's confirmation.
   the archive's OB items, runs). TD-59/60 are settled in `ie_time`'s doc. A template is the style; IE
   engineers are MRP administrators. Brought in line the same day, one at a time: spec, rationale, function
   map, test cases (67; calculator 47 passing) and the technical design (decisions and body; the body awaits
-  Peter's review). **Next:** the `ie_base` module doc.
+  Peter's review). Refined 2026-12-16 from a review: credits dated after today wait unbooked, SAM versions
+  frozen across companies, runs rebuilt per line (TD-70, TD-72, TD-75; TC-CO-02). The `ie_base` module doc (`docs/modules/ie_base.md`, 3 steps) written
+  2026-12-16. **`ie_base` step 1 done** 2026-12-16 (23 post-tests; UI checked as IE manager, engineer, IE user,
+  payroll + IE manager; 18.0.1.0.1 adds the garment SAM to the variant form a template opens). **`mes_capture` step 2.1 done** 2026-12-16 (concurrency failures
+  re-raised so syncs are retried; the unscanned job's 10-minute look-back; 100 post-tests with `ie_base`). Next: `ie_base` step 2.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

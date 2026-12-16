@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="mrp_routing_workcenter_tree_view_ie" model="ir.ui.view">
+        <field name="name">mrp.routing.workcenter.list.ie</field>
+        <field name="model">mrp.routing.workcenter</field>
+        <field name="inherit_id" ref="mrp.mrp_routing_workcenter_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='workcenter_id']" position="after">
+                <field name="ie_method_id" optional="show"/>
+                <field name="ie_family_id" optional="hide"/>
+                <field name="ie_sam" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="mrp_routing_workcenter_form_view_ie" model="ir.ui.view">
+        <field name="name">mrp.routing.workcenter.form.ie</field>
+        <field name="model">mrp.routing.workcenter</field>
+        <field name="inherit_id" ref="mrp.mrp_routing_workcenter_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='workcenter_id']" position="after">
+                <field name="ie_method_id"/>
+                <field name="ie_family_id"/>
+                <field name="ie_machine_type_id"/>
+                <field name="ie_sam"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

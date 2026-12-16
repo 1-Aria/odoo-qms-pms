@@ -4,6 +4,7 @@ import datetime
 import logging
 
 from odoo import api, fields, models
+from odoo.service.model import PG_CONCURRENCY_EXCEPTIONS_TO_RETRY
 from odoo.tools.sql import create_index
 
 _logger = logging.getLogger(__name__)
@@ -121,6 +122,9 @@ class MesScan(models.Model):
             try:
                 with self.env.cr.savepoint():
                     ack = self._mes_receive_one(event, terminal)
+            except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+                # A lost lock or serialization race: fail the whole sync so Odoo retries it.
+                raise
             except Exception:
                 _logger.exception("MES: event from terminal %s failed: %r", terminal.id, event)
                 ack = self._mes_store_error(event, terminal)
@@ -186,6 +190,8 @@ class MesScan(models.Model):
                     )
                     scan._mes_open_review("error")
                 return scan._mes_ack()
+        except PG_CONCURRENCY_EXCEPTIONS_TO_RETRY:
+            raise
         except Exception:
             _logger.exception("MES: could not store the failed event %r", uuid)
             return {"uuid": uuid, "result": "error", "message": ""}

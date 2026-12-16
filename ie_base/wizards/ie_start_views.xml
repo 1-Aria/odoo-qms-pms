@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_start_view_form" model="ir.ui.view">
+        <field name="name">ie.start.form</field>
+        <field name="model">ie.start</field>
+        <field name="arch" type="xml">
+            <form string="Start IE">
+                <field name="started" invisible="1"/>
+                <group>
+                    <field name="company_id" groups="base.group_multi_company"/>
+                    <field name="start_date" readonly="started"/>
+                </group>
+                <group string="Parameters to create">
+                    <field name="missing_codes" nolabel="1" colspan="2"/>
+                </group>
+                <p class="text-muted">
+                    Periods are created from the start date to next month, and the missing IE
+                    parameters with their starting values, dated on the start date. Existing
+                    parameters are never changed. The start date cannot change once set.
+                </p>
+                <footer>
+                    <button name="action_confirm" type="object" string="Start / Create Missing" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ie_start" model="ir.actions.act_window">
+        <field name="name">Start IE</field>
+        <field name="res_model">ie.start</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

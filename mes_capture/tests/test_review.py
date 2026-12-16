@@ -1,5 +1,6 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import datetime
 from unittest.mock import patch
 
 from psycopg2 import IntegrityError
@@ -35,6 +36,33 @@ class TestReview(MesCaptureFlow):
         self.env["ir.config_parameter"].sudo().set_param("mes_capture.unscanned_watermark", "")
         Review._mes_detect_unscanned()
         self.assertEqual(len(self._items("unscanned", bundle_id=self.bundle.id)), 1)
+
+    def test_unscanned_lookback(self):
+        # A credit committed after a run, with a write_date before its watermark, is still found.
+        recent = self.bundle
+        older = self._new_bundle()
+        self._send(
+            self.terminal_1,
+            self._event(self.worker_a, self.op_2, self._at(9, 0), bundle=recent),
+            self._event(self.worker_a, self.op_2, self._at(9, 5), bundle=older),
+        )
+        watermark = fields.Datetime.now()
+        self.env.flush_all()
+        self.env.cr.execute(
+            "UPDATE mes_credit SET write_date = %s WHERE bundle_id = %s",
+            [watermark - datetime.timedelta(minutes=5), recent.id],
+        )
+        self.env.cr.execute(
+            "UPDATE mes_credit SET write_date = %s WHERE bundle_id = %s",
+            [watermark - datetime.timedelta(minutes=30), older.id],
+        )
+        self.env.invalidate_all()
+        self.env["ir.config_parameter"].sudo().set_param(
+            "mes_capture.unscanned_watermark", fields.Datetime.to_string(watermark)
+        )
+        self.env["mes.review"]._mes_detect_unscanned()
+        self.assertEqual(self._items("unscanned", bundle_id=recent.id).operation_id, self.op_1)
+        self.assertFalse(self._items("unscanned", bundle_id=older.id))
 
     def test_unscanned_on_done_mo(self):
         production = self.bundle.production_id

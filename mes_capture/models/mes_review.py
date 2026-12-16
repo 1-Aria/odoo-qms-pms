@@ -1,8 +1,14 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import datetime
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools.sql import index_exists
+
+# write_date is the writing transaction's start time: a sync that began before a run and committed after
+# it is older than the run's watermark, so each run reads back this far.
+UNSCANNED_LOOKBACK = datetime.timedelta(minutes=10)
 
 REVIEW_TYPES = [
     ("conflict", "Conflict"),
@@ -114,7 +120,8 @@ class MesReview(models.Model):
         """Scheduled: flag operations left unscanned on bundles touched since the last run."""
         params = self.env["ir.config_parameter"].sudo()
         now = fields.Datetime.now()
-        since = params.get_param("mes_capture.unscanned_watermark")
+        watermark = params.get_param("mes_capture.unscanned_watermark")
+        since = fields.Datetime.to_datetime(watermark) - UNSCANNED_LOOKBACK if watermark else False
         Credit = self.env["mes.credit"].sudo().with_context(active_test=False)
         credit_domain = [("write_date", ">=", since)] if since else []
         bundles = Credit.search(credit_domain).bundle_id

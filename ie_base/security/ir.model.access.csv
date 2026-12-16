@@ -1,0 +1,19 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ie_machine_type_user,ie.machine.type user,model_ie_machine_type,group_ie_user,1,0,0,0
+access_ie_machine_type_engineer,ie.machine.type engineer,model_ie_machine_type,group_ie_engineer,1,1,1,1
+access_ie_family_user,ie.family user,model_ie_family,group_ie_user,1,0,0,0
+access_ie_family_engineer,ie.family engineer,model_ie_family,group_ie_engineer,1,1,1,1
+access_ie_method_user,ie.method user,model_ie_method,group_ie_user,1,0,0,0
+access_ie_method_engineer,ie.method engineer,model_ie_method,group_ie_engineer,1,1,1,1
+access_ie_sam_version_user,ie.sam.version user,model_ie_sam_version,group_ie_user,1,0,0,0
+access_ie_sam_version_engineer,ie.sam.version engineer,model_ie_sam_version,group_ie_engineer,1,1,1,1
+access_ie_product_type_user,ie.product.type user,model_ie_product_type,group_ie_user,1,0,0,0
+access_ie_product_type_engineer,ie.product.type engineer,model_ie_product_type,group_ie_engineer,1,1,1,1
+access_ie_period_user,ie.period user,model_ie_period,group_ie_user,1,0,0,0
+access_ie_period_manager,ie.period manager,model_ie_period,group_ie_manager,1,1,0,0
+access_ie_start_manager,ie.start manager,model_ie_start,group_ie_manager,1,1,1,1
+access_base_time_parameter_ie_manager,base.time.parameter ie manager,base_time_parameter.model_base_time_parameter,group_ie_manager,1,1,1,1
+access_base_time_parameter_version_ie_manager,base.time.parameter.version ie manager,base_time_parameter.model_base_time_parameter_version,group_ie_manager,1,1,1,1
+access_mrp_routing_workcenter_ie_user,mrp.routing.workcenter ie user,mrp.model_mrp_routing_workcenter,group_ie_user,1,0,0,0
+access_mrp_workcenter_ie_user,mrp.workcenter ie user,mrp.model_mrp_workcenter,group_ie_user,1,0,0,0
+access_mes_bundle_ie_user,mes.bundle ie user,mes_capture.model_mes_bundle,group_ie_user,1,0,0,0

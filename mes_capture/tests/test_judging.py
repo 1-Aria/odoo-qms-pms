@@ -2,6 +2,8 @@
 
 from unittest.mock import patch
 
+from psycopg2.errors import SerializationFailure
+
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 
@@ -198,6 +200,26 @@ class TestJudging(MesCaptureFlow):
         self._send(self.terminal_1, self._undo(event_x, self._at(9, 0, 30)))
         self.assertEqual(self._credit(op).employee_id, self.worker_y)
         self.assertEqual(item.state, "resolved")
+
+    def test_concurrency_reraised(self):
+        # A lost lock or serialization race fails the whole sync, so that Odoo retries it.
+        original = MesScan._mes_process
+
+        def racing(scan):
+            if scan.badge == "RACE":
+                raise SerializationFailure("could not serialize access due to concurrent update")
+            return original(scan)
+
+        good = self._event(self.worker_a, self.op_1, self._at(8, 0))
+        bad = self._event(self.worker_b, self.op_2, self._at(8, 1), badge="RACE")
+        # The savepoint stands in for the request's rollback, which a direct _mes_sync call lacks.
+        with patch.object(MesScan, "_mes_process", racing), self.assertRaises(
+            SerializationFailure
+        ), self.env.cr.savepoint():
+            self._send(self.terminal_1, good, bad)
+        self.assertFalse(self._scan(good))
+        self.assertFalse(self._scan(bad))
+        self.assertFalse(self._items("error", company_id=self.company.id))
 
     def test_error_stored(self):
         original = MesScan._mes_process

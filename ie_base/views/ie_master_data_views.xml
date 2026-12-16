@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <!-- Machine types -->
+    <record id="ie_machine_type_view_list" model="ir.ui.view">
+        <field name="name">ie.machine.type.list</field>
+        <field name="model">ie.machine.type</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="purpose"/>
+                <field name="complexity"/>
+                <field name="skill_evaluated"/>
+                <field name="active" widget="boolean_toggle" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_machine_type_view_search" model="ir.ui.view">
+        <field name="name">ie.machine.type.search</field>
+        <field name="model">ie.machine.type</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_complexity" string="Complexity" context="{'group_by': 'complexity'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_machine_type" model="ir.actions.act_window">
+        <field name="name">Machine Types</field>
+        <field name="res_model">ie.machine.type</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No machine types yet</p>
+            <p>Machine types follow timeSSD's machines: code, name, purpose and complexity. Families on automatic and semi-automatic machines are not skill-evaluated.</p>
+        </field>
+    </record>
+
+    <!-- Families -->
+    <record id="ie_family_view_list" model="ir.ui.view">
+        <field name="name">ie.family.list</field>
+        <field name="model">ie.family</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="machine_type_id"/>
+                <field name="grade"/>
+                <field name="skill_evaluated"/>
+                <field name="active" widget="boolean_toggle" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_family_view_form" model="ir.ui.view">
+        <field name="name">ie.family.form</field>
+        <field name="model">ie.family</field>
+        <field name="arch" type="xml">
+            <form string="Operation Family">
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="machine_type_id"/>
+                            <field name="grade"/>
+                            <field name="skill_evaluated"/>
+                        </group>
+                    </group>
+                    <field name="method_ids" readonly="1">
+                        <list>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="sam"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ie_family_view_search" model="ir.ui.view">
+        <field name="name">ie.family.search</field>
+        <field name="model">ie.family</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="machine_type_id"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_machine_type" string="Machine Type" context="{'group_by': 'machine_type_id'}"/>
+                    <filter name="group_grade" string="Grade" context="{'group_by': 'grade'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_family" model="ir.actions.act_window">
+        <field name="name">Families</field>
+        <field name="res_model">ie.family</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No operation families yet</p>
+            <p>A family groups methods on one machine type, such as collar setting on a single-needle lockstitch, and carries a grade A, B or C.</p>
+        </field>
+    </record>
+
+    <!-- Methods -->
+    <record id="ie_method_view_list" model="ir.ui.view">
+        <field name="name">ie.method.list</field>
+        <field name="model">ie.method</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="family_id"/>
+                <field name="machine_type_id"/>
+                <field name="grade" optional="show"/>
+                <field name="sam"/>
+                <field name="operation_count" optional="hide"/>
+                <field name="active" widget="boolean_toggle" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_method_view_form" model="ir.ui.view">
+        <field name="name">ie.method.form</field>
+        <field name="model">ie.method</field>
+        <field name="arch" type="xml">
+            <form string="Library Method">
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="family_id"/>
+                            <field name="machine_type_id"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="sam"/>
+                            <field name="tst"/>
+                            <field name="allowance"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="sam_versions" string="SAM Versions">
+                            <field name="sam_version_ids">
+                                <list editable="bottom">
+                                    <field name="date_from"/>
+                                    <field name="sam"/>
+                                    <field name="reason"/>
+                                    <field name="note"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="operations" string="Operations" groups="mrp.group_mrp_user">
+                            <field name="operation_ids" readonly="1">
+                                <list>
+                                    <field name="bom_id"/>
+                                    <field name="name"/>
+                                    <field name="workcenter_id"/>
+                                    <field name="time_cycle_manual"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ie_method_view_search" model="ir.ui.view">
+        <field name="name">ie.method.search</field>
+        <field name="model">ie.method</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="family_id"/>
+                <field name="machine_type_id"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_family" string="Family" context="{'group_by': 'family_id'}"/>
+                    <filter name="group_machine_type" string="Machine Type" context="{'group_by': 'machine_type_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_method" model="ir.actions.act_window">
+        <field name="name">Methods</field>
+        <field name="res_model">ie.method</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No library methods yet</p>
+            <p>Library methods follow timeSSD's methods: code, name, family and dated SAM versions. Give each BoM operation its method.</p>
+        </field>
+    </record>
+
+    <!-- SAM versions -->
+    <record id="ie_sam_version_view_list" model="ir.ui.view">
+        <field name="name">ie.sam.version.list</field>
+        <field name="model">ie.sam.version</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="method_id"/>
+                <field name="date_from"/>
+                <field name="sam"/>
+                <field name="reason"/>
+                <field name="note" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_sam_version_view_search" model="ir.ui.view">
+        <field name="name">ie.sam.version.search</field>
+        <field name="model">ie.sam.version</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="method_id"/>
+                <filter name="filter_date_from" string="Effective From" date="date_from"/>
+                <group>
+                    <filter name="group_method" string="Method" context="{'group_by': 'method_id'}"/>
+                    <filter name="group_reason" string="Reason" context="{'group_by': 'reason'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_sam_version" model="ir.actions.act_window">
+        <field name="name">SAM Versions</field>
+        <field name="res_model">ie.sam.version</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <!-- Product types -->
+    <record id="ie_product_type_view_list" model="ir.ui.view">
+        <field name="name">ie.product.type.list</field>
+        <field name="model">ie.product.type</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="active" widget="boolean_toggle" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_product_type_view_search" model="ir.ui.view">
+        <field name="name">ie.product.type.search</field>
+        <field name="model">ie.product.type</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_product_type" model="ir.actions.act_window">
+        <field name="name">Product Types</field>
+        <field name="res_model">ie.product.type</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No product types yet</p>
+            <p>Product types follow timeSSD's products: shirt, trousers … Each style names its product type.</p>
+        </field>
+    </record>
+</odoo>
