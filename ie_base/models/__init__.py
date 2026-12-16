@@ -12,4 +12,5 @@ from . import (
     mrp_workcenter,
     product,
     res_company,
+    mes_credit,
 )

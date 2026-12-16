@@ -47,6 +47,31 @@ class IeMethod(models.Model):
         for method in self:
             method.operation_count = Operation.search_count([("ie_method_id", "=", method.id)])
 
+    def write(self, vals):
+        res = super().write(vals)
+        if "family_id" in vals:
+            self._ie_flag_open_credits()
+        return res
+
+    def _ie_flag_open_credits(self):
+        """Make the methods' credits booked in open periods wait for enrichment again."""
+        if not self:
+            return
+        credits = (
+            self.env["mes.credit"]
+            .sudo()
+            .with_context(active_test=False)
+            .search(
+                [
+                    ("ie_period_id.state", "=", "open"),
+                    "|",
+                    ("ie_method_id", "in", self.ids),
+                    ("operation_id.ie_method_id", "in", self.ids),
+                ]
+            )
+        )
+        credits.filtered(lambda credit: not credit.ie_to_enrich).write({"ie_to_enrich": True})
+
     def _ie_sam_at(self, date):
         """The SAM version in force on a date: the latest one dated on or before it."""
         self.ensure_one()

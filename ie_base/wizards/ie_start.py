@@ -54,6 +54,7 @@ class IeStart(models.TransientModel):
             company.sudo().ie_start_date = self.start_date
         codes = self.env["base.time.parameter"]._ie_create_missing(company, company.ie_start_date)
         periods = self.env["ie.period"]._ie_ensure_periods(company)
+        self.env["mes.credit"]._ie_book_waiting()
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",

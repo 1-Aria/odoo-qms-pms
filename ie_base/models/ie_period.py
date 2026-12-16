@@ -34,6 +34,9 @@ class IePeriod(models.Model):
         default="shadow",
         readonly=True,
     )
+    closed_by = fields.Many2one(comodel_name="res.users", readonly=True)
+    closed_at = fields.Datetime(readonly=True)
+    close_message = fields.Text(readonly=True)
     company_id = fields.Many2one(
         comodel_name="res.company", required=True, readonly=True, index=True
     )
@@ -184,3 +187,69 @@ class IePeriod(models.Model):
                 [("company_id", "=", company.id), ("state", "=", "open")]
             )._ie_refresh_mode()
         self.env["ie.method"].sudo().search([])._ie_refresh_operation_times()
+        self.env["mes.credit"]._ie_book_waiting()
+
+    # ------------------------------------------------------------------
+    # The close (technical design §10)
+    # ------------------------------------------------------------------
+
+    def _ie_close_checks(self):
+        """The reasons the period cannot close yet. Later modules add theirs."""
+        self.ensure_one()
+        _ = self.env._
+        errors = []
+        if self.state != "open":
+            errors.append(_("The period is not open."))
+        if self.date_to >= self.company_id._ie_today():
+            errors.append(_("The period has not ended yet."))
+        earlier = self.sudo().search(
+            [
+                ("company_id", "=", self.company_id.id),
+                ("date_from", "<", self.date_from),
+                ("state", "!=", "closed"),
+            ],
+            order="date_from",
+        )
+        if earlier:
+            errors.append(
+                _("Earlier periods are not closed: %(periods)s.", periods=", ".join(earlier.mapped("name")))
+            )
+        return errors
+
+    def action_close(self):
+        self.ensure_one()
+        self.check_access("write")
+        errors = self._ie_close_checks()
+        if errors:
+            raise UserError("\n".join(errors))
+        self._ie_lock("update")
+        if self.state != "open":
+            raise UserError(self.env._("The period is not open."))
+        self.sudo().write({"state": "closing", "closed_by": self.env.uid, "close_message": False})
+        self.env.ref("ie_base.ir_cron_ie_close").sudo()._trigger()
+        return True
+
+    @api.model
+    def _ie_run_close(self):
+        """The close job: run each closing period's steps, then lock it; on an error reopen it."""
+        periods = self.sudo().search([("state", "=", "closing")], order="company_id, date_from")
+        for period in periods:
+            try:
+                with self.env.cr.savepoint():
+                    period._ie_close_steps()
+                    period.write(
+                        {
+                            "state": "closed",
+                            "closed_at": fields.Datetime.now(),
+                            "mode": self._ie_mode_on(period.date_from, period.company_id)
+                            or period.mode,
+                        }
+                    )
+            except Exception as error:
+                _logger.exception("IE: closing period %s of %s failed", period.name, period.company_id.name)
+                period.write({"state": "open", "close_message": str(error)})
+
+    def _ie_close_steps(self):
+        """What the close does before the period locks. Later modules add their steps."""
+        self.ensure_one()
+        self.env["mes.credit"]._ie_enrich(periods=self)

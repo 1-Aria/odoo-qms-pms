@@ -54,18 +54,23 @@ class IeSamVersion(models.Model):
         self._ie_check_open([vals.get("date_from") for vals in vals_list])
         versions = super().create(vals_list)
         versions.method_id._ie_refresh_operation_times()
+        versions.method_id._ie_flag_open_credits()
         return versions
 
     def write(self, vals):
         self._ie_check_open(self.mapped("date_from") + [vals.get("date_from")])
         methods = self.method_id
         res = super().write(vals)
-        (methods | self.method_id)._ie_refresh_operation_times()
+        methods |= self.method_id
+        methods._ie_refresh_operation_times()
+        methods._ie_flag_open_credits()
         return res
 
     def unlink(self):
         self._ie_check_open(self.mapped("date_from"))
         methods = self.method_id
         res = super().unlink()
-        methods.exists()._ie_refresh_operation_times()
+        methods = methods.exists()
+        methods._ie_refresh_operation_times()
+        methods._ie_flag_open_credits()
         return res

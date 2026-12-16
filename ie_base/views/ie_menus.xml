@@ -7,6 +7,26 @@
               web_icon="mrp,static/description/icon.png"
               sequence="147"/>
 
+    <menuitem id="menu_ie_credits"
+              name="Credits"
+              parent="menu_ie_root"
+              sequence="10"/>
+    <menuitem id="menu_ie_credit"
+              name="Credits"
+              parent="menu_ie_credits"
+              action="action_ie_credit"
+              sequence="10"/>
+    <menuitem id="menu_ie_credit_no_method"
+              name="Without Method"
+              parent="menu_ie_credits"
+              action="action_ie_credit_no_method"
+              sequence="20"/>
+    <menuitem id="menu_ie_credit_unbooked"
+              name="Unbooked"
+              parent="menu_ie_credits"
+              action="action_ie_credit_unbooked"
+              sequence="30"/>
+
     <menuitem id="menu_ie_period"
               name="Periods"
               parent="menu_ie_root"

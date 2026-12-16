@@ -43,4 +43,11 @@ class MrpRoutingWorkcenter(models.Model):
         res = super().write(vals)
         if "ie_method_id" in vals:
             self.ie_method_id._ie_refresh_operation_times()
+            credits = (
+                self.env["mes.credit"]
+                .sudo()
+                .with_context(active_test=False)
+                .search([("operation_id", "in", self.ids), ("ie_period_id.state", "=", "open")])
+            )
+            credits.filtered(lambda credit: not credit.ie_to_enrich).write({"ie_to_enrich": True})
         return res

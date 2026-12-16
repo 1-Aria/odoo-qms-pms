@@ -78,6 +78,23 @@ class IeBaseCommon(MesCaptureFlow):
             {"method_id": method.id, "date_from": date, "sam": sam, "reason": reason}
         )
 
+    def _close(self, period):
+        period.action_close()
+        self.env["ie.period"]._ie_run_close()
+        return period
+
+    def _close_through(self, *dates):
+        for date in dates:
+            self._close(self._period(date))
+
+    def _scan_credit(self, worker, operation, at, bundle=None):
+        bundle = bundle or self.bundle
+        self._send(self.terminal_1, self._event(worker, operation, at, bundle=bundle))
+        return self._credit(operation, bundle)
+
+    def _enrich(self):
+        return self.env["mes.credit"]._ie_enrich()
+
     def _parameter(self, code):
         return self.env["base.time.parameter"].search(
             [("code", "=", code), ("company_id", "=", self.company.id)]

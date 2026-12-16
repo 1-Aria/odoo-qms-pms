@@ -17,3 +17,4 @@ access_base_time_parameter_version_ie_manager,base.time.parameter.version ie man
 access_mrp_routing_workcenter_ie_user,mrp.routing.workcenter ie user,mrp.model_mrp_routing_workcenter,group_ie_user,1,0,0,0
 access_mrp_workcenter_ie_user,mrp.workcenter ie user,mrp.model_mrp_workcenter,group_ie_user,1,0,0,0
 access_mes_bundle_ie_user,mes.bundle ie user,mes_capture.model_mes_bundle,group_ie_user,1,0,0,0
+access_mes_credit_ie_user,mes.credit ie user,mes_capture.model_mes_credit,group_ie_user,1,0,0,0

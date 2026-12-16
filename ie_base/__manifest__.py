@@ -3,7 +3,7 @@
     "name": "IE Base",
     "summary": "Industrial engineering: master data and SAM, styles and lines, periods, parameters, "
     "credit booking and production runs",
-    "version": "18.0.1.0.1",
+    "version": "18.0.2.0.0",
     "author": "1-Aria",
     "website": "https://github.com/1-Aria/odoo-qms-pms",
     "license": "AGPL-3",
@@ -21,6 +21,7 @@
         "views/mrp_routing_workcenter_views.xml",
         "views/mrp_workcenter_views.xml",
         "views/product_views.xml",
+        "views/mes_credit_views.xml",
         "views/ie_menus.xml",
     ],
     "installable": True,
