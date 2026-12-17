@@ -8,6 +8,13 @@
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
 
+    <record id="ie_production_run_company_rule" model="ir.rule">
+        <field name="name">IE Production Run: multi-company</field>
+        <field name="model_id" ref="model_ie_production_run"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
     <!-- IE managers edit IE's parameters only. -->
     <record id="ie_parameter_rule_ie_manager" model="ir.rule">
         <field name="name">Time Parameter: IE managers, IE codes</field>

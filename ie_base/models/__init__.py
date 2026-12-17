@@ -13,4 +13,5 @@ from . import (
     product,
     res_company,
     mes_credit,
+    ie_production_run,
 )

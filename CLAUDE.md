@@ -209,7 +209,10 @@ decides the implementation, business and technical, with Peter's confirmation.
   2026-12-16. **`ie_base` step 1 done** 2026-12-16 (23 post-tests; UI checked as IE manager, engineer, IE user,
   payroll + IE manager; 18.0.1.0.1 adds the garment SAM to the variant form a template opens). **`mes_capture` step 2.1 done** 2026-12-16 (concurrency failures
   re-raised so syncs are retried; the unscanned job's 10-minute look-back; 100 post-tests with `ie_base`). **`ie_base` step 2 done** 2026-12-16 (booking, enrichment,
-  change hook, close; 118 post-tests with `mes_capture`; UI checked). Next: `ie_base` step 3 (runs).
+  change hook, close; 118 post-tests with `mes_capture`; UI checked). **`ie_base` step 3 done** 2026-12-17 (runs:
+  difficulty and familiarity, overrides; 130 post-tests with `mes_capture`; UI checked): Step 3.1 done 2026-12-17 (a run's style class fixed at creation,
+  TD-75 amended; style fields tracked; *IE Product Type*; 132 post-tests). **`ie_base` complete;** technical design §5
+  aligned with it 2026-12-17. Next: the `ie_time` module doc (settle TD-59, TD-60 there).
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 
@@ -474,8 +477,10 @@ the module doc named.
   real records, including ones made during UI checks — partners are shared across companies, so a
   test company of its own does not hide them. Clear or neutralise them in `setUpClass`; the test
   transaction rolls it back. (`l10n_vn_einvoice`, step 3)
-- Asserting on tracking takes two `self.env.cr.precommit.run()` calls: `create()` discards
-  tracking for the rest of the transaction, and messages post only at commit. (`qms_nonconformity`)
+- Asserting on tracking takes two `self.env.cr.precommit.run()` calls, one **before** the write and one after:
+  `create()` parks a "no tracking" marker for the record until precommit runs (`mail/models/mail_thread.py:335, 523-531`),
+  so a write before that tracks nothing; messages post only at the second run. A savepoint (as in `assertRaises`)
+  also runs precommit, which hides the need. (`qms_nonconformity`; `ie_base`, step 3.1)
 - A dependency or constraint trigger that no test exercises is decoration. Write the test
   that changes that field on an existing record. (`qms_catalog`, `qms_nonconformity`, `qms_determination`)
 - An access test needs a positive control — the same user succeeding at an ordinary write —

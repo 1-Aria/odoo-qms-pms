@@ -27,6 +27,12 @@
               action="action_ie_credit_unbooked"
               sequence="30"/>
 
+    <menuitem id="menu_ie_run"
+              name="Runs"
+              parent="menu_ie_root"
+              action="action_ie_production_run"
+              sequence="20"/>
+
     <menuitem id="menu_ie_period"
               name="Periods"
               parent="menu_ie_root"

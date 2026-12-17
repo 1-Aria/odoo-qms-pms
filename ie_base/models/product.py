@@ -13,11 +13,12 @@ class ProductTemplate(models.Model):
             ("R3", "R3 – hard construction or fabric"),
         ],
         string="Ramp Class",
-        help="The style's difficulty. Empty: the default class. A line that made the style "
-        "recently gets less ramp.",
+        tracking=True,
+        help="The style's difficulty, for runs that start from now on. Empty: the default class. A "
+        "line that made the style recently gets less ramp. To change a running run, override it.",
     )
     ie_product_type_id = fields.Many2one(
-        comodel_name="ie.product.type", string="Product Type", ondelete="restrict"
+        comodel_name="ie.product.type", string="IE Product Type", ondelete="restrict", tracking=True
     )
 
 

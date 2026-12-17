@@ -7,5 +7,6 @@ from . import (
     test_enrichment,
     test_master_data,
     test_periods,
+    test_runs,
     test_start,
 )

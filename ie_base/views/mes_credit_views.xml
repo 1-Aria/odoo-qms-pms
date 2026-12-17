@@ -23,6 +23,7 @@
                 <field name="ie_em_gross" sum="Total"/>
                 <field name="line_id" options="{'no_open': True}"/>
                 <field name="source" optional="hide"/>
+                <field name="ie_run_id" optional="show" options="{'no_open': True}"/>
                 <field name="ie_to_enrich" optional="hide"/>
             </list>
         </field>
@@ -61,6 +62,7 @@
                             <field name="ie_sam_version_id"/>
                             <field name="ie_sam"/>
                             <field name="ie_em_gross"/>
+                            <field name="ie_run_id"/>
                             <field name="ie_to_enrich"/>
                         </group>
                     </group>

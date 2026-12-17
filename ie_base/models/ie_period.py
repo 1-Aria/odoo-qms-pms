@@ -109,10 +109,15 @@ class IePeriod(models.Model):
     # ------------------------------------------------------------------
 
     @api.model
-    def _ie_closed_through(self, company):
-        """The last day of the company's last closing or closed period, else False."""
+    def _ie_closed_through(self, company, closed_only=False):
+        """The last day of the company's last closing or closed period, else False.
+
+        With closed_only, closed periods only: the run builder builds a closing period, since the close
+        runs it and the enrichment job never does while a period is closing.
+        """
+        states = ("closed",) if closed_only else ("closing", "closed")
         last = self.sudo().search(
-            [("company_id", "=", company.id), ("state", "in", ("closing", "closed"))],
+            [("company_id", "=", company.id), ("state", "in", states)],
             order="date_to desc",
             limit=1,
         )

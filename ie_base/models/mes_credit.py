@@ -38,6 +38,14 @@ class MesCredit(models.Model):
     )
     ie_sam = fields.Float(string="SAM", digits=(16, 4), readonly=True)
     ie_em_gross = fields.Float(string="Earned Minutes", digits=(16, 4), readonly=True)
+    ie_run_id = fields.Many2one(
+        comodel_name="ie.production.run",
+        string="Run",
+        readonly=True,
+        copy=False,
+        index="btree_not_null",
+        ondelete="set null",
+    )
     ie_late = fields.Boolean(
         string="Late", compute="_compute_ie_late", search="_search_ie_late",
         help="Booked in a later period than its credit date.",
@@ -155,8 +163,14 @@ class MesCredit(models.Model):
                 return Credit.browse()
             domain.append(("company_id", "in", companies.ids))
         credits = Credit.search(domain)
+        rebuild = {}
         for credit in credits:
             period = credit.ie_period_id
+            if period and credit.line_id:
+                # From the credit's date, or the start of the run it left (re-dated or archived).
+                start = min(d for d in (credit.credit_date, credit.ie_run_id.date_start) if d)
+                line = credit.line_id
+                rebuild[line] = min(rebuild.get(line, start), start)
             vals = {"ie_to_enrich": False}
             if period and (period.state == "open" or period in allowed):
                 method = credit.operation_id.ie_method_id
@@ -171,4 +185,7 @@ class MesCredit(models.Model):
                     }
                 )
             credit.write(vals)
+        Run = self.env["ie.production.run"]
+        for line, start in rebuild.items():
+            Run._ie_rebuild(line, start)
         return credits

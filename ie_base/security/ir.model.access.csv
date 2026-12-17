@@ -18,3 +18,6 @@ access_mrp_routing_workcenter_ie_user,mrp.routing.workcenter ie user,mrp.model_m
 access_mrp_workcenter_ie_user,mrp.workcenter ie user,mrp.model_mrp_workcenter,group_ie_user,1,0,0,0
 access_mes_bundle_ie_user,mes.bundle ie user,mes_capture.model_mes_bundle,group_ie_user,1,0,0,0
 access_mes_credit_ie_user,mes.credit ie user,mes_capture.model_mes_credit,group_ie_user,1,0,0,0
+access_ie_production_run_user,ie.production.run user,model_ie_production_run,group_ie_user,1,0,0,0
+access_ie_production_run_day_user,ie.production.run.day user,model_ie_production_run_day,group_ie_user,1,0,0,0
+access_ie_production_run_override_engineer,ie.production.run.override engineer,model_ie_production_run_override,group_ie_engineer,1,1,1,1

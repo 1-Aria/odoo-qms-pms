@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_production_run_override_view_form" model="ir.ui.view">
+        <field name="name">ie.production.run.override.form</field>
+        <field name="model">ie.production.run.override</field>
+        <field name="arch" type="xml">
+            <form string="Override Ramp">
+                <group>
+                    <field name="run_id" options="{'no_open': True}" force_save="1"/>
+                    <field name="ramp_class"/>
+                    <field name="reason" placeholder="e.g. difficult fabric this time; the line's first garment of a new kind"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Override" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
