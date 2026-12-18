@@ -20,10 +20,10 @@ class TestGrants(IeTimeCommon):
         return self._as(user)["ie.offstandard"].browse(grants.ids)
 
     def test_codes_seeded(self):
+        # caps are left to the IE, so they are not asserted: the instance's codes may carry some
         codes = self.env["ie.offstandard.code"].search([])
         for code in ("OS-01", "OS-02", "OS-03", "OS-04", "OS-06", "OS-07", "OS-08", "OS-09", "OS-10"):
             self.assertIn(code, codes.mapped("code"))
-            self.assertFalse(self._code(code).max_minutes)
         self.assertNotIn("OS-05", codes.mapped("code"))
 
     def test_grant_records(self):

@@ -7,3 +7,7 @@ After each attendance import, an IE manager sets the period's *Attendance Comple
 period's last day when payroll closes attendance, and close the IE period only after that: attendance
 corrected after the IE close never reaches the closed period. A period closes only when attendance is complete
 through its last day and no grant request in it is waiting.
+
+Worker-days are rebuilt every night, up to yesterday, and at once when *Attendance Complete Through* changes or
+an IE manager clicks *Recompute Period*. The filter *Grants above Paid Minutes* lists days whose approved grants
+exceed the paid minutes once attendance is in.

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo noupdate="1">
+    <!-- TD-76: a full rebuild of the open periods, one worker at a time, at 02:00 local (19:00 UTC). Nightly to start with;
+         every hour once the simulation shows it is quick enough. -->
+    <record id="ir_cron_ie_worker_days" model="ir.cron">
+        <field name="name">IE: rebuild worker-days</field>
+        <field name="model_id" ref="model_ie_worker_day"/>
+        <field name="state">code</field>
+        <field name="code">model._ie_rebuild(isolate=True, commit=True)</field>
+        <field name="user_id" ref="base.user_root"/>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="nextcall" eval="DateTime.now().strftime('%Y-%m-%d 19:00:00')"/>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

@@ -22,6 +22,11 @@
               action="action_ie_offstandard_grant"
               groups="ie_base.group_ie_line_leader"
               sequence="20"/>
+    <menuitem id="menu_ie_worker_day"
+              name="Worker-Days"
+              parent="menu_ie_time"
+              action="action_ie_worker_day"
+              sequence="30"/>
     <menuitem id="menu_ie_offstandard_code"
               name="Off-Standard Codes"
               parent="ie_base.menu_ie_configuration"

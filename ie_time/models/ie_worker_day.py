@@ -1,0 +1,364 @@
+# License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
+
+import datetime
+import logging
+from collections import defaultdict
+
+from odoo import api, fields, models
+from odoo.tools import float_compare
+
+_logger = logging.getLogger(__name__)
+
+ONE_DAY = datetime.timedelta(days=1)
+DAY_FLOATS = (
+    "paid_minutes",
+    "os_minutes",
+    "nam",
+    "em_production",
+    "em_gross",
+    "qty",
+    "bundle_minutes",
+    "idle_minutes",
+)
+
+
+def _differs(a, b):
+    return float_compare(a or 0.0, b or 0.0, precision_digits=4) != 0
+
+
+class IeWorkerDay(models.Model):
+    _name = "ie.worker.day"
+    _description = "Worker-Day"
+    _order = "date desc, employee_id"
+    _check_company_auto = True
+
+    employee_id = fields.Many2one(
+        comodel_name="hr.employee", string="Worker", required=True, index=True, readonly=True
+    )
+    date = fields.Date(required=True, index=True, readonly=True)
+    period_id = fields.Many2one(
+        comodel_name="ie.period", string="IE Period", required=True, index=True, readonly=True
+    )
+    company_id = fields.Many2one(
+        comodel_name="res.company", required=True, index=True, readonly=True
+    )
+    line_id = fields.Many2one(comodel_name="mrp.workcenter", string="Line", readonly=True)
+    provisional = fields.Boolean(
+        readonly=True, help="Attendance is not complete for this date: paid minutes are the calendar's."
+    )
+    paid_minutes = fields.Float(string="Paid", digits=(16, 4), readonly=True)
+    os_minutes = fields.Float(string="Off-Standard", digits=(16, 4), readonly=True)
+    os_over_paid = fields.Boolean(
+        string="Grants above Paid Minutes",
+        readonly=True,
+        help="The day's approved grants exceed its paid minutes: the approver should correct them.",
+    )
+    nam = fields.Float(string="NAM", digits=(16, 4), readonly=True, help="Net available minutes.")
+    em_production = fields.Float(string="Production EM", digits=(16, 4), readonly=True)
+    em_gross = fields.Float(string="Earned (Gross)", digits=(16, 4), readonly=True)
+    qty = fields.Float(string="Pieces", digits=(16, 4), readonly=True)
+    bundle_minutes = fields.Float(string="Bundle Minutes", digits=(16, 4), readonly=True)
+    idle_minutes = fields.Float(string="Idle", digits=(16, 4), readonly=True)
+    os_line_ids = fields.One2many(
+        comodel_name="ie.worker.day.os", inverse_name="day_id", string="Off-Standard by Code", readonly=True
+    )
+    family_line_ids = fields.One2many(
+        comodel_name="ie.worker.day.family", inverse_name="day_id", string="Families", readonly=True
+    )
+
+    _sql_constraints = [
+        ("employee_date_unique", "UNIQUE (employee_id, date)", "A worker has one worker-day per date."),
+    ]
+
+    @api.depends("employee_id", "date")
+    def _compute_display_name(self):
+        for day in self:
+            day.display_name = f"{day.employee_id.name} · {day.date}" if day.date else day.employee_id.name
+
+    # ------------------------------------------------------------------
+    # The rebuild (D8, TD-76)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _ie_rebuild(self, periods=None, isolate=False, commit=False):
+        """Rebuild bundle minutes and worker-days of the given periods, else of every open period.
+
+        isolate: each worker in its own savepoint; a failure is logged and the next run redoes it.
+        Without it (the close, tests), a failure raises. commit: commit and report progress after
+        each worker; only the scheduled job passes it.
+        """
+        Period = self.env["ie.period"].sudo()
+        if periods is None:
+            companies = self.env["res.company"].sudo().search([("ie_start_date", "!=", False)])
+            periods = Period.search([("company_id", "in", companies.ids), ("state", "=", "open")])
+        periods = periods.sudo()
+        jobs = []
+        for company in periods.company_id:
+            company_periods = periods.filtered(lambda period: period.company_id == company)
+            for employee in self._ie_workers(company_periods):
+                jobs.append((employee, company_periods))
+        Cron = self.env["ir.cron"]
+        done = 0
+        for employee, company_periods in jobs:
+            if isolate:
+                try:
+                    with self.env.cr.savepoint():
+                        self._ie_rebuild_worker(employee, company_periods)
+                except Exception:
+                    _logger.warning(
+                        "IE: rebuilding worker-days of %s failed; the next run redoes it",
+                        employee.name,
+                        exc_info=True,
+                    )
+            else:
+                self._ie_rebuild_worker(employee, company_periods)
+            done += 1
+            if commit:
+                Cron._notify_progress(done=done, remaining=len(jobs) - done)
+                self.env.cr.commit()
+        return done
+
+    @api.model
+    def _ie_workers(self, periods):
+        """Workers with credits booked in the periods, or with worker-days in them."""
+        credits = self.env["mes.credit"].sudo().search([("ie_period_id", "in", periods.ids)])
+        days = self.sudo().search([("period_id", "in", periods.ids)])
+        return (credits.employee_id | days.employee_id).sorted("id")
+
+    @api.model
+    def _ie_rebuild_worker(self, employee, periods):
+        """One worker's bundle minutes, then their days in each period, writing only differences."""
+        employee = employee.sudo()
+        periods = periods.sudo().sorted("date_from")
+        self.env["mes.credit"]._ie_bundle_minutes(employee, periods)
+        company = periods[:1].company_id
+        yesterday = company._ie_today() - ONE_DAY
+        first = periods[0].date_from
+        last = min(periods[-1].date_to, yesterday)
+        attendance = (
+            employee._attendance_days(first, last)[employee.id] if first <= last else {}
+        )
+        for period in periods:
+            self._ie_rebuild_period(employee, period, attendance, yesterday)
+
+    @api.model
+    def _ie_rebuild_period(self, employee, period, attendance, yesterday):
+        Day = self.sudo()
+        Credit = self.env["mes.credit"].sudo()
+        existing = {day.date: day for day in Day.search([("employee_id", "=", employee.id), ("period_id", "=", period.id)])}
+        in_scope = bool(
+            Credit.search_count(
+                [
+                    ("employee_id", "=", employee.id),
+                    ("ie_period_id", "=", period.id),
+                    ("ie_method_id", "!=", False),
+                ],
+                limit=1,
+            )
+        )
+        last = min(period.date_to, yesterday)
+        if not in_scope or last < period.date_from:
+            Day.browse([day.id for day in existing.values()]).unlink()
+            return
+        first = period.date_from
+
+        # Approved grants (only approved grants count, D3)
+        os_by_day = defaultdict(lambda: defaultdict(float))
+        for grant in self.env["ie.offstandard"].sudo().search(
+            [
+                ("employee_id", "=", employee.id),
+                ("state", "=", "approved"),
+                ("date", ">=", first),
+                ("date", "<=", last),
+            ]
+        ):
+            os_by_day[grant.date][grant.code_id] += grant.minutes
+
+        # Earned minutes on the booking date; bundle minutes on the credit date (D5)
+        earned = Credit.search(
+            [
+                ("employee_id", "=", employee.id),
+                ("ie_method_id", "!=", False),
+                ("ie_date", ">=", first),
+                ("ie_date", "<=", last),
+            ]
+        )
+        timed = Credit.search(
+            [
+                ("employee_id", "=", employee.id),
+                ("credit_date", ">=", first),
+                ("credit_date", "<=", last),
+                ("ie_bundle_minutes", "!=", 0),
+            ]
+        )
+        em_by_day = defaultdict(float)
+        qty_by_day = defaultdict(float)
+        line_em = defaultdict(lambda: defaultdict(float))
+        fam = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0.0]))  # date -> family -> em, qty, bm
+        for credit in earned:
+            em_by_day[credit.ie_date] += credit.ie_em_gross
+            qty_by_day[credit.ie_date] += credit.qty
+            if credit.line_id:
+                line_em[credit.ie_date][credit.line_id] += credit.ie_em_gross
+            fam[credit.ie_date][credit.ie_family_id][0] += credit.ie_em_gross
+            fam[credit.ie_date][credit.ie_family_id][1] += credit.qty
+        bm_by_day = defaultdict(float)
+        for credit in timed:
+            bm_by_day[credit.credit_date] += credit.ie_bundle_minutes
+            if credit.ie_family_id:
+                fam[credit.credit_date][credit.ie_family_id][2] += credit.ie_bundle_minutes
+
+        # The line of each day with credits: the most earned minutes (D5, spec §7.2)
+        day_lines = {
+            date: max(lines.items(), key=lambda item: (item[1], -item[0].id))[0]
+            for date, lines in line_em.items()
+        }
+
+        def line_of(date):
+            if date in day_lines:
+                return day_lines[date]
+            if not day_lines:
+                return self.env["mrp.workcenter"]
+            nearest = min(day_lines, key=lambda other: (abs((other - date).days), other))
+            return day_lines[nearest]
+
+        through = period.attendance_through
+        dates = set(os_by_day) | set(em_by_day) | set(bm_by_day)
+        dates |= {
+            date
+            for date, figures in attendance.items()
+            if first <= date <= last
+            and (figures["normal_hours"] + figures["overtime_hours"] if through and date <= through else figures["expected_hours"])
+        }
+        dates = {date for date in dates if first <= date <= last}
+
+        for date in sorted(dates):
+            final = bool(through and date <= through)
+            figures = attendance.get(date)
+            if not figures:
+                paid = 0.0
+            elif final:
+                paid = (figures["normal_hours"] + figures["overtime_hours"]) * 60
+            else:
+                paid = figures["expected_hours"] * 60
+            codes = os_by_day.get(date, {})
+            os_minutes = sum(codes.values())
+            nam = max(0.0, paid - os_minutes)
+            em_gross = em_by_day.get(date, 0.0)
+            bundle = bm_by_day.get(date, 0.0)
+            families = fam.get(date, {})
+            total_bm = sum(values[2] for values in families.values())
+            total_em = sum(values[0] for values in families.values())
+            family_values = {}
+            for family, (fam_em, fam_qty, fam_bm) in families.items():
+                if not family:
+                    continue
+                if total_bm:
+                    share = nam * fam_bm / total_bm
+                elif total_em:
+                    share = nam * fam_em / total_em
+                else:
+                    share = 0.0
+                family_values[family.id] = (fam_em, fam_qty, fam_bm, share)
+            vals = {
+                "employee_id": employee.id,
+                "date": date,
+                "period_id": period.id,
+                "company_id": period.company_id.id,
+                "line_id": line_of(date).id,
+                "provisional": not final,
+                "paid_minutes": paid,
+                "os_minutes": os_minutes,
+                "os_over_paid": float_compare(os_minutes, paid, precision_digits=4) > 0,
+                "nam": nam,
+                "em_production": em_gross,
+                "em_gross": em_gross,
+                "qty": qty_by_day.get(date, 0.0),
+                "bundle_minutes": bundle,
+                "idle_minutes": max(0.0, paid - os_minutes - bundle),
+            }
+            os_values = {code.id: minutes for code, minutes in codes.items()}
+            self._ie_write_day(existing.pop(date, Day), vals, os_values, family_values)
+        if existing:
+            Day.browse([day.id for day in existing.values()]).unlink()
+
+    @api.model
+    def _ie_write_day(self, day, vals, os_values, family_values):
+        """Create the day, or write only what differs from it, its lines included."""
+        Os = self.env["ie.worker.day.os"].sudo()
+        Family = self.env["ie.worker.day.family"].sudo()
+        os_commands = [
+            {"code_id": code_id, "minutes": minutes} for code_id, minutes in sorted(os_values.items())
+        ]
+        family_commands = [
+            {"family_id": family_id, "em_gross": em, "qty": qty, "bundle_minutes": bm, "nam_share": share}
+            for family_id, (em, qty, bm, share) in sorted(family_values.items())
+        ]
+        if not day:
+            day = self.sudo().create(vals)
+            if os_commands:
+                Os.create([dict(line, day_id=day.id) for line in os_commands])
+            if family_commands:
+                Family.create([dict(line, day_id=day.id) for line in family_commands])
+            return day
+        changed = {}
+        for key, value in vals.items():
+            current = day[key]
+            if key in DAY_FLOATS:
+                if _differs(current, value):
+                    changed[key] = value
+            elif hasattr(current, "id"):
+                if current.id != (value or False) and (current.id or value):
+                    changed[key] = value
+            elif current != value:
+                changed[key] = value
+        if changed:
+            day.write(changed)
+        current_os = {line.code_id.id: line.minutes for line in day.os_line_ids}
+        if current_os.keys() != os_values.keys() or any(
+            _differs(current_os[key], os_values[key]) for key in os_values
+        ):
+            day.os_line_ids.unlink()
+            if os_commands:
+                Os.create([dict(line, day_id=day.id) for line in os_commands])
+        current_family = {
+            line.family_id.id: (line.em_gross, line.qty, line.bundle_minutes, line.nam_share)
+            for line in day.family_line_ids
+        }
+        if current_family.keys() != family_values.keys() or any(
+            any(_differs(a, b) for a, b in zip(current_family[key], family_values[key]))
+            for key in family_values
+        ):
+            day.family_line_ids.unlink()
+            if family_commands:
+                Family.create([dict(line, day_id=day.id) for line in family_commands])
+        return day
+
+
+class IeWorkerDayOs(models.Model):
+    _name = "ie.worker.day.os"
+    _description = "Worker-Day Off-Standard Line"
+    _order = "day_id, code_id"
+
+    day_id = fields.Many2one(
+        comodel_name="ie.worker.day", required=True, index=True, ondelete="cascade", readonly=True
+    )
+    code_id = fields.Many2one(comodel_name="ie.offstandard.code", string="Code", readonly=True)
+    minutes = fields.Float(digits=(16, 4), readonly=True)
+
+
+class IeWorkerDayFamily(models.Model):
+    _name = "ie.worker.day.family"
+    _description = "Worker-Day Family Line"
+    _order = "day_id, family_id"
+
+    day_id = fields.Many2one(
+        comodel_name="ie.worker.day", required=True, index=True, ondelete="cascade", readonly=True
+    )
+    family_id = fields.Many2one(comodel_name="ie.family", string="Family", readonly=True)
+    em_gross = fields.Float(string="Earned (Gross)", digits=(16, 4), readonly=True)
+    qty = fields.Float(string="Pieces", digits=(16, 4), readonly=True)
+    bundle_minutes = fields.Float(digits=(16, 4), readonly=True)
+    nam_share = fields.Float(
+        string="NAM Share", digits=(16, 4), readonly=True, help="The day's NAM shared by bundle minutes."
+    )

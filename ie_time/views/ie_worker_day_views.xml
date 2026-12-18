@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_worker_day_view_list" model="ir.ui.view">
+        <field name="name">ie.worker.day.list</field>
+        <field name="model">ie.worker.day</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" decoration-muted="provisional">
+                <field name="date"/>
+                <field name="employee_id"/>
+                <field name="line_id" options="{'no_open': True}"/>
+                <field name="provisional" optional="show"/>
+                <field name="paid_minutes" sum="Total"/>
+                <field name="os_minutes" sum="Total"/>
+                <field name="nam" sum="Total"/>
+                <field name="em_gross" sum="Total"/>
+                <field name="qty" sum="Total" optional="show"/>
+                <field name="bundle_minutes" sum="Total" optional="show"/>
+                <field name="idle_minutes" sum="Total" optional="show"/>
+                <field name="os_over_paid" optional="hide"/>
+                <field name="period_id" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_worker_day_view_form" model="ir.ui.view">
+        <field name="name">ie.worker.day.form</field>
+        <field name="model">ie.worker.day</field>
+        <field name="arch" type="xml">
+            <form string="Worker-Day" create="0" edit="0" delete="0">
+                <sheet>
+                    <div class="alert alert-warning" role="alert" invisible="not os_over_paid">
+                        The approved grants exceed the paid minutes of this day.
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="employee_id" options="{'no_open': True}"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="date"/>
+                            <field name="line_id" options="{'no_open': True}"/>
+                            <field name="period_id"/>
+                            <field name="provisional"/>
+                            <field name="os_over_paid" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="paid_minutes"/>
+                            <field name="os_minutes"/>
+                            <field name="nam"/>
+                            <field name="em_gross"/>
+                            <field name="qty"/>
+                            <field name="bundle_minutes"/>
+                            <field name="idle_minutes"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Families" name="families">
+                            <field name="family_line_ids">
+                                <list>
+                                    <field name="family_id"/>
+                                    <field name="em_gross" sum="Total"/>
+                                    <field name="qty" sum="Total"/>
+                                    <field name="bundle_minutes" sum="Total"/>
+                                    <field name="nam_share" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Off-Standard" name="offstandard">
+                            <field name="os_line_ids">
+                                <list>
+                                    <field name="code_id"/>
+                                    <field name="minutes" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ie_worker_day_view_search" model="ir.ui.view">
+        <field name="name">ie.worker.day.search</field>
+        <field name="model">ie.worker.day</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="line_id"/>
+                <field name="period_id"/>
+                <filter name="provisional" string="Provisional" domain="[('provisional', '=', True)]"/>
+                <filter name="final" string="Final" domain="[('provisional', '=', False)]"/>
+                <separator/>
+                <filter name="over_paid" string="Grants above Paid Minutes" domain="[('os_over_paid', '=', True)]"/>
+                <separator/>
+                <filter name="filter_date" string="Date" date="date"/>
+                <group>
+                    <filter name="group_employee" string="Worker" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_line" string="Line" context="{'group_by': 'line_id'}"/>
+                    <filter name="group_date" string="Date" context="{'group_by': 'date'}"/>
+                    <filter name="group_period" string="Period" context="{'group_by': 'period_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ie_worker_day_view_pivot" model="ir.ui.view">
+        <field name="name">ie.worker.day.pivot</field>
+        <field name="model">ie.worker.day</field>
+        <field name="arch" type="xml">
+            <pivot string="Worker-Days">
+                <field name="line_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="paid_minutes" type="measure"/>
+                <field name="os_minutes" type="measure"/>
+                <field name="em_gross" type="measure"/>
+                <field name="idle_minutes" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_ie_worker_day" model="ir.actions.act_window">
+        <field name="name">Worker-Days</field>
+        <field name="res_model">ie.worker.day</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No worker-days yet</p>
+            <p>Worker-days are rebuilt every night for the open periods, up to yesterday, for every worker with a credit in the period.</p>
+        </field>
+    </record>
+</odoo>

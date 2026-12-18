@@ -12,6 +12,18 @@
         </field>
     </record>
 
+    <record id="ie_period_view_form_recompute" model="ir.ui.view">
+        <field name="name">ie.period.form.recompute</field>
+        <field name="model">ie.period</field>
+        <field name="inherit_id" ref="ie_base.ie_period_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_close']" position="after">
+                <button name="action_ie_recompute" type="object" string="Recompute Period"
+                        groups="ie_base.group_ie_manager" invisible="state != 'open'"/>
+            </xpath>
+        </field>
+    </record>
+
     <record id="ie_period_view_list_time" model="ir.ui.view">
         <field name="name">ie.period.list.time</field>
         <field name="model">ie.period</field>

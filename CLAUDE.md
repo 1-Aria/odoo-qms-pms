@@ -227,7 +227,11 @@ decides the implementation, business and technical, with Peter's confirmation.
   *Grant Approver* (its own group, production management) approves or refuses; only approved grants count and they
   are locked; approval refused beyond the day's paid minutes or a code's cap; waiting requests block the close; the
   leader limit is gone. Spec, rationale, function map, cases (69; calculator 48), TD and the `ie_time` doc (step
-  1.1; `ie_base` step 3.2 drops `ie.leader_grant_limit`) updated the same day. Next: step 1.1 code, then step 2.
+  1.1; `ie_base` step 3.2 drops `ie.leader_grant_limit`) updated the same day. **`ie_time` step 1.1 and `ie_base`
+  step 3.2 done** 2026-12-18 (149 post-tests; UI checked). **`ie_time` step 2 code delivered** 2026-12-18 (bundle
+  minutes, worker-days, the nightly rebuild with isolation and commits only from the scheduled job, the close
+  strict: a failed worker reopens the period; 23 new tests). **`ie_time` step 2 done** 2026-12-18 (172 post-tests with
+  `mes_capture` and `ie_base`; UI checked). Next: `ie_time` step 3 (metrics), then the simulation script (V5).
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 
@@ -567,6 +571,10 @@ the module doc named.
   (`mes_capture`, step 1)
 - A work centre created for another company in a test takes the current company's calendar, and the create is
   refused (*Incompatible companies*): pass that company's `resource_calendar_id`. (`mes_capture`, step 1)
+- Approving overtime in a test (`validated_overtime_hours`) under *by manager* validation must come after all of the
+  worker's attendances are created: creating one makes Odoo recompute the validated overtime of the worker's
+  attendances still awaiting approval back to their full overtime (`odoo/addons/hr_attendance/models/hr_attendance.py:498-510`).
+  (`ie_time`, step 2)
 - A field that a constraint or check requires must be on a form the user can reach. Tests that set it in
   code pass regardless: `l10n_vn_payroll` required `trial_date_end` for a probation clause from step 2,
   no view on the instance showed it, and a clause could not be saved from the form until step 12.1. A UI
