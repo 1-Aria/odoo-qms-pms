@@ -233,7 +233,13 @@ decides the implementation, business and technical, with Peter's confirmation.
   strict: a failed worker reopens the period; 23 new tests). **`ie_time` step 2 done** 2026-12-18 (172 post-tests with
   `mes_capture` and `ie_base`; UI checked). **`ie_time` step 3 code delivered** 2026-12-18 (`em_net`, ratios as
   ratios of sums, pace, the grant's worker-day and line, *Reporting* screens; 7 tests). **`ie_time` step 3 done**
-  2026-12-18 (179 post-tests; UI checked): **`ie_time` complete.** Next: the simulation script outside `addons/` (V5).
+  2026-12-18 (179 post-tests; UI checked): **`ie_time` complete.** **The order of work from here is
+  `docs/Roadmap — Path to Shadow Mode v0.1.md`** (Peter, 2026-12-18; replaces the 2026-12-14 order): nothing reaches
+  production or a real line until every workstream is ready, documented and approved; the v1 modules, the pipeline,
+  data seeding and MES checks on test hardware run in parallel; extended functions (boards, bonus-return analysis,
+  shop-floor screens) follow the v1 modules; the simulation is the stability gate; go-live (shadow mode) comes last.
+  **`ie_quality` module doc written** 2026-12-18 (`docs/modules/ie_quality.md`: step 0 = `ie_time` step 4 extension
+  points, then defects, repairs, quality figures; points P1–P4 for Peter); awaiting review.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

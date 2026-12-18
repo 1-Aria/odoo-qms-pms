@@ -192,14 +192,15 @@ NAM  = max(0, A − OS)        the time the worker is accountable for output
 ### 5.1 Formula
 ```
 EM_g  = Σ credits (bundle quantity × SAM in force on the credit's date)
-DD    = Σ defective quantity × SAM of the credit × k_def        booked on the detection date
+DD    = Σ attributed quantity × SAM of the credit × k_def       booked on the day the inspection's result became final
+         to the worker who currently holds the credit
 EM_n  = EM_g − DD
-Repair credit to the repairer = repaired quantity × the defect's SAM, when re-inspection passes
+Repair credit to the repairer = repaired quantity × the attribution's SAM, when re-inspection passes
 ```
 
 ### 5.2 Worked numbers: Worker A's day (continued)
 - 14 side-seam bundles of 20 pieces = 280 pieces → **EM_g = 336.0**.
-- QC finds 3 defective pieces from A's side seam of *yesterday* → **DD = 3.6**, booked today.
+- QC's inline inspection finds 3 defective pieces from A's side seam of *yesterday*. On the failed inspection line, QC scans the bundle's coupon and attributes the 3 pieces to side seam, responsibility *operator*. The supervisor approves the inspection today → **DD = 3.6**, booked today.
 - **EM_n = 332.4.**
 - Worker B repairs those 3 pieces and the repair passes → B gets a **repair credit of 3.6**. Had A repaired them, A's deduction and credit would cancel.
 
@@ -210,7 +211,13 @@ Repair credit to the repairer = repaired quantity × the defect's SAM, when re-i
   - Repairing your own defect nets to zero, and your time is your own.
   - Repairing someone else's earns you the pieces.
   - This matches "only QC-passed output counts", a common practice in Vietnamese factories, and needs no off-standard time for repair.
-- **Booked on the detection date.** Closed months are never reopened. A defect found next month reduces next month.
+- **Defects are attributions on QC's inspections (DEC-42).**
+  - **One entry.** QC already records each defect's code and failed quantity in its QMS inspections, for the quality report. A separate IE record would make QC key the same defect twice, and the two counts would drift apart. QC adds what only IE needs, which bundle operation and whose responsibility, on the inspection line it is already filling in.
+  - **QC's record, QC's rules.** Attributions follow the inspection: QC's rights, its procedure, its lock when confirmed, its reset to correct. IE only reads them.
+  - **Final results only.** A failed inspection waits for supervisor approval; until then its deductions count nothing, so a disputed result never reaches pay.
+  - **Attribution is optional.** A defect nobody can trace to a bundle stays QC data. Guessing a worker would be unfair; leaving it out costs no one.
+- **The worker follows the credit (DEC-42).** A supervisor moves a credit to correct who did the work, so the defect goes with it. Earned minutes and the deduction stay together: moving a credit to shed a defect sheds its earned minutes too. Like every figure, it follows while the month is open and freezes at the close.
+- **Booked on the day the result became final.** Closed months are never reopened. A defect found next month reduces next month, and an inspection booked in a closed month can no longer be reset or cancelled.
 - **SAM versions per method.** A credit uses the version in force on the day the work was done, also when it arrives after its month closed. A change applies to open months only, and no version is dated in a closed month.
   - **Allowed reasons:** a method or specification change, or a proven standard error.
   - **Not a reason:** "the target cannot be reached". It is the change pay can most easily erode.
@@ -224,11 +231,15 @@ Repair credit to the repairer = repaired quantity × the defect's SAM, when re-i
   - The design review's summary had dropped all of these without a decision. Without the machine type, nothing would tie a family to a machine, and the grade could stop reflecting machine range.
 
 ### 5.4 Edge checks
-- **More defects than the bundle:** a record that would take a bundle operation's defects above its quantity is rejected.
-- **Material or cutting defects:** responsibility is not the operator's, so there is no deduction.
-- **An untraceable final-audit defect** goes to the line, with no worker deduction.
+- **More pieces than possible:** an attribution that would take a line above its failed quantity, or a bundle operation above the bundle's quantity, is rejected.
+- **Material or cutting defects:** responsibility is not the operator's, so there is no deduction; the line's defect rate still counts them.
+- **An untraceable final-audit defect** has no attribution: it stays in QMS's quality report and enters no IE figure.
+- **An operation nobody holds a credit for:** the attribution goes to the line. If a supervisor later credits the operation by hand, its worker takes the deduction at the next rebuild.
+- **A credit moved after the defect was found:** the deduction moves to the new holder.
+- **An inspection waiting for approval** counts nothing yet; once approved, its deductions are booked on that day.
+- **Correcting an attribution:** QC resets the inspection, corrects and confirms it again; the figures follow. In a closed month the reset is refused.
 - **Automatic-machine work** (buttonholes) is deducted the same way: quality applies to all work.
-- **A failed repair** earns nothing and is counted against the repairer as a diagnostic. The defect stays open for another try.
+- **A failed repair** earns nothing and is counted against the repairer as a diagnostic. The pieces stay open for another try.
 
 ---
 
@@ -567,6 +578,7 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Scanning starts late or finishes early | Pace and idle time move. Bonus unchanged. Skill: time moves between families on mixed days, never in total. |
 | Not scanning finishes | Idle time hidden, pace lower. Bonus and skill unchanged on single-family days. |
 | Scanning a coupon for work not done | Someone else's scan conflicts, which puts it on the review list. Defects found later fall on the scanner. |
+| Moving a credit to shed a defect | The defect moves with the credit, and so do its earned minutes. Nothing is gained. |
 | Not scanning work done | No credit for it. The worker loses. |
 | Asking leaders for generous grants | Leaders only request. Production management approves, within paid minutes and the codes' caps, and the audit shows requests and approvals by person. |
 | Holding work back for a better day | Pointless: the month is computed as a whole. |
@@ -593,6 +605,8 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | The full class on every return after 90 days (v1.1 until 2026-12-15) | Overstated the ramp for styles a line makes several times a year: a line relearns faster than it learns |
 | Entering the lines' earlier runs by hand at the start | Work for the IE whose effect fades within weeks; the 90-day start window and overrides cover it |
 | Exceptions that block the close | Bad data would hold up everyone's pay |
+| IE's own defect records, entered by QC (v1.1 until 2026-12-18) | QC would key each defect twice, in its inspection and in IE, and the two counts would drift apart |
+| Attribution fixed at entry (v1.1 until 2026-12-18) | A credit corrected by a supervisor would leave its defect with the wrong worker |
 | Leeway factors by level and caps by grade | One factor and one cap do the job, and are easier to explain |
 | A team or line scheme | Simpler capture, but no individual skill data; kept as a later option (OPEN-10) |
 
@@ -620,4 +634,5 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | 1.1 | 2026-12-12 | Master data restored (spec DEC-38): why each family sits on one machine type, the skill-evaluated default, product types and sections (§2.1, §5.3, §7.3, §14). |
 | 1.1 | 2026-12-15 | Spec DEC-13 amended, DEC-40, DEC-41: the ramp as difficulty and familiarity, with the relearning reason, the worth of the ramp per run, the start window and late credits (§1, §9.1–9.4); late scans and SAM by the day the work was done (§3.4, §5.3); product type no longer tied to R3 (§5.3, §14); the start date and months without gaps (§10.2); alternatives and the watch list updated (§14, §15). Figures checked by script. |
 | 1.1 | 2026-12-18 | Spec DEC-31 revised (Peter): grants requested by line leaders and approved by production management, only approved grants counting, the paid-minutes check and caps per code instead of limits by role; waiting requests hold up the close (DEC-33). Symbols, §1, §3.2, §3.4, §4.1–4.4, §10.1–10.2, §12, §13, §14 and §15 updated. No figures change. |
+| 1.1 | 2026-12-18 (QC attributions) | Spec DEC-42 (Peter): defects as attributions on QC's inspections, the worker the credit's current holder, booking on the day the result became final. §5.1–5.4 rewritten for them (one entry, QC's rules, final results only, optional attribution, the worker following the credit), §13 (moving a credit to shed a defect), §14 (IE's own defect records and attribution at entry set aside). No figures change. |
 | 1.1 | 2026-12-16 | §5.3: why families group skill that carries over and stay a short list (spec §3.1, 2026-12-16). |

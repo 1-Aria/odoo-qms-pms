@@ -40,7 +40,7 @@
 | DEC-02 | **The time base for the bonus and for skill is paid time less off-standard time.** Scan times never enter the bonus. They only share a worker's available time between operation families (skill, §9) and feed the analytics (§7.3). | Agreed 2026-10-16; revised 2026-12-11 |
 | DEC-03 | **Waiting for work is protected** by an off-standard grant (OS-03). | Agreed 2026-10-12; form per DEC-31 |
 | DEC-04 | **One worker per operation per bundle,** credited with the whole bundle quantity. Workers never type quantities. | Agreed 2026-10-12; "bundle = MO" replaced by DEC-25 |
-| DEC-05 | **Only good output counts.** A defect is deducted from the worker credited with that operation, at its SAM, on the detection date. A repair is credited to the repairer when it passes re-inspection. | Agreed 2026-10-12; repair credit 2026-10-21; confirmed 2026-12-10 (D9) |
+| DEC-05 | **Only good output counts.** A defect is deducted from the worker credited with that operation, at its SAM, on the detection date. A repair is credited to the repairer when it passes re-inspection. | Agreed 2026-10-12; repair credit 2026-10-21; confirmed 2026-12-10 (D9); defects as attributions on QC's inspections, the worker the credit's current holder, 2026-12-18 (DEC-42) |
 | DEC-07 | **Learner leeway:** one factor on earned minutes in skill-evaluated families where the worker is not qualified, up to a cap per family over the worker's whole history. No manual tags. | Agreed 2026-10-16; simplified 2026-12-10 (D8) |
 | DEC-08 | **IE outputs quantities only.** Payroll holds rates, money, allowances and their legal form. IE suggests; payroll decides. | Agreed 2026-10-12; restated 2026-12-10 |
 | DEC-09 | **Standards are IE's own master data,** entered by the IE in timeSSD's shape. SAM versions are dated per method. A SAM changes only for a method or specification change, or a proven standard error. | Agreed 2026-10-12; revised 2026-10-22 (TD-37) |
@@ -70,6 +70,7 @@
 | DEC-39 | **IE has no bonus eligibility flag.** The attendance-based eligibility of technical design v0.4 (TD-50) stays dropped: payroll reads attendance itself and decides who is paid a bonus (DEC-08). | Agreed 2026-12-12 |
 | DEC-40 | **IE start date.** Each company using IE has a start date, the first day of a month, set when its IE parameters are created (§12).<br>• Periods run month by month from it, with no gaps (§11.1).<br>• Credits dated before it are outside IE.<br>• Runs starting within `[P 90]` days of it get no ramp (DEC-13). | Agreed 2026-12-15 |
 | DEC-41 | **Booking credits, and late credits.**<br>• **Booking:** a credit is booked when it reaches Odoo, on its credit date. When that date falls in a closed period, it is booked on the first day of the first open period (DEC-33). While its booking period is open, the booking follows changes to its credit date.<br>• **A late credit** counts in the period it is booked in. It keeps the SAM version in force on its credit date (§3.3), and the ramp of its run on that date, if any. It never adds a production day to a run (§8.1).<br>• **Changes:** a credit booked in a closed period cannot be moved, removed or re-dated. A late credit is booked in the open period, so it can be (§4.5).<br>• **SAM versions** cannot be dated in a closed period (§3.4). | Agreed 2026-12-15 |
+| DEC-42 | **Defects are attributions on QC's inspections** (§6.1, §6.2).<br>• **Entry:** QC records defects in its QMS inspections; from a failed inspection line it attributes pieces to bundle operations (bundle by coupon, operation, quantity, responsibility). Attribution is optional. One place of entry; IE only reads.<br>• **Counting:** attributions of inspections with a final result (success or failed), booked on the day the result became final. Locked once the inspection is confirmed; corrected by resetting it, which is refused when the attributions are booked in a closed period.<br>• **The worker is derived:** the current holder of the bundle operation's credit, recomputed while the period is open and frozen at the close. A moved credit takes its defects with it (amends §6.2 "as at entry").<br>• **Limits:** a line's attributions ≤ its failed quantity; a bundle operation's ≤ the bundle quantity. | Agreed 2026-12-18 (Peter); replaces IE's own defect records |
 | DEC-37 | **Bundle time and idle time are analytics.** Idle time per worker-day = paid − granted − bundle minutes. It is reported per worker, line and day, and is the evidence leaders use when granting off-standard time. Neither enters pay. | Agreed 2026-12-11 |
 
 ### 0.2 Decisions of v0.6 no longer in force
@@ -106,7 +107,7 @@ IE produces two things per worker per month:
 ### 1.2 What IE is not
 - Not pay: payroll holds money (DEC-08).
 - Not attendance: IE reads paid minutes (DEC-32).
-- Not quality inspection: formal inspections stay in the QMS suite. IE's defects are attribution records.
+- Not quality inspection: formal inspections stay in the QMS suite. IE reads the attributions QC adds to them (§6.1).
 - Not planning, in v1 (DEC-34).
 
 ### 1.3 Design goals
@@ -273,7 +274,7 @@ Scans can arrive hours after they were made (DEC-27). Each is judged when it arr
 ### 4.5 Credits set or moved by hand
 - **Recorded.** A credit set or moved by a supervisor records who did it and when.
 - **A credit set by hand** is dated the day it is entered and has no bundle time.
-- **Moving a credit** to another worker keeps its date. Its scan times are the first worker's, so it has no bundle time (§9.2).
+- **Moving a credit** to another worker keeps its date. Its scan times are the first worker's, so it has no bundle time (§9.2). Its defects move with it (§6.2).
 - **Moving or removing a credit is refused** when it is booked in a closed period. A late credit (§4.3) is booked in the open period, so it can still be moved or removed (DEC-41).
 
 ---
@@ -336,40 +337,57 @@ NAM = max(0, A − OS), per worker-day.
 
 ## 6. Quality
 
-### 6.1 Defect records
-QC enters defects in Odoo. Each record has:
-- the bundle;
-- the operation, when the defect can be traced to one;
-- the defect code, from the QMS defect catalog;
-- the defective quantity;
-- the detection point: inline, end of line or final audit;
-- the responsibility: operator, material, cutting, machine or unknown;
-- the detection date and the inspector.
+### 6.1 Defects and their attributions (DEC-42)
+**QC records defects in its inspections** (the QMS suite). A failed inspection line holds the defect code, from the QMS defect catalog, and the failed quantity.
+
+**From a failed line, QC attributes pieces** to bundle operations. Each attribution has:
+- the bundle, found by scanning its coupon (or chosen from the inspection's bundles);
+- the operation, from the coupon;
+- the quantity;
+- the responsibility: operator, material, cutting, machine or unknown.
+
+The inspection itself holds the detection point (inline, end of line or final audit), the inspector and the date.
+
+- **Attribution is optional.** A defect that cannot be traced to a bundle, such as a final-audit find, has none. It stays in QMS's quality reports and enters no IE figure.
+- **Attributions follow their inspection.**
+  - They can be changed until the inspection is confirmed; then they are locked.
+  - They are corrected by resetting the inspection to draft and confirming it again.
+- **Only final results count.** An inspection counts once its result is final (quality success or quality failed); one waiting for supervisor approval counts nothing yet.
+- **One place of entry.** Attributions are entered in the inspection. A central list shows them all, for viewing and reporting.
 
 ### 6.2 Attribution
-- **Responsibility *operator*, with an operation that has a credit:** the defect is attributed to the credited worker, as at entry. Moving the credit later does not move the defect.
-- **Otherwise** it is attributed to the line, with no worker deduction.
+- **Responsibility *operator*, with an operation that has a credit:** the defect is attributed to the worker who **currently** holds the credit (DEC-42, amended 2026-12-18).
+  - A credit moved by a supervisor takes its defects with it, since the move corrects who did the work.
+  - QC's corrections to an attribution re-point it.
+  - The figures follow while the period is open; the close freezes them.
+- **Otherwise** it is attributed to the line, with no worker deduction: other responsibilities, and operations that nobody holds a credit for.
 
 ### 6.3 Deduction
 ```
-DD = defective quantity × SAM of the credit × k_def        k_def [P 1.0]
+DD = attributed quantity × SAM of the credit × k_def        k_def [P 1.0]
 ```
-- **When:** booked on the detection date. A defect found after its production period closed reduces the open period.
+- **When:** booked on the day the inspection was completed, its result final (the detection date). A defect found after its production period closed reduces the open period.
+- **Closed periods:** resetting or cancelling an inspection whose attributions are booked in a closed period is refused, as moving a credit booked there is (§4.5).
 - **Which families:** all of them, skill-evaluated or not.
 
-### 6.4 Limit per bundle operation
-The defective quantity recorded against one bundle operation may not exceed the bundle quantity in total. A record that would exceed it is rejected with an error and nothing of it is booked (FLAG-TECH-21).
+### 6.4 Limits
+- **Per inspection line:** its attributions may not exceed its failed quantity.
+- **Per bundle operation:** the attributed quantity may not exceed the bundle quantity in total (FLAG-TECH-21).
+
+An attribution that would exceed either limit is rejected with an error, and nothing of it is booked.
 
 ### 6.5 Repair
-**A repair record has:** the defect, the repairer, the quantity (at most what is still unrepaired), the result (pending, pass or fail) and the result date.
-- **Pass:** a **repair credit** to the repairer of quantity × the defect's SAM, dated on the result date.
-- **Fail:** no credit. The failure is counted as a repairer diagnostic, and the defect stays open for another repair.
+**A repair record has:** the attribution it repairs, the repairer, the quantity, the result (pending, pass or fail) and the result date.
+- **Recorded** by line leaders or QC as pending; **the result is set by QC** after re-inspection.
+- **Quantity:** an attribution's pending and passed repairs together may not exceed its quantity. A failed repair frees its pieces.
+- **Pass:** a **repair credit** to the repairer of quantity × the attribution's SAM, dated on the result date.
+- **Fail:** no credit. The failure is counted as a repairer diagnostic, and the pieces stay open for another repair.
 - **Own defects:** repairing your own defect nets to zero. The deduction and the credit cancel; the time spent is your own.
 - **No off-standard time:** repair takes none.
 
 ### 6.6 Quality figures
 - **Defect rate** per worker and family = attributed defective quantity ÷ credited pieces.
-- **By line:** the line's defect rate.
+- **By line:** the line's defect rate, from all attributions on its bundles, with or without a worker.
 - **Breakdowns:** defects by operation, code and detection point; failed repairs by repairer.
 
 ---
@@ -712,7 +730,7 @@ Every `[P]` is a dated parameter (DEC-21). The values are the starting values fo
 | MES → IE | Capture | Scans: worker badge, coupon (bundle × operation), terminal time, terminal |
 | MRP → IE | Manufacturing | MOs (variant, quantity), styles' OBs, lines, bundles generated from MOs |
 | Attendance → IE | `hr_attendance_day` | Paid minutes per worker-day (normal + approved overtime); expected minutes for provisional days |
-| QMS → IE | Quality | Defect codes from the catalog |
+| QMS → IE | Quality | Defect codes from the catalog; attributions on QC inspections with a final result (§6.1) |
 | IE → Payroll | Payroll | The closed monthly record (§11.4) |
 | IE → Management | Reports | Efficiency, lost time, idle time, defects, pace, grant audit, class mix, review items, proposed qualifications |
 
@@ -798,7 +816,7 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | FLAG-TECH-18 | **Attendance:** paid minutes per worker-day from the attendance module, provisional calendar minutes, the completeness date per period. |
 | FLAG-TECH-19 | **Parameters:** dated values read strictly (0 is a value, a missing value raises), per company. |
 | FLAG-TECH-20 | **Close:** a long-running job, freezing the period, booking late items in the open period. |
-| FLAG-TECH-21 | **Defect limit** per bundle operation (was FLAG-TECH-13). |
+| FLAG-TECH-21 | **Defect limits:** per inspection line and per bundle operation, safe when two inspectors record at once (was FLAG-TECH-13). |
 | FLAG-TECH-22 | **Payroll read:** payroll pulls the closed record; no dependency in either direction. |
 | FLAG-TECH-23 | **Grant approval:** requests, approval and refusal by a grant approver, locking, the paid-minutes check and caps per code (DEC-31 revised 2026-12-18; was limits by role). |
 
@@ -869,3 +887,4 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 1.1 | 2026-12-16 | **What a family groups** (Peter, 2026-12-16): §2 definition and §3.1 guidance from fit-gap v0.3 §3.3 (FG-17, agreed 2026-10-20): skill that carries over on one machine type, style-independent; not by difficulty (that is the grade); a short list of a few dozen, not one per method; not timeSSD's sections; examples from fixture F1. A family has a code (technical design TD-73). No rule changes. |
 | 1.1 | 2026-12-18 | **Review before `ie_time` step 2** (Peter, 2026-12-18).<br>• §9.2 and §4.5: credits moved to another worker by a supervisor get no bundle time, since their start and finish times are the first scanner's (technical design TD-59).<br>• DEC-21a (parameter read dates) agreed, with technical design TD-51; `ie_base` and `ie_time` already read parameters that way. |
 | 1.1 | 2026-12-18 (later) | **Grants by request and approval** (Peter, 2026-12-18), after `ie_time` step 1's UI check showed a line leader changing a production manager's grant within the leaders' own limit. DEC-31 revised: line leaders request, a grant approver approves or refuses, only approved grants count and are locked; approval refused beyond the day's paid minutes or a code's cap per worker-day set by the IE; the 60-minute leader limit and limits by role removed. DEC-33: waiting requests block the close. §2 (OS), §4.2, §5.2, §7.1, §11.2, §12 (leader grant limit removed) and FLAG-TECH-23 updated. |
+| 1.1 | 2026-12-18 (QC attributions) | **Defects as attributions on QC's inspections** (Peter, 2026-12-18). New DEC-42: QC records defects in its QMS inspections and attributes failed pieces to bundle operations by coupon; IE reads them; only inspections with a final result count, booked on the day the result became final; the worker is the credit's current holder, frozen at the close (amends §6.2's "as at entry"); limits per inspection line and per bundle operation. §1.2, §4.5, §6.1–6.6, DEC-05's status, §13 and FLAG-TECH-21 updated. |

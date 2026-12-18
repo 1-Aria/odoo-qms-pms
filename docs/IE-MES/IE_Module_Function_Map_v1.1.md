@@ -96,7 +96,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 5.3 | **Terminals, offline** *(new)* | One rule for every terminal: a badge holds until another badge, the terminal's idle time or the day change; terminals used by one person or shared. Scans are queued on the device and synced when online, idempotently. Clock offset; a small reference set for confirmation. Manual transfer as a last resort. | MES §5, MES-03 to MES-06, MES-11 to MES-14 |
 | 5.4 | **Judging scans and the review list** *(new)* | Odoo applies the rules on arrival: the earlier scan wins; conflicts, unknown codes and unscanned operations go to a review list. Supervisors move credits, credit by hand or dismiss. It never blocks the close. | §4.3–4.5, DEC-27, DEC-33; MES §6–7 |
 | 5.5 | **Off-standard grants** *(rev.)* | Minutes per worker and date, with a code and a note. Line leaders request; a grant approver (production management) approves or refuses, with a reason. Only approved grants count, and they are locked. Approval refused beyond the day's paid minutes or a code's cap per worker-day, where the IE has set one. Several workers at once. | §5.2, DEC-31 |
-| 5.6 | **Defects, repair, re-inspection** *(rev.)* | QC enters defects in Odoo against a bundle operation, attributed to its credited worker and deducted on the detection date. A repair is credited to the repairer when it passes. Limited to the bundle quantity. | §6, DEC-05 |
+| 5.6 | **Defects, repair, re-inspection** *(rev.)* | Defects are recorded in QC's inspections (QMS). From a failed inspection line, QC attributes pieces to bundle operations by scanning their coupons, with a responsibility; IE reads attributions of inspections with a final result. The deduction goes to the worker who currently holds the credit, on the day the result became final. Limited to the line's failed quantity and the bundle quantity. A repair is credited to the repairer when QC passes it. | §6, DEC-05, DEC-42 |
 | 5.7 | **Paid minutes from attendance** *(rev.)* | Normal plus approved overtime minutes per worker-day, the clock payroll pays. Provisional from the calendar until attendance is complete. | §5.1, DEC-32 |
 
 ## 6. Figures and skill
@@ -158,7 +158,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | MES (capture) | → IE | Credits with start and finish times; the review list (spec §4, MES specification) |
 | Manufacturing (MRP) | → IE | MOs, styles' OBs, lines; bundles generated from MOs |
 | Attendance (`hr_attendance_day`) | → IE | Paid minutes per worker-day; expected minutes for provisional days |
-| Quality (QMS) | → IE | Defect codes |
+| Quality (QMS) | → IE | Defect codes; attributions on inspections with a final result (spec §6.1) |
 | Payroll | ← IE | The closed monthly record: excess minutes, qualifications, grade, figures |
 | Valuation (`mrp_bom_conversion_cost`) | — | Independent in v1; IE's SAM may supply its minutes later |
 | Maintenance | — | No link (DEC-35) |
@@ -201,6 +201,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | Skill from pace | v1.1 | Pace can be gamed by scan timing; it stays a diagnostic |
 | Blocking data-quality exceptions | v1.0 | Review list that never blocks (DEC-33) |
 | Grants approved by entry, line leaders' 60-minute limit, managers unlimited | v1.1, 2026-12-18 | Request and approval by production management, with the paid-minutes check and caps per code (DEC-31 revised) |
+| IE's own defect records, entered by QC, attributed at entry | v1.1, 2026-12-18 | Attributions on QC's inspections, the worker following the credit (DEC-42): one entry, no double keying |
 
 ---
 
@@ -222,3 +223,4 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 1.1 | 2026-12-14 | 5.3: no terminal modes (MES-03, MES-04, MES-11 revised). |
 | 1.1 | 2026-12-15 | Spec DEC-13 amended, DEC-40, DEC-41 (Peter, 2026-12-15): 1.8 (product type no longer tied to R3), 2.2 (SAM by the day the work was done), 4.5 (difficulty and familiarity, the start window), 8.8 (run labels), 10.1 (start date, no gaps), 10.3 (late credits, changes refused by booking period); the removed familiarity-score row reworded. |
 | 1.1 | 2026-12-18 | Spec DEC-31 revised (Peter, 2026-12-18): 5.5 (request and approval, the paid-minutes check, caps per code), 8.9 (audit by requester and approver), 10.2 (waiting requests hold up the close); 6.1, 7.6, 8.3 and principle 4 count approved grants; the removed table records grants approved by entry with limits by role. |
+| 1.1 | 2026-12-18 (QC attributions) | Spec DEC-42 (Peter): 5.6 rewritten (defects recorded in QC's inspections, attributions by coupon, the worker following the credit, two limits, QC passing repairs); the *Integration* row for QMS; the removed table records IE's own defect records. |

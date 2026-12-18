@@ -356,7 +356,10 @@ def _():
     assert first == [15, None], first
     corrected = book_defects(20, [15, 5])
     assert corrected == [15, 5], corrected
-    return {"first": first[0], "DD": dd(15, 1.20), "DD corrected": dd(sum(corrected), 1.20)}
+    line = book_defects(4, [3, 2])          # spec §6.4: a line's attributions <= its failed quantity
+    assert line == [3, None], line
+    return {"first": first[0], "DD": dd(15, 1.20), "DD corrected": dd(sum(corrected), 1.20),
+            "line first": line[0]}
 
 
 @case("TC-EM-05")
@@ -370,6 +373,13 @@ def _():
     b_credit = 3 * 1.20
     own = -dd(3, 1.20) + 3 * 1.20
     return {"A DD": a_dd, "B repair credit": b_credit, "own repair net": own}
+
+
+@case("TC-EM-10")
+def _():
+    # only final results count (DEC-42): waiting counts nothing; approved, then corrected by reset to 2 pieces
+    waiting = 0.0
+    return {"waiting DD": waiting, "DD": dd(3, 1.20), "DD corrected": dd(2, 1.20)}
 
 
 @case("TC-EM-07")
@@ -706,10 +716,11 @@ EXPECTED = {
     "TC-TA-05": {"A": "540", "provisional A": "480"},
     "TC-TA-06": {"idle": "45", "M8": "9.4%", "idle no finish": "0"},
     "TC-EM-01": {"EM_g": "336.0", "DD": "3.6", "EM_n": "332.4"},
-    "TC-EM-03": {"first": "15", "DD": "18.0", "DD corrected": "24.0"},
+    "TC-EM-03": {"first": "15", "DD": "18.0", "DD corrected": "24.0", "line first": "3"},
     "TC-EM-05": {"DD": "8.5"},
     "TC-EM-06": {"A DD": "3.6", "B repair credit": "3.6", "own repair net": "0.0"},
     "TC-EM-07": {"before": "140.0", "after": "155.0", "late": "140.0"},
+    "TC-EM-10": {"waiting DD": "0", "DD": "3.6", "DD corrected": "2.4"},
     "TC-MET-01": {"M1": "76.4%", "M3": "70.0%", "gross": "77.2%", "M5": "9.4%", "M6": "86.2%",
                   "M7": "89.7%", "M8": "9.4%", "identity": "70.0%"},
     "TC-MET-02": {"M6": "77.2%", "M7": "100.0%", "M8": "0.0%", "M1": "76.4%"},

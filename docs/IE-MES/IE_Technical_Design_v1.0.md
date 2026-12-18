@@ -47,6 +47,7 @@
 | TD-75 | **Runs: difficulty and familiarity** (spec DEC-13 amended, DEC-41; amends TD-44's note).<br>• **Days:** runs are built on `credit_date`, from active production credits with a method. A late credit (booked in a later period than its credit date) never adds a production day: it takes its line and style's run on its credit date when that day is a run day, else no run (r = 1).<br>• **Class:** the style's `ie_ramp_class` (else `ie.default_class`), lowered by familiarity: none when the line's last production day of the style is within `ie.repeat_days`; else lowered by one per earlier run of the style on the line whose last production day is within `ie.return_days` (new parameter, 365, read on the run's first day); none when the run starts within `ie.repeat_days` of the IE start date.<br>• **Fields on the run:** `class_source` (`style`, `default`, `override`); `familiarity` (`new`, `return`, `repeat`, `start`); `earlier_runs` (the count). The applied `ramp_class` may be R0. The `ie.ramp_curves` parameter keeps its R0 entry for overrides. <br>• **Added 2026-12-16 (review):** runs are rebuilt per line, for all its styles, from the earliest changed `credit_date`, since a run break counts the line's production days of any style: a credit of another style can end a run.<br>• **Amended 2026-12-17 (Peter): the style class is fixed on the run** when the run is created, like its curve. A change to a style's ramp class reaches only runs that start afterwards; a running run changes only through the override, with its reason and log. A style's ramp class change no longer flags its credits. The style's *Ramp Class* and *Product Type* are tracked in its chatter.<br>• **As built in `ie_base` (2026-12-17):** the builder treats only `closed` periods as frozen, so the close builds its own `closing` period; a line is rebuilt from the earliest of a credit's date and the start of the run it was linked to; runs starting on or after the rebuild date are set aside, without their days and invisible to the walk, until reused; a run spanning the rebuild date is reset to its earlier days.| Agreed 2026-12-15 |
 | TD-76 | **Bundle minutes and worker-days are rebuilt for every open period on a timer** (`ie_time`), not from `write_date` watermarks or a queue of changes.<br>• **Why:** a watermark misses a source that commits after a run with an older `write_date`, and a deleted attendance leaves none. A queue needs hooks on every source (credits, grants, attendance, the completeness date) and misses any dependency outside them: a credit on D+1 changes D's bundle minutes; leaves, holidays and calendars change paid minutes. A full rebuild needs no hooks and corrects itself on every run.<br>• **How:** a scheduled job rebuilds all open periods, writing only what changed; nightly to start, hourly once the simulation (§14.3) shows it is quick enough. A change of the completeness date, *Recompute Period* and the close trigger it at once; the close rebuilds its own period.<br>• **The cost:** figures up to one run old, which monthly figures and next-day grants do not need to beat.<br>• Enrichment and runs keep their flags (TD-71, TD-75).<br>• **Added 2026-12-18 (Peter): worker-days stop at yesterday** (company-local). Today's day would read the calendar's full expected minutes, all idle, until the next run.<br>• **Added 2026-12-18 (Peter): one worker at a time.** The rebuild writes bundle minutes onto credits that syncs (late finishes) and the enrichment job also write, so one transaction for everything would lose the whole run to a single conflict. Each worker is rebuilt in its own savepoint; a failure rolls back that worker only, is logged, and the next run redoes it. Called by the scheduled job, the rebuild commits after each worker and reports progress through `ir.cron._notify_progress` (`odoo/odoo/addons/base/models/ir_cron.py:734`); the framework itself commits only between calls of a job (`:390-445`). Tests and the close never commit: the close keeps its single savepoint, all or nothing, and isolates no worker: a worker who fails during the close raises, so the close rolls back and the period returns to open with the message (a reviewer's point, adopted 2026-12-18), since a closed period has no next run. | Agreed 2026-12-17; yesterday and one worker at a time 2026-12-18 |
 | TD-77 | **Grants by request and approval** (spec DEC-31 revised 2026-12-18), replacing limits by role.<br>• **States:** `requested`, `approved`, `refused` on `ie.offstandard`, with who decided and when, and a refusal reason. Only approved grants count; approved and refused grants are locked; an approver can send one back while its period is open.<br>• **The approver** is a group of its own, `ie_time.group_ie_grant_approver`, implying the line leader. Not `mrp.group_mrp_manager`, which IE engineers hold (TD-73), and not implied by the IE manager: approval is production management's decision.<br>• **Checks at approval:** the day's approved grants within the worker's paid minutes (final up to the completeness date, else the calendar's expected minutes, TD-60), and within the code's cap per worker-day (`ie.offstandard.code.max_minutes`, 0 = none). Worker-days flag days whose grants exceed paid minutes once attendance is in.<br>• **The close** refuses while a grant dated in the period is `requested`.<br>• **Removed:** `limited`, the leader limit and the parameter `ie.leader_grant_limit` (dropped from `ie_base`'s catalogue in its next version; a created one stays, unused).<br>• **Why:** `ie_time` step 1's UI check (2026-12-18) showed a line leader editing a production manager's grant, and the limit counting only leaders' grants, so a worker-day passed 60 minutes. | Agreed 2026-12-18 |
+| TD-78 | **Defects as attributions on QC's inspection lines** (spec DEC-42), replacing IE's own `ie.defect`.<br>• **Model:** `ie.defect.attribution` on `qc.inspection.line`, in `ie_quality`, which bridges `qms_quality_control` and `mes_capture`; it depends on `ie_time`, `qms_quality_control` and `quality_control_mrp_oca`.<br>• **States:** editable while the inspection is `draft` or `ready`; counted when `success` or `failed`; booked on the local date of `date_done` (not `date`, the plan date); reset and cancel refused while booked in a closed period.<br>• **Derived:** credit, worker (the current holder), family, SAM, `k_def` and the deduction are written by the rebuild for open periods and frozen by the close, so the central list can be grouped by them.<br>• **Limits under concurrency:** the bundles' rows are touched (`UPDATE … SET id = id`) before the checks, since a plain `FOR UPDATE` does not refresh a repeatable-read snapshot.<br>• **Entry:** a coupon field on the attribution row; a keyboard-wedge 2D scanner or typing; `barcodes.barcode_events_mixin` can be added later. | Agreed 2026-12-18 |
 
 ### 0.2 Review of v0.4's decisions (spec OPEN-16)
 
@@ -68,9 +69,9 @@
 | TD-20 | `attendance_through` on the period | Kept |
 | TD-21 | Bundle time inside attendance intervals | Superseded (spec v1.1: no intervals) |
 | TD-22 | Blocking exceptions | Superseded by the review list (§3.8) |
-| TD-24 | Defects with DD at the credited SAM | Kept, against the credit (§7.1) |
+| TD-24 | Defects with DD at the credited SAM | Kept, against the credit's current holder (§7.1, TD-78) |
 | TD-25 | Repair credit on pass | Kept (spec DEC-05 Agreed) |
-| TD-26 | QC users record defects and repairs | Kept |
+| TD-26 | QC users record defects and repairs | Kept: in their inspections (TD-78); line leaders record repairs as pending, QC sets the result |
 | TD-27 | Single scan | Superseded by start + finish scans (spec DEC-26) |
 | TD-28 | No Odoo timer | Kept, extended by TD-64 |
 | TD-29 | One stretch per work order | Superseded by TD-59 |
@@ -120,13 +121,13 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | 2 | `mes_terminal` | The PWA at `/mes`: shell, service worker, local queue, reference set, scanner input, feedback, undo, setup | `mes_capture` |
 | 3 | `ie_base` | Machine types, families, methods, SAM versions, product types; IE fields on BoM operations, product templates, variants, work centres and credits; the IE start date; booking and credit enrichment; production runs; periods and the close framework; parameters; IE groups | `mes_capture`, `base_time_parameter_strict` |
 | 4 | `ie_time` | Off-standard codes and grants; completeness date; bundle minutes; worker-days with paid, granted and net minutes, earned minutes, family shares and idle time | `ie_base`, `hr_attendance_day` |
-| 5 | `ie_quality` | Defects and repairs; deductions and repair credits on worker-days | `ie_time`, `qms_catalog`, `quality_control_oca` |
+| 5 | `ie_quality` | Attributions of QC's inspection lines to bundle operations, repairs; deductions and repair credits on worker-days (TD-78) | `ie_time`, `qms_quality_control`, `quality_control_mrp_oca` |
 | 6 | `ie_skill` | Skill evaluation, qualifications and their confirmation, grades, the monthly record (skill part), the close's skill step | `ie_quality` |
 | 7 | `ie_incentive` | θ per day, threshold, leeway, excess, the monthly record (pay part), mode and payable, the payroll read | `ie_skill` |
 
 - **Not built in v1:** `ie_line`, `ie_valuation`, `ie_realtime` (spec §15).
 - **Dependencies are additive.** `mes_capture` depends only on core. Every IE rule about MES records is added by inheritance (TD-58).
-- `hr_attendance_day` brings `hr_contract`; `qms_catalog` brings `mgmtsystem`. All are installed on the instance.
+- `hr_attendance_day` brings `hr_contract`; `qms_quality_control` brings `qms_catalog`, `qms_nonconformity` and `quality_control_oca`. All are installed on the instance.
 
 **Build order and readiness:**
 
@@ -136,13 +137,15 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | 2 | `mes_terminal` | Installed, routes checked with `curl` (done 2026-12-14). TC-CAP-04 (the undo on the device), TC-CAP-09, TC-CAP-10 and the manual terminal checks (§14.3) run when the terminal hardware is ready, in parallel with the IE modules, and do not block them (Peter, 2026-12-14). V5 runs with the simulation (§14.3) |
 | 3 | `ie_base` | Credits carry their booking, method, SAM and earned minutes; TC-EM-07, TC-CAP-06 (booking a late scan in the open period), TC-PER-03 (the start date), the refusal part of TC-EM-09 and the run cases TC-CO-01 to 07 pass. Done 2026-12-17 (steps 1–3.1; 55 tests; UI checked; module doc `docs/modules/ie_base.md`) |
 | 4 | `ie_time` | TC-TA-01 to 09, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass (M1 without deductions; TC-MET-01's 76.4% in `ie_quality`). The simulation (§14.3) is built with it. Done 2026-12-18 (steps 1–3, 47 tests; UI checked; module doc `docs/modules/ie_time.md`) |
-| 5 | `ie_quality` | TC-EM-01 to 06, 09 pass |
+| 5 | `ie_quality` | TC-EM-01 to 06, 09, 10 pass, and TC-MET-01's M1 (76.4%) |
 | 6 | `ie_skill` | TC-SK-01 to 14 pass |
 | 7 | `ie_incentive` | TC-INC-01 to 12, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
 
 Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is done.
 
 **Order agreed 2026-12-14 (Peter):** the IE modules follow `mes_capture` without waiting for terminal hardware: credits by hand and the simulation feed them. When the hardware is ready, the device checks run and one line pilots the terminals alongside the IE work, so scanning discipline settles before shadow mode. `mes_capture` step 3 (manual transfer, MES-14) stays later.
+
+**Replaced 2026-12-18 (Peter)** by `docs/Roadmap — Path to Shadow Mode v0.1.md`: nothing reaches production or a real line before every workstream is ready, documented and approved. The device checks, V5 and ticket trials run on the test instance with test data; the simulation comes after the code base as the stability gate; no one-line pilot before go-live.
 
 ---
 
@@ -820,62 +823,70 @@ Views over worker-days compute every ratio from grouped sums, never by averaging
 
 ## 7. `ie_quality`
 
-### 7.1 `ie.defect` (spec §6)
+Defects are QC's records: attributions on the lines of QMS inspections (spec §6.1, DEC-42, TD-78). `ie_quality` is the bridge between the inspection line (`qms_quality_control`) and bundles and coupons (`mes_capture`), with QC's rights and the inspection's lock. IE only reads the attributions.
+
+### 7.1 `ie.defect.attribution` (spec §6.1–6.4)
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `bundle_id` | Many2one `mes.bundle` | required |
-| `operation_id` | Many2one `mrp.routing.workcenter` | One of the bundle's operations; empty when it cannot be traced |
-| `credit_id` | Many2one `mes.credit` | Set at creation: the active credit of the bundle operation |
-| `employee_id` | Many2one | Set at creation: the credit's worker when responsibility = `operator`. Never recomputed (spec §6.2) |
-| `line_id` | Many2one | The bundle's line |
-| `defect_code_id` | Many2one `qms.defect.code` | required; domain: codes (`parent_id` set) with `domain_kind` in (`qm`, `both`) (`addons/qms_catalog/models/qms_catalog_mixin.py:29-34`) |
-| `family_id` | Many2one | The credit's family, else the operation's method's family |
+| `inspection_line_id` | Many2one `qc.inspection.line` | required, `ondelete='cascade'`: a failed line, with `qms_defect_code_id` and `qms_qty_failed` (`addons/qms_quality_control/models/qc_inspection_line.py`) |
+| `inspection_id`, `defect_code_id` | Many2one | related (the line's inspection; its `qms_defect_code_id`), stored |
+| `coupon` | Char | non-stored: a scanned coupon fills bundle and operation through `mes.bundle._mes_parse_coupon` (`addons/mes_capture/models/mes_bundle.py:213`); typing it works too |
+| `bundle_id` | Many2one `mes.bundle` | required; offered from the inspection's object: an MO inspection (`quality_control_mrp_oca` adds `mrp.production`) offers that MO's bundles; a product inspection, the bundles of that product's MOs; otherwise the company's. A coupon outside that set is refused |
+| `operation_id` | Many2one `mrp.routing.workcenter` | one of the bundle's operations; required when responsibility is *operator* |
 | `qty` | Float | > 0 |
-| `detection_point` | Selection | `inline` / `end_of_line` / `final_audit` |
-| `responsibility` | Selection | `operator` / `material` / `cutting` / `machine` / `unknown` |
-| `detection_date` | Date | default today (local); open period only |
-| `detected_at`, `inspector_id` | Datetime, Many2one `hr.employee` | |
-| `sam` | Float (16, 4) | The credit's `ie_sam`; else the method's SAM on the detection date; else 0 |
-| `k_def` | Float | `ie.k_def` on the detection date |
-| `dd` | Float (16, 4) | `qty × sam × k_def` when `employee_id` is set, else 0 |
-| `repaired_qty`, `failures` | Float, Integer | From repairs |
-| `state` | Selection | `open` / `closed` (closed when `repaired_qty = qty`) |
-| `period_id`, `company_id` | Many2one | |
+| `responsibility` | Selection | `operator` / `material` / `cutting` / `machine` / `unknown`, required, default `operator` |
+| `line_id`, `company_id` | Many2one | related from the bundle, stored |
+| `ie_date`, `ie_period_id` | Date, Many2one `ie.period` | **The booking:** set when the inspection's state becomes `success` or `failed`, from the local date of its `date_done`, through `ie.period._ie_booking` (§5.4); cleared when it leaves those states |
+| `credit_id`, `employee_id`, `family_id`, `sam`, `k_def`, `dd` | | **Derived, written by the rebuild** for attributions booked in the periods being rebuilt, frozen by the close: `credit_id` the active credit of the bundle operation; `employee_id` its **current** worker when responsibility is *operator* (spec §6.2); `family_id` the credit's, else the operation's method's; `sam` the credit's `ie_sam`, else the method's SAM on `ie_date`, else 0; `k_def` = `ie.k_def` on `ie_date`; `dd` = `qty × sam × k_def` when `employee_id` is set, else 0 |
+| `repaired_qty`, `failures`, `state` | | step 2: from repairs; `state` `open` / `closed` |
 
-**The limit (FLAG-TECH-21):** for a bundle operation, Σ `qty` of its defects ≤ the bundle quantity. A constraint on `qty`, `bundle_id` and `operation_id` rejects a record that would exceed it.
+**The inspection's states** (`quality_control_oca`, `oca/manufacture/quality_control_oca/models/qc_inspection.py:70-80, 133-175`):
+- **Editable** while the inspection is `draft` or `ready` (answers are entered once *ready*); refused from `waiting` on.
+- **Counted** when `success` or `failed`. `qc.inspection.date` is the *plan* date (`:44-49`); `date_done` is set when the state turns `success` or `failed` and cleared on reset (`:112-118`), so the booking follows `date_done`.
+- **Corrected** through `action_draft` and a new confirmation. `ie_quality` refuses `action_draft` and `action_cancel` (and a `write` of `state` to `draft` or `canceled`) while an attribution of the inspection is booked in a `closing` or `closed` period: "This inspection's defects are booked in closed IE period YYYY-MM."
 
-### 7.2 `ie.repair`
+**Limits** (spec §6.4), checked on create and on a write of `qty`, `bundle_id`, `operation_id` or `inspection_line_id`, counting the attributions of every inspection that is not cancelled:
+- Σ `qty` of a line's attributions ≤ its `qms_qty_failed`;
+- Σ `qty` of a bundle operation's attributions ≤ the bundle's quantity (an empty operation counting as one).
+
+**The lock (TD-78):** before checking, the bundles' rows are *touched*, `UPDATE mes_bundle SET id = id WHERE id IN …`, not only selected `FOR UPDATE`. Odoo's transactions are repeatable read (`odoo/odoo/sql_db.py:303`): after waiting on a plain row lock, the second transaction still reads from its older snapshot and misses the first one's attribution. A touched row makes it fail on the concurrent update, and Odoo retries it on a fresh snapshot.
+
+**`qc.inspection`:** `ie_detection_point` (Selection `inline` / `end_of_line` / `final_audit`), one value per inspection.
+
+**The central list:** *Industrial Engineering → Quality → Defects*, attributions read-only for viewing and reporting; entry stays in the inspection.
+
+### 7.2 `ie.repair` (step 2)
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `defect_id` | Many2one | required |
+| `attribution_id` | Many2one `ie.defect.attribution` | required |
 | `employee_id` | Many2one | The repairer, required |
-| `qty` | Float | > 0, ≤ the defect's unrepaired quantity |
-| `sam` | Float | A copy of the defect's `sam` |
-| `family_id` | Many2one | The defect's |
-| `result` | Selection | `pending` / `pass` / `fail` |
+| `qty` | Float | > 0; the attribution's pending and passed repairs together ≤ its quantity |
+| `sam`, `family_id` | | The attribution's |
+| `result` | Selection | `pending` / `pass` / `fail`; set to `pass` or `fail` by QC users only |
 | `result_date` | Date | Set with the result; open period only |
 | `em` | Float | `qty × sam` when `pass`, else 0 |
 | `company_id` | Many2one | |
 
-- A pass adds to the defect's `repaired_qty`; a fail adds 1 to its `failures`.
-- Changing a result in an open period updates both.
+- A pass adds to the attribution's `repaired_qty`; a fail adds 1 to its `failures`.
+- Recorded as `pending` by line leaders or QC users.
 
 **Worker-day additions:**
-- `dd` and `defective_qty`, by detection date;
+- `dd` and `defective_qty`: the worker's attributions by `ie_date`;
 - `em_repair` (passed repairs by result date), with `em_gross` = `em_production` + `em_repair`;
 - `em_net` = `em_gross` − `dd`;
-- on family lines: `dd`, `defective_qty`, `em_repair`.
+- on family lines: `dd`, `defective_qty`, `em_repair`;
+- scope: workers with a deduction or a passed repair in the period (spec DEC-14).
 
-Repairs carry no bundle minutes, so they do not change the day's shares (spec §9.2).
+The rebuild refreshes the derived fields of the periods' attributions first, then rebuilds the workers, so a moved credit moves its deduction in the same run. Repairs carry no bundle minutes, so they do not change the day's shares (spec §9.2).
 
-### 7.3 Access (TD-26)
+### 7.3 Access (TD-26, TD-78)
 
 | Model | QC user (`quality_control_oca.group_quality_control_user`, `oca/manufacture/quality_control_oca/security/quality_control_security.xml:12`) | IE user | Line leader | IE manager |
 |-------|------|---------|-------------|------------|
-| `ie.defect` | read, create, write | read | read | all |
-| `ie.repair` | read, create, write | read | read, create, write | all |
+| `ie.defect.attribution` | read, create, write, unlink (while the inspection is editable) | read | read | read |
+| `ie.repair` | read, create, write (and the result) | read | read, create, write (pending only) | read |
 
 ---
 
@@ -1056,7 +1067,7 @@ Lists, pivots and graphs on stored fields; Excel through the views' export.
 | IE grant approver (`ie_time`) | — | Approving, refusing and sending back grants, within paid minutes and the codes' caps (TD-77) |
 | IE engineer | — | Master data, SAM, run overrides, qualification decisions. As MRP administrators: methods on OB operations, ramp classes and product types on styles, sections (TD-73) |
 | IE manager | — | All of the above except approving grants; periods and the close; the IE start date and parameters |
-| QC user | — | Defects and repairs |
+| QC user | — | Attributions on their inspections; repairs and their results (TD-78) |
 | MRP manager | Everything a supervisor can (implied); sections | Nothing by itself: production managers who approve grants get *Grant Approver* |
 
 **Network and devices** (MES specification §9.2):
@@ -1164,7 +1175,7 @@ Data and configuration, not design:
 | `l10n_vn_payroll` | Its design (Payroll Technical Design v0.7 §10.4) reads `ie_units` and an attainment from `ie_period_record`. IE v1 provides `excess`, the grade and the qualifications instead, and no attainment (Peter, 2026-12-10). Payroll's design is updated through payroll's own workflow, which plans around IE (TD-OPEN-12). |
 | `mrp_bom_conversion_cost` | Unaffected. Valuation from IE's SAM is deferred. |
 | `hr_attendance_day` | Read only, through `_attendance_days` and `hr.attendance` write dates. |
-| `qms_catalog` | Defect codes only. |
+| `qms_catalog`, `qms_quality_control` | Defect codes, and the failed inspection lines QC attributes (TD-78). |
 | `quality_control_mrp_oca` | Closing MOs still needs Quality Control / User (FG-30), independently of IE. |
 
 ---
@@ -1180,6 +1191,7 @@ Data and configuration, not design:
 | TD-OPEN-11 | Ticket paper format and printer (MES OPEN-M3). |
 | TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16). |
 | TD-OPEN-13 | **Closed 2026-12-17:** TD-59 and TD-60 agreed with `ie_time`'s module doc. TD-53, 57, 62, 63 and 64 were agreed on 2026-12-12; TD-54, 55 and 58 on 2026-12-14; TD-61 and TD-65 on 2026-12-15. DEC-21a (parameter dates) and TD-51 agreed on 2026-12-18. |
+| TD-OPEN-18 | **`mes_capture`'s lock (2026-12-18):** `mes.bundle._mes_lock` is a plain `SELECT … FOR UPDATE` (`addons/mes_capture/models/mes_bundle.py:254-259`). Under repeatable read, two syncs carrying the first scan of the same coupon at once may both find no credit, and the second may hit the unique index on active credits (`mes_credit_active_uniq`): its event would be stored as an error instead of retried. Touching the bundle row instead turns the second into a serialization failure, which `mes_capture` step 2.1 re-raises for a retry. A test first; then the change, as a small `mes_capture` step. The same touch would close the remaining gap of TD-77's approval lock. |
 | TD-OPEN-16 | **Watch, shadow mode (2026-12-18):** family shares of credits without bundle minutes. On a mixed day, credits set by hand, moved or late have earned minutes but no bundle minutes, so their family gets earned minutes without a share of NAM, which raises its efficiency. Measured in shadow mode; no spec change. A possible rule, not adopted: such credits count their standard minutes as bundle time for the shares. |
 | TD-OPEN-17 | **Watch, simulation (2026-12-18):** bundle groups ending at the cap. Calendar breaks are lunch lines only (`odoo/addons/hr_contract/models/hr_employee.py:225-245`), so a day's last bundle without a finish runs overnight into the cap (spec TC-CAP-08a) and gives its family up to 3 × its standard minutes. The simulation measures the share of groups at the cap. |
 | TD-OPEN-15 | Proposed by a reviewer, not agreed: per run, the minutes the ramp gave away, Σ (θ − θ_day) × NAM over its ramp days, as the cost of the ramp. To be put to Peter in `ie_incentive`'s module doc. |
@@ -1236,3 +1248,5 @@ Data and configuration, not design:
 | 1.0 | 2026-12-18 (step 1.1) | §6.1 concurrency: approval locks the worker-day's grants, not the worker's employee row, which would not stop a race under repeatable read. |
 | 1.0 | 2026-12-18 (later) | New TD-77 (Peter): grants by request and approval, after spec DEC-31's revision. §6.1 rewritten (states, the *Grant Approver* group, approve, refuse and send back, the paid-minutes check and caps per code, locking, access); §6.4 counts approved grants and adds `os_over_paid`; §10 close check for waiting requests; §5.1, §5.5 (`ie.leader_grant_limit` removed), §11 (8.9), §12, §15 and §17.2 updated; TD-31 and TD-32 notes in §0.2. |
 | 1.0 | 2026-12-18 (`ie_time` step 3 spec) | §6.4: a stored `em_net`, written as `em_gross` until `ie_quality` subtracts deductions, so M1's SQL never changes (a reviewer's point). §6.5: zero denominators on one row; M5 by code as minutes. |
+| 1.0 | 2026-12-18 (roadmap) | §1: the 2026-12-14 order replaced by the roadmap to shadow mode (Peter). |
+| 1.0 | 2026-12-18 (QC attributions) | New TD-78 (spec DEC-42): §7 rewritten around `ie.defect.attribution` on QC inspection lines (states, booking on `date_done`, derived fields written by the rebuild, limits with a touched lock, bundles offered, repairs on attributions, access); §1 (`ie_quality`'s dependencies and readiness), §0.2 (TD-24, TD-26), §12, §16. New TD-OPEN-18: `mes_capture`'s plain row lock. |

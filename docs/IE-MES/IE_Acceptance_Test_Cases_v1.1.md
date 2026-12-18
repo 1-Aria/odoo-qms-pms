@@ -20,13 +20,13 @@
 
 | Priority | Meaning | Cases |
 |----------|---------|-------|
-| **P1** | Capture, the core pay chain, skill evaluation and the close. **Must pass before shadow mode starts.** | 26 |
+| **P1** | Capture, the core pay chain, skill evaluation and the close. **Must pass before shadow mode starts.** | 27 |
 | **P2** | Edge cases, the rest of skill and ramp-up, the payroll refusal. Built early in shadow mode; **must pass before pay goes live.** | 43 |
 
 P1 checklist:
 - **Capture:** TC-CAP-01, 03, 05, 10
 - **Time:** TC-TA-01, 02, 03, 05, 06
-- **Earned minutes:** TC-EM-01, 03, 06, 07
+- **Earned minutes:** TC-EM-01, 03, 06, 07, 10
 - **Metrics:** TC-MET-01
 - **Skill:** TC-SK-01, 02, 08
 - **Bonus:** TC-INC-01, 02, 03, 04, 07, 09, 11
@@ -94,7 +94,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 |------|-------|--------------|
 | 1. Capture | TC-CAP-01 … 10 | 5.1–5.4 |
 | 2. Time | TC-TA-01 … 09 | 5.5, 5.7, 6.1, 7.6, 8.9, 10.2 |
-| 3. Earned minutes, defects, repair, SAM | TC-EM-01 … 09 | 2.2, 2.3, 5.6, 6.2, 7.5 |
+| 3. Earned minutes, defects, repair, SAM | TC-EM-01 … 10 | 2.2, 2.3, 5.6, 6.2, 7.5 |
 | 4. Metrics | TC-MET-01 … 03 | 6.3, 8.10 |
 | 5. Skill | TC-SK-01 … 14 | 6.4, 6.5, 7.7 |
 | 6. Bonus | TC-INC-01 … 12 | 6.6, 6.7, 7.1–7.3 |
@@ -271,8 +271,8 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 ## 3. Earned minutes, defects, repair and SAM versions
 
 ### TC-EM-01 · Earned minutes with a defect found today from yesterday's work
-**Spec:** §2, §6.3 · **Type:** Calc · **Priority:** P1
-- **Given:** A credits 14 side-seam bundles of 20 pieces (280 pieces, SAM 1.20). QC today records 3 defective pieces from A's side seam of yesterday, responsibility *operator*.
+**Spec:** §2, §6.1, §6.3, DEC-42 · **Type:** Calc · **Priority:** P1
+- **Given:** A credits 14 side-seam bundles of 20 pieces (280 pieces, SAM 1.20). Today QC's inline inspection has a failed line with 3 defective pieces from A's side seam of yesterday. On that line QC scans the bundle's coupon and attributes the 3 pieces, responsibility *operator*; the supervisor approves the inspection today.
 - **Then:**
   - EM_g = **336.0**.
   - DD = 3 × 1.20 × 1.0 = **3.6**, booked **today**.
@@ -281,35 +281,38 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 
 ### TC-EM-02 · A defect found after month end
 **Spec:** §6.3, §11.3 · **Type:** Rule · **Priority:** P2
-- **Given:** October is closed. On 3 November QC finds 5 defective pieces from an October bundle, credited to A.
-- **Then:** The deduction is booked in **November**. October is not reopened.
+- **Given:** October is closed. An inspection approved on 3 November attributes 5 defective pieces to an October bundle credited to A.
+- **Then:** The deduction is booked in **November**, the day its result became final. October is not reopened.
 
-### TC-EM-03 · Defects cannot exceed the bundle
+### TC-EM-03 · Attributions cannot exceed the bundle or the line
 **Spec:** §6.4 · **Type:** Calc · **Priority:** P1
-- **Given:** A bundle of 20, side seam (SAM 1.20), credited to A. Defect record 1: 15 pieces. Record 2: 10 pieces.
+- **Given:** A bundle of 20, side seam (SAM 1.20), credited to A. Attribution 1: 15 pieces. Attribution 2, from another inspection line: 10 pieces.
 - **Then:**
-  - Record 1 is accepted: **15** pieces, DD **18.0**.
-  - Record 2 is **rejected with an error** (15 + 10 > 20), and nothing of it is booked.
+  - Attribution 1 is accepted: **15** pieces, DD **18.0**.
+  - Attribution 2 is **rejected with an error** (15 + 10 > 20), and nothing of it is booked.
   - Corrected to 5 pieces, it is accepted, and the total DD = 20 × 1.20 = **24.0**.
+  - **The line's limit:** an inspection line with **4** failed pieces takes attributions of 3 and then 2: the second is rejected (3 + 2 > 4).
 
 ### TC-EM-04 · Defects not attributable to a worker
-**Spec:** §6.2 · **Type:** Rule · **Priority:** P2
+**Spec:** §6.1, §6.2, §6.6 · **Type:** Rule · **Priority:** P2
 - **Given / Then:**
-  - **Responsibility *material*:** no worker deduction; counted in quality reports.
-  - **A final-audit defect with no operation:** attributed to the line, with no worker deduction.
-  - **Responsibility *operator* on an operation nobody is credited for:** attributed to the line.
+  - **An attribution with responsibility *material*:** no worker deduction; the bundle's line counts it in its defect rate.
+  - **A final-audit defect with no attribution:** it stays in QMS's quality report and enters no IE figure.
+  - **Responsibility *operator* on an operation nobody is credited for:** attributed to the line. When a supervisor later credits the operation by hand, its worker takes the deduction at the next rebuild of the open period.
 
 ### TC-EM-05 · Deduction on work that is not skill-evaluated
 **Spec:** §6.3 · **Type:** Calc · **Priority:** P2
-- **Given:** 5 defective buttonholes (SAM 1.70), attributed to C.
+- **Given:** 5 defective buttonholes (SAM 1.70) attributed to C's credit.
 - **Then:** DD = **8.5**.
 
 ### TC-EM-06 · Repair credit
 **Spec:** §6.5, DEC-05 · **Type:** Calc + Rule · **Priority:** P1
-- **Given:** B repairs the 3 pieces of TC-EM-01.
+- **Given:** B repairs the 3 pieces of TC-EM-01's attribution, recorded as pending by the line leader; QC re-inspects them and sets the result.
 - **Then:**
   - **Pass:** B gets a repair credit of 3 × 1.20 = **3.6**, dated the result date. A's DD stays **3.6**.
-  - **Fail:** no credit. One failed repair is counted against B, and the defect stays open for another repair.
+  - **Fail:** no credit. One failed repair is counted against B, and the pieces stay open for another repair.
+  - **Only QC** sets the result; the line leader cannot.
+  - **Two pending repairs** of the same 3 pieces: the second is refused while the first is pending.
   - **Variant, A repairs it:** A's deduction and credit net to **0.0**.
   - No off-standard time results in any case.
 
@@ -334,12 +337,22 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 
 ### TC-EM-09 · Moving a credit
 **Spec:** §4.5, §6.2 · **Type:** Rule · **Priority:** P2
-- **Given:** X is credited bundle 412 op 3 on 10 November, and a defect on it was attributed to X on 11 November. On 12 November a supervisor moves the credit to Y.
+- **Given:** X is credited bundle 412 op 3 on 10 November. An inspection approved on 11 November attributes 2 pieces of it, responsibility *operator*. On 12 November a supervisor moves the credit to Y.
 - **Then:**
   - The credit is now Y's, still dated 10 November. The move records the supervisor and the time.
-  - **The defect stays with X,** because attribution is fixed at entry.
+  - **The defect follows the credit to Y** (spec §6.2, DEC-42): at the next rebuild, Y's 11 November worker-day carries the deduction and X's no longer does.
   - **Moving or removing a credit booked in a closed period** is refused.
   - **A late credit** dated 31 October and booked on 1 November, after October closed (TC-CAP-06), can still be moved: it is booked in the open period.
+
+### TC-EM-10 · Only final results count
+**Spec:** §6.1, §6.3, DEC-42 · **Type:** Rule · **Priority:** P1
+- **Given:** On 5 November QC confirms an inspection whose line attributes 3 pieces to A's side seam (SAM 1.20); the result waits for supervisor approval.
+- **Then:**
+  - **Waiting:** the attribution counts nothing; A's 5 November DD is 0.
+  - **Approved on 6 November:** DD 3.6 is booked on **6 November**, the day the result became final.
+  - **Locked:** once the inspection is confirmed, its attributions cannot be changed.
+  - **Corrected:** QC resets the inspection to draft, changes the attribution to 2 pieces and confirms it again; once approved, the deduction is 2.4.
+  - **Closed month:** after November closes, resetting or cancelling the inspection is refused.
 
 ---
 
@@ -841,3 +854,4 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 1.1 | 2026-12-15 | Spec DEC-13 amended, DEC-40, DEC-41 (Peter, 2026-12-15). **TC-CO-01** rewritten: difficulty on the style lowered by the line's earlier runs (R2 and R3 styles; returns at 60 and 120 days, after a year; one, two and three earlier runs). **New:** TC-CO-06 (the start window and an override), TC-CO-07 (a late credit keeps its run day), TC-PER-03 (the IE start date). **Changed:** TC-CAP-06 (credit date kept, booked on 1 November, SAM of the credit date, no production day), TC-EM-07 (a late credit's SAM; no version dated in a closed period), TC-EM-09 and TC-PER-02 (changes refused by booking period). F4 names the return window. **67 cases** (25 P1, 42 P2); the calculator computes or checks 47. |
 | 1.1 | 2026-12-16 | TC-CO-02: a variant where another style's credit, arriving later for a day in the gap, ends a run (runs rebuilt per line, technical design TD-75). No other figures change. |
 | 1.1 | 2026-12-18 | Spec DEC-31 revised (Peter, 2026-12-18): grants by request and approval. **TC-TA-01, 02** requested and approved (same figures). **TC-TA-03** rewritten: request and approval, waiting and refused requests counting nothing, locking, the approver's own entry; now P1. **TC-TA-04**: approval refused above paid minutes, the NAM floor when attendance comes in shorter. **TC-TA-07**: requests and sending back refused in a closed period. **New:** TC-TA-08 (a cap per code), TC-TA-09 (waiting requests hold up the close). TC-PER-01, TC-PER-02, F4 (no leader limit; caps per code) and Appendix A updated. **69 cases** (26 P1, 43 P2); the calculator computes or checks 48. |
+| 1.1 | 2026-12-18 (QC attributions) | Spec DEC-42 (Peter): defects as attributions on QC's inspections. **TC-EM-01, 02** told through inspections (same figures). **TC-EM-03**: attributions, plus the line's limit. **TC-EM-04**: *material* counted in the line's rate; a final-audit defect without attribution in no IE figure; a later credit by hand takes the deduction. **TC-EM-06**: only QC sets the result; pending repairs reserve their pieces. **TC-EM-09 reversed:** the defect follows the credit to Y. **New TC-EM-10** (P1): only final results count, booked on the day they became final; locked, corrected by reset; refused in a closed month. **70 cases** (27 P1, 43 P2); the calculator computes or checks 49. |
