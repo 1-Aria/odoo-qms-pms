@@ -92,6 +92,7 @@ class TestEnrichment(IeBaseCommon):
     def test_skips_closing_company(self):
         september = self._credit_of("20", self.op_1, D(2026, 9, 10))
         period = self._period(D(2026, 9, 1))
+        self._ready_to_close(period)
         period.action_close()
         self._enrich()
         self.assertTrue(september.ie_to_enrich)

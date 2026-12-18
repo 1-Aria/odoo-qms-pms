@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ie_offstandard_code_user,ie.offstandard.code user,model_ie_offstandard_code,ie_base.group_ie_user,1,0,0,0
+access_ie_offstandard_code_manager,ie.offstandard.code manager,model_ie_offstandard_code,ie_base.group_ie_manager,1,1,1,1
+access_ie_offstandard_user,ie.offstandard user,model_ie_offstandard,ie_base.group_ie_user,1,0,0,0
+access_ie_offstandard_leader,ie.offstandard leader,model_ie_offstandard,ie_base.group_ie_line_leader,1,1,1,1
+access_ie_offstandard_grant_leader,ie.offstandard.grant leader,model_ie_offstandard_grant,ie_base.group_ie_line_leader,1,1,1,1
+access_ie_offstandard_refuse_approver,ie.offstandard.refuse approver,model_ie_offstandard_refuse,group_ie_grant_approver,1,1,1,1

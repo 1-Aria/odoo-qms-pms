@@ -30,7 +30,6 @@ IE_PARAMETERS = [
     ("ie.run_break_days", "Run break (production days)", "integer", "2"),
     ("ie.bundle_cap", "Bundle-time cap (times standard)", "float", "3.0"),
     ("ie.combined_gap_min", "Combined-scan gap (minutes)", "float", "2.0"),
-    ("ie.leader_grant_limit", "Leader grant limit (minutes per worker-day)", "float", "60"),
 ]
 
 

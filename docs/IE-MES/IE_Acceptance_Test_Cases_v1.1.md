@@ -20,12 +20,12 @@
 
 | Priority | Meaning | Cases |
 |----------|---------|-------|
-| **P1** | Capture, the core pay chain, skill evaluation and the close. **Must pass before shadow mode starts.** | 25 |
-| **P2** | Edge cases, the rest of skill and ramp-up, the payroll refusal. Built early in shadow mode; **must pass before pay goes live.** | 42 |
+| **P1** | Capture, the core pay chain, skill evaluation and the close. **Must pass before shadow mode starts.** | 26 |
+| **P2** | Edge cases, the rest of skill and ramp-up, the payroll refusal. Built early in shadow mode; **must pass before pay goes live.** | 43 |
 
 P1 checklist:
 - **Capture:** TC-CAP-01, 03, 05, 10
-- **Time:** TC-TA-01, 02, 05, 06
+- **Time:** TC-TA-01, 02, 03, 05, 06
 - **Earned minutes:** TC-EM-01, 03, 06, 07
 - **Metrics:** TC-MET-01
 - **Skill:** TC-SK-01, 02, 08
@@ -83,7 +83,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | Minimum volume, window | 600 minutes, 60 days | Failures to lose, lapse | 2, 180 days |
 | Grades | G4 ≥ 6 (≥ 2 A); G3 ≥ 4 (≥ 1 A); G2 ≥ 2 | Ramp R1 / R2 / R3 | 0.75, 0.90 / 0.500, 0.6875, 0.875 / 0.40, 0.55, 0.70, 0.85, 0.95 |
 | Default class, repeat window, return window, run break | R1, 90 days, 365 days, 2 production days | Bundle-time cap, combined-scan gap | 3 × standard, 2 min |
-| Repeat-scan window, undo window | 30 s, 60 s | Leader grant limit | 60 minutes per worker-day |
+| Repeat-scan window, undo window | 30 s, 60 s | Grant caps per code | none at the start; TC-TA-08 sets 120 on OS-03 |
 | Terminal idle time (company default) | 2 h | | |
 
 ---
@@ -93,7 +93,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | Area | Cases | Function map |
 |------|-------|--------------|
 | 1. Capture | TC-CAP-01 … 10 | 5.1–5.4 |
-| 2. Time | TC-TA-01 … 07 | 5.5, 5.7, 6.1, 7.6 |
+| 2. Time | TC-TA-01 … 09 | 5.5, 5.7, 6.1, 7.6, 8.9, 10.2 |
 | 3. Earned minutes, defects, repair, SAM | TC-EM-01 … 09 | 2.2, 2.3, 5.6, 6.2, 7.5 |
 | 4. Metrics | TC-MET-01 … 03 | 6.3, 8.10 |
 | 5. Skill | TC-SK-01 … 14 | 6.4, 6.5, 7.7 |
@@ -204,25 +204,30 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 
 ### TC-TA-01 · A normal day with two grants
 **Spec:** §5.2, §5.3 · **Type:** Calc · **Priority:** P1
-- **Given:** A = 480. The leader grants A 25 minutes OS-01 (breakdown) and 20 minutes OS-03 (waiting for work).
-- **Then:** OS = **45**, NAM = **435**. Both grants record code, minutes, note and the granting user.
+- **Given:** A = 480. The leader requests 25 minutes OS-01 (breakdown) and 20 minutes OS-03 (waiting for work) for worker A; the grant approver approves both. Neither code has a cap.
+- **Then:** OS = **45**, NAM = **435**. Both grants record code, minutes, note, the requester, and the approver with the time of approval.
 
 ### TC-TA-02 · A day of pure downtime
 **Spec:** §5.2 · **Type:** Calc · **Priority:** P1
-- **Given:** A = 480. A production manager grants 480 minutes OS-04 (power outage).
+- **Given:** A = 480. 480 minutes OS-04 (power outage), which has no cap, are requested and approved: the day's paid minutes allow them.
 - **Then:** NAM = **0**. The day adds nothing to the month's numerator or denominator, and its threshold is 0.
 
-### TC-TA-03 · Grant limits by role
-**Spec:** §5.2, DEC-31 · **Type:** Calc + Rule · **Priority:** P2
-- **Given:** For one worker and day, a line leader grants 40 minutes, then another 30.
+### TC-TA-03 · Request and approval
+**Spec:** §5.2, DEC-31 · **Type:** Calc + Rule · **Priority:** P1
+- **Given:** A = 480. The leader requests 30 minutes OS-02 (material wait) for worker A.
 - **Then:**
-  - The second grant is **refused**: leader grants would total **70**, above 60.
-  - A production manager can grant the 30, or 120, for the same day.
+  - **While it waits** it counts nothing: NAM = **480**. The leader can change it or withdraw it.
+  - **Refused** by the approver with a reason: still NAM = **480**. The refusal records the approver, the time and the reason.
+  - **Requested again at 40 and approved:** NAM = **440**. The approved grant is **locked**: the leader can neither change nor delete it. Only an approver can send it back to *requested*, which is recorded; it then counts nothing until approved again.
+  - **The approver's own entry** of 20 minutes OS-06 (meeting), approved at once: NAM = **420**.
+  - **Several workers at once:** one request for 25 workers (a line meeting) creates 25 requests, which the approver approves together.
 
 ### TC-TA-04 · Grants above paid minutes
-**Spec:** §5.2, §5.3 · **Type:** Calc · **Priority:** P2
-- **Given:** A half day, A = 300, with 360 minutes granted for a meeting that ran over.
-- **Then:** NAM = **0**, never negative.
+**Spec:** §5.2, §5.3 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** A half day, A = 300, and a request for 360 minutes OS-06 for a meeting that ran over.
+- **Then:**
+  - **Attendance complete for the day:** approving the 360 is **refused**, since the day's approved grants would exceed its 300 paid minutes. Approving 300 is accepted.
+  - **Attendance not yet complete:** the check uses the calendar's 480, and the 360 are approved. When attendance arrives with A = 300, NAM = **0**, never negative, and the day is listed with its approved grants **60** minutes above its paid minutes, for the approver to correct while the period is open.
 
 ### TC-TA-05 · Paid minutes from attendance
 **Spec:** §5.1, DEC-32 · **Type:** Calc + Rule · **Priority:** P1
@@ -241,7 +246,25 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 
 ### TC-TA-07 · Grants in a closed period
 **Spec:** §5.2 · **Type:** Rule · **Priority:** P2
-- **Given / Then:** On 4 November, after October closed, a leader enters a grant dated 30 October → **refused**.
+- **Given / Then:** On 4 November, after October closed:
+  - a leader's request dated 30 October is **refused**;
+  - an approver sending an approved October grant back to *requested* is **refused**.
+
+### TC-TA-08 · A cap per code
+**Spec:** §5.2, DEC-31 · **Type:** Calc + Rule · **Priority:** P2
+- **Given:** A = 480. The IE has set a cap of 120 minutes per worker-day on OS-03 (waiting for work); OS-01 and OS-04 have none.
+- **Then:**
+  - Approving a request for 150 minutes OS-03 is **refused** (above 120). Approving 120 is accepted: NAM = **360**.
+  - A second request of 30 minutes OS-03 the same day is **refused**: the day's OS-03 would total 150.
+  - 60 minutes OS-01 (breakdown) the same day are approved: NAM = **300**.
+  - On another day, 480 minutes OS-04 (outage) are approved: no cap.
+
+### TC-TA-09 · Waiting requests hold up the close
+**Spec:** §5.2, §11.2, DEC-33 · **Type:** Rule · **Priority:** P2
+- **Given:** November has ended, October is closed, attendance is complete through 30 November, and a request dated 28 November is still waiting.
+- **Then:**
+  - **The close is refused,** naming the waiting request.
+  - Once the request is approved or refused, the close goes ahead. Open review items still do not block it (TC-PER-01).
 
 ---
 
@@ -705,14 +728,14 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 ### TC-PER-01 · Close
 **Spec:** §11.2 · **Type:** Rule · **Priority:** P1
 - **Given / Then:**
-  - **Refused** while the month has not ended, an earlier month is open, or attendance is not complete through the month's last day.
+  - **Refused** while the month has not ended, an earlier month is open, attendance is not complete through the month's last day, or a grant request dated in the month is waiting (TC-TA-09).
   - **Not blocked** by open review items: they are listed, and the close goes ahead.
   - **The close** makes the worker-days and monthly records final, evaluates skill (proposals for the IE, downgrades, lapses), sets the next period's qualifications and grades, and locks the period.
 
 ### TC-PER-02 · After close
 **Spec:** §11.3 · **Type:** Rule · **Priority:** P2
 - **Given / Then:**
-  - Nothing in a closed period changes: grants dated in it, and moves of credits booked in it, are refused (TC-TA-07, TC-EM-09).
+  - Nothing in a closed period changes: requests and approvals of grants dated in it, and moves of credits booked in it, are refused (TC-TA-07, TC-EM-09).
   - Late scans, defects and repairs are booked in the open period (TC-CAP-06, TC-EM-02).
   - There is no reopening.
 
@@ -772,10 +795,10 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | v0.3 | v1.1 | Note |
 |------|------|------|
 | TC-TA-01 | TC-TA-01 | Same numbers; grants instead of channels |
-| TC-TA-02 | TC-TA-02 | Granted by a production manager |
+| TC-TA-02 | TC-TA-02 | Requested and approved, under a code without a cap |
 | TC-TA-03 Unapproved pause | — | No pauses (DEC-31) |
 | TC-TA-04 Overlaps | — | Grants have no clock time |
-| TC-TA-05 Off-standard inside attendance | TC-TA-04 | Replaced by the NAM floor |
+| TC-TA-05 Off-standard inside attendance | TC-TA-04 | The paid-minutes check at approval, with the NAM floor behind it |
 | TC-TA-06 Exception list | TC-CAP-03, TC-CAP-05 | Review list that never blocks (DEC-33) |
 | TC-TA-07 Nightly pause job | — | Nothing to pause |
 | TC-TA-08 Bundle across lunch | TC-CAP-08 (b) | Calendar breaks taken out |
@@ -817,3 +840,4 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 1.1 | 2026-12-14 | TC-CAP-09 and TC-CAP-10 rewritten for one terminal rule with an idle time per terminal (MES-03, MES-04, MES-11 revised); F4 names the company default idle time. No figures change. |
 | 1.1 | 2026-12-15 | Spec DEC-13 amended, DEC-40, DEC-41 (Peter, 2026-12-15). **TC-CO-01** rewritten: difficulty on the style lowered by the line's earlier runs (R2 and R3 styles; returns at 60 and 120 days, after a year; one, two and three earlier runs). **New:** TC-CO-06 (the start window and an override), TC-CO-07 (a late credit keeps its run day), TC-PER-03 (the IE start date). **Changed:** TC-CAP-06 (credit date kept, booked on 1 November, SAM of the credit date, no production day), TC-EM-07 (a late credit's SAM; no version dated in a closed period), TC-EM-09 and TC-PER-02 (changes refused by booking period). F4 names the return window. **67 cases** (25 P1, 42 P2); the calculator computes or checks 47. |
 | 1.1 | 2026-12-16 | TC-CO-02: a variant where another style's credit, arriving later for a day in the gap, ends a run (runs rebuilt per line, technical design TD-75). No other figures change. |
+| 1.1 | 2026-12-18 | Spec DEC-31 revised (Peter, 2026-12-18): grants by request and approval. **TC-TA-01, 02** requested and approved (same figures). **TC-TA-03** rewritten: request and approval, waiting and refused requests counting nothing, locking, the approver's own entry; now P1. **TC-TA-04**: approval refused above paid minutes, the NAM floor when attendance comes in shorter. **TC-TA-07**: requests and sending back refused in a closed period. **New:** TC-TA-08 (a cap per code), TC-TA-09 (waiting requests hold up the close). TC-PER-01, TC-PER-02, F4 (no leader limit; caps per code) and Appendix A updated. **69 cases** (26 P1, 43 P2); the calculator computes or checks 48. |

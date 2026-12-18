@@ -48,7 +48,6 @@ P1 = {
     "return_days": 365,                          # §8.2 (DEC-13 amended 2026-12-15)
     "bundle_cap": 3.0, "combined_gap_min": 2.0,  # §9.2
     "repeat_window_s": 30, "undo_window_s": 60,  # §4.2, MES-12
-    "leader_grant_limit": 60.0,                  # §5.2
     "identity_timeout_h": 2.0,                   # MES-11
 }
 P = P1
@@ -215,8 +214,15 @@ def run_class(style_class, earlier_run_ends=(), days_after_start=None, p=P):
     return cls
 
 
-def leader_grant_ok(existing_leader_minutes, new_minutes, p=P):
-    return existing_leader_minutes + new_minutes <= p["leader_grant_limit"]
+def grant_approvable(paid, approved, minutes, cap=None, approved_in_code=0.0):
+    """§5.2 (DEC-31 revised 2026-12-18): approval is refused when the day's approved grants would
+    exceed its paid minutes, or the code's approved minutes would exceed the code's cap per
+    worker-day where the IE has set one (cap None: no cap)."""
+    if approved + minutes > paid:
+        return False
+    if cap is not None and approved_in_code + minutes > cap:
+        return False
+    return True
 
 
 # --------------------------------------------------------------------------------------
@@ -284,31 +290,49 @@ def _():
 @case("TC-TA-01")
 def _():
     g = [25, 20]
+    assert grant_approvable(480, 0, 25) and grant_approvable(480, 25, 20)
     return {"OS": sum(g), "NAM": nam(480, g)}
 
 
 @case("TC-TA-02")
 def _():
+    assert grant_approvable(480, 0, 480)            # OS-04 has no cap
     return {"NAM": nam(480, [480])}
 
 
 @case("TC-TA-03")
 def _():
-    first = leader_grant_ok(0, 40)
-    second = leader_grant_ok(40, 30)
-    assert first and not second
-    return {"leader total": 40 + 30}
+    # only approved grants count: a waiting or refused request leaves NAM at A
+    waiting = nam(480, [])
+    approved = nam(480, [40])
+    assert grant_approvable(480, 40, 20)            # the approver's own entry
+    with_own = nam(480, [40, 20])
+    return {"NAM waiting": waiting, "NAM approved": approved, "NAM with own": with_own}
 
 
 @case("TC-TA-04")
 def _():
-    return {"NAM": nam(300, [360])}
+    assert not grant_approvable(300, 0, 360)        # attendance complete: A = 300
+    assert grant_approvable(300, 0, 300)
+    assert grant_approvable(480, 0, 360)            # provisional: the calendar's 480
+    return {"NAM": nam(300, [360]), "above paid": 360 - 300}
 
 
 @case("TC-TA-05")
 def _():
     normal, ot_approved = 480, 60
     return {"A": normal + ot_approved, "provisional A": DAY}
+
+
+@case("TC-TA-08")
+def _():
+    cap = 120.0                                     # OS-03, set by the IE for this case
+    assert not grant_approvable(480, 0, 150, cap=cap)
+    assert grant_approvable(480, 0, 120, cap=cap)
+    assert not grant_approvable(480, 120, 30, cap=cap, approved_in_code=120)
+    assert grant_approvable(480, 120, 60)           # OS-01, no cap
+    assert grant_approvable(480, 0, 480)            # OS-04 on another day, no cap
+    return {"NAM capped": nam(480, [120]), "NAM with breakdown": nam(480, [120, 60])}
 
 
 @case("TC-TA-06")
@@ -676,8 +700,9 @@ EXPECTED = {
     "TC-CAP-08": {"elapsed": "885", "cap": "72.0", "counted": "72.0", "across lunch": "20"},
     "TC-TA-01": {"OS": "45", "NAM": "435"},
     "TC-TA-02": {"NAM": "0"},
-    "TC-TA-03": {"leader total": "70"},
-    "TC-TA-04": {"NAM": "0"},
+    "TC-TA-03": {"NAM waiting": "480", "NAM approved": "440", "NAM with own": "420"},
+    "TC-TA-04": {"NAM": "0", "above paid": "60"},
+    "TC-TA-08": {"NAM capped": "360", "NAM with breakdown": "300"},
     "TC-TA-05": {"A": "540", "provisional A": "480"},
     "TC-TA-06": {"idle": "45", "M8": "9.4%", "idle no finish": "0"},
     "TC-EM-01": {"EM_g": "336.0", "DD": "3.6", "EM_n": "332.4"},

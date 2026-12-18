@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_offstandard_grant_view_form" model="ir.ui.view">
+        <field name="name">ie.offstandard.grant.form</field>
+        <field name="model">ie.offstandard.grant</field>
+        <field name="arch" type="xml">
+            <form string="Request for Several Workers">
+                <group>
+                    <field name="employee_ids" widget="many2many_tags"/>
+                    <field name="date"/>
+                    <field name="code_id"/>
+                    <field name="minutes"/>
+                    <field name="note"/>
+                    <field name="is_approver" invisible="1"/>
+                </group>
+                <p class="text-muted">One request per worker. If any is refused, none is made.</p>
+                <footer>
+                    <button name="action_confirm" type="object" string="Request" class="btn-primary"/>
+                    <button name="action_confirm_approve" type="object" string="Request and Approve"
+                            invisible="not is_approver"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ie_offstandard_grant" model="ir.actions.act_window">
+        <field name="name">Request for Several Workers</field>
+        <field name="res_model">ie.offstandard.grant</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

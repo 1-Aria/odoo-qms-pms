@@ -78,7 +78,13 @@ class IeBaseCommon(MesCaptureFlow):
             {"method_id": method.id, "date_from": date, "sam": sam, "reason": reason}
         )
 
+    def _ready_to_close(self, period):
+        """Meet the close checks that later modules add, where their fields exist (ie_time's completeness date)."""
+        if "attendance_through" in period._fields:
+            period.sudo().attendance_through = period.date_to
+
     def _close(self, period):
+        self._ready_to_close(period)
         period.action_close()
         self.env["ie.period"]._ie_run_close()
         return period

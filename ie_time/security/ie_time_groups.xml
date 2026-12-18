@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="group_ie_grant_approver" model="res.groups">
+        <field name="name">Grant Approver</field>
+        <field name="category_id" ref="ie_base.module_category_industrial_engineering"/>
+        <field name="implied_ids" eval="[Command.link(ref('ie_base.group_ie_line_leader'))]"/>
+        <field name="comment">Approves, refuses and sends back off-standard grants. Production management.</field>
+    </record>
+</odoo>

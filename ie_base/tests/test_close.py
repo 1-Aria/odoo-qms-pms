@@ -45,6 +45,7 @@ class TestClose(IeBaseCommon):
             self.env["mes.credit"]._ie_enrich(periods=period)
             raise ValueError("the close failed")
 
+        self._ready_to_close(self.september)
         self.september.action_close()
         with patch.object(IePeriod, "_ie_close_steps", failing), mute_logger(
             "odoo.addons.ie_base.models.ie_period"

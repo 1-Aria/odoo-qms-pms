@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_offstandard_view_list" model="ir.ui.view">
+        <field name="name">ie.offstandard.list</field>
+        <field name="model">ie.offstandard</field>
+        <field name="arch" type="xml">
+            <list>
+                <header>
+                    <button name="action_ie_approve" type="object" string="Approve"
+                            groups="ie_time.group_ie_grant_approver"/>
+                    <button name="action_ie_refuse" type="object" string="Refuse"
+                            groups="ie_time.group_ie_grant_approver"/>
+                    <button name="action_ie_reset" type="object" string="Send Back"
+                            groups="ie_time.group_ie_grant_approver"/>
+                </header>
+                <field name="date"/>
+                <field name="employee_id"/>
+                <field name="code_id"/>
+                <field name="minutes" sum="Total"/>
+                <field name="note" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'requested'"
+                       decoration-success="state == 'approved'"
+                       decoration-danger="state == 'refused'"/>
+                <field name="create_uid" string="Requested By" optional="show"/>
+                <field name="decided_by_id" optional="show"/>
+                <field name="decided_at" optional="hide"/>
+                <field name="refusal_reason" optional="hide"/>
+                <field name="period_id" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_offstandard_view_form" model="ir.ui.view">
+        <field name="name">ie.offstandard.form</field>
+        <field name="model">ie.offstandard</field>
+        <field name="arch" type="xml">
+            <form string="Off-Standard Grant">
+                <header>
+                    <button name="action_ie_approve" type="object" string="Approve" class="btn-primary"
+                            invisible="state != 'requested'" groups="ie_time.group_ie_grant_approver"/>
+                    <button name="action_ie_refuse" type="object" string="Refuse"
+                            invisible="state != 'requested'" groups="ie_time.group_ie_grant_approver"/>
+                    <button name="action_ie_reset" type="object" string="Send Back"
+                            invisible="state == 'requested'" groups="ie_time.group_ie_grant_approver"/>
+                    <field name="state" widget="statusbar" statusbar_visible="requested,approved"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id" readonly="state != 'requested'"/>
+                            <field name="date" readonly="state != 'requested'"/>
+                            <field name="code_id" readonly="state != 'requested'"/>
+                            <field name="minutes" readonly="state != 'requested'"/>
+                        </group>
+                        <group>
+                            <field name="create_uid" string="Requested By" readonly="1"/>
+                            <field name="decided_by_id" invisible="state == 'requested'"/>
+                            <field name="decided_at" invisible="state == 'requested'"/>
+                            <field name="period_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <field name="note" readonly="state != 'requested'"
+                           placeholder="Why the time was lost, e.g. needle machine 12 down, mechanic came at 10:40"/>
+                    <group invisible="state != 'refused'">
+                        <field name="refusal_reason"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="ie_offstandard_view_search" model="ir.ui.view">
+        <field name="name">ie.offstandard.search</field>
+        <field name="model">ie.offstandard</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="code_id"/>
+                <field name="create_uid" string="Requested By"/>
+                <field name="decided_by_id"/>
+                <filter name="requested" string="Requested" domain="[('state', '=', 'requested')]"/>
+                <filter name="approved" string="Approved" domain="[('state', '=', 'approved')]"/>
+                <filter name="refused" string="Refused" domain="[('state', '=', 'refused')]"/>
+                <separator/>
+                <filter name="filter_date" string="Date" date="date"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_code" string="Code" context="{'group_by': 'code_id'}"/>
+                    <filter name="group_user" string="Requested By" context="{'group_by': 'create_uid'}"/>
+                    <filter name="group_decided_by" string="Decided By" context="{'group_by': 'decided_by_id'}"/>
+                    <filter name="group_employee" string="Worker" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_date" string="Date" context="{'group_by': 'date'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ie_offstandard_view_pivot" model="ir.ui.view">
+        <field name="name">ie.offstandard.pivot</field>
+        <field name="model">ie.offstandard</field>
+        <field name="arch" type="xml">
+            <pivot string="Grant Audit">
+                <field name="code_id" type="row"/>
+                <field name="create_uid" type="col"/>
+                <field name="minutes" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_ie_offstandard" model="ir.actions.act_window">
+        <field name="name">Off-Standard Grants</field>
+        <field name="res_model">ie.offstandard</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No off-standard time requested yet</p>
+            <p>Request minutes a worker could not spend on standard work: a breakdown, waiting for work, a meeting. A grant approver approves or refuses each request; only approved grants count.</p>
+        </field>
+    </record>
+
+    <record id="action_ie_offstandard_requests" model="ir.actions.act_window">
+        <field name="name">Grant Requests</field>
+        <field name="res_model">ie.offstandard</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', '=', 'requested')]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No grant requests are waiting</p>
+            <p>Select requests and approve or refuse them. Approval is refused beyond the worker's paid minutes of the day or a code's cap.</p>
+        </field>
+    </record>
+
+    <record id="ie_offstandard_code_view_list" model="ir.ui.view">
+        <field name="name">ie.offstandard.code.list</field>
+        <field name="model">ie.offstandard.code</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="max_minutes"/>
+                <field name="active" widget="boolean_toggle" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_ie_offstandard_code" model="ir.actions.act_window">
+        <field name="name">Off-Standard Codes</field>
+        <field name="res_model">ie.offstandard.code</field>
+        <field name="view_mode">list</field>
+    </record>
+</odoo>

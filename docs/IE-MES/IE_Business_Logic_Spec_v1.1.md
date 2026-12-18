@@ -53,16 +53,16 @@
 | DEC-16 | **Shadow mode before pay** (§14). | Agreed 2026-10-16 |
 | DEC-19 | **Real-time figures,** when built, use the same definitions as the period figures and are diagnostic only. | Agreed 2026-10-17; real-time deferred (DEC-34) |
 | DEC-21 | **All `[P]` parameters are configurable and dated.** Every figure uses the values in force for its date (§12). Capture settings (the repeat and undo windows, identity timeouts) are MES company settings instead, since they govern capture, not pay figures (technical design TD-62). | Agreed 2026-10-18; capture settings 2026-12-12 |
-| DEC-21a | **Which date a figure reads parameters on:** a period's pay and skill figures use the values in force on the period's first day; a run uses those in force on its first day. | Proposed (TD-51) |
+| DEC-21a | **Which date a figure reads parameters on:** a period's pay and skill figures use the values in force on the period's first day; a run uses those in force on its first day. | Agreed 2026-12-18 (TD-51) |
 | DEC-25 | **Bundles are capture records under the MO.** At cutting they are generated from the MO, each with a quantity, shade and line, and a ticket with one coupon per operation. The MO stays per product variant and order (or cut lot), for stock and valuation. | Agreed 2026-12-10 (D1) |
 | DEC-26 | **Start scan, and a finish scan when the bundle is done.** The first scan of a coupon credits the worker, dated by the scan's local date, and starts that bundle's time. Scanning the same coupon again finishes it. The finish is encouraged, never required: without it, the bundle's time runs to the worker's next start. There is no pause or resume, and nothing to do at breaks or shift end. | Agreed 2026-10-21 (TD-27, TD-11); finish scan 2026-12-11 |
 | DEC-27 | **Capture works offline.** A scan's time is the terminal's clock. The rules apply when scans reach Odoo: the earlier scan of a coupon keeps the credit, and doubtful scans go to a review list. | Agreed 2026-12-10 (D2) |
 | DEC-28 | **Skill is measured on the attended clock.** A family's efficiency = its net earned minutes ÷ the worker's net available minutes, shared between families each day by bundle time. Scan timing can only move time between families; it can never create or hide time. An IE test, or a qualification set by hand, is the manual path. | Agreed 2026-12-10 (D3, pace); revised 2026-12-11 |
 | DEC-29 | **The skill certificate** is a qualification per skill-evaluated family, plus one grade per worker from the number and grades of their qualified families. There is no expert level and no machine-class count. Upgrades are proposed by the data and confirmed by the IE; downgrades follow the rules. | Agreed 2026-12-10 (D4 amended); IE confirmation 2026-12-11 |
 | DEC-30 | **IE reports excess minutes without a skill multiplier.** Payroll combines the bonus with any skill pay. | Agreed 2026-12-10 (D5) |
-| DEC-31 | **Off-standard time is a grant of minutes** per worker and date, with a code and a note, approved by being entered. It has no clock time and no hard cap. Line leaders grant up to `[P 60]` minutes per worker-day; production managers grant any amount. Grants are audited monthly. | Grants agreed 2026-10-21 (TD-31); control revised 2026-12-10 (D6) |
+| DEC-31 | **Off-standard time is a grant of minutes** per worker and date, with a code and a note. It has no clock time.<br>• **Request and approval:** line leaders request grants; a grant approver (production management) approves or refuses them. Only approved grants count, and they are locked.<br>• **Controls at approval:** a day's approved grants may not exceed the worker's paid minutes, nor a code's cap per worker-day where the IE has set one.<br>• **Audit:** grants are audited monthly by code, requester, approver and line. | Grants agreed 2026-10-21 (TD-31); control revised 2026-12-10 (D6); request and approval, the paid-minutes check and caps per code instead of limits by role 2026-12-18 |
 | DEC-32 | **Paid minutes come from attendance's paid figures** (normal plus approved overtime minutes), the clock payroll pays from. | Agreed 2026-12-10 (review §8) |
-| DEC-33 | **Data problems never block pay or the close.** Unresolved review items stay uncredited and are reported. A scan that reaches Odoo after its period closed is credited in the first open period. A closed period is never recomputed. | Agreed 2026-12-10 (D10) |
+| DEC-33 | **Data problems never block pay or the close.** Unresolved review items stay uncredited and are reported. A scan that reaches Odoo after its period closed is credited in the first open period. A closed period is never recomputed. Waiting grant requests are management's own decisions, not data problems: they do block the close (DEC-31, §11.2). | Agreed 2026-12-10 (D10); grant requests 2026-12-18 |
 | DEC-34 | **v1 scope:** capture, standards, time, grants, quality, runs and ramp-up, skill, the bonus, periods and the payroll read. Line engineering, targets and plateaus, real-time, valuation from IE's SAM, SAM dispute records and costing come later (§15). | Agreed 2026-12-10 (D12) |
 | DEC-35 | **No maintenance link.** Line leaders raise maintenance requests themselves. | Agreed 2026-10-21 (TD-35) |
 | DEC-36 | **Monthly periods, closed in order.** The close evaluates skill for the next period. Payroll reads only closed records. | Agreed 2026-10-22 (TD-48 checks and order, TD-49) |
@@ -148,7 +148,7 @@ IE produces two things per worker per month:
 | **Idle time** | Paid minutes not covered by grants or bundle time (§7.3). |
 | **Review list** | Scans and bundle operations that need a supervisor's decision (§4.4). |
 | **Paid minutes (A)** | The worker's paid time on a day: normal plus approved overtime minutes, from attendance (§5.1). |
-| **Off-standard minutes (OS)** | Minutes granted for time the worker could not spend on SAM work (§5.2). |
+| **Off-standard minutes (OS)** | Minutes of approved grants, for time the worker could not spend on SAM work (§5.2). |
 | **Net available minutes (NAM)** | max(0, A − OS) for a day. |
 | **Gross earned minutes (EM_g)** | Σ quantity × SAM of the worker's credits. |
 | **Defect deduction (DD)** | Σ defective quantity × SAM × k_def, attributed to the worker (§6.3). |
@@ -235,7 +235,7 @@ This section states what IE needs from capture. How terminals work, what they sh
   - It matters most before a wait: a finish makes the wait visible as idle time (§7.3), which is the evidence for an off-standard grant.
   - Forgetting it costs nothing in pay.
 - **Repeats.** A scan of the same coupon within `[P 30 s]` of the start is ignored as an accidental double scan. A scan of a coupon the worker has already finished is ignored: there is no resume.
-- **A stop in the middle of a bundle** (breakdown, material) needs no scan. The leader grants the time (§5.2).
+- **A stop in the middle of a bundle** (breakdown, material) needs no scan. The leader requests a grant for the time (§5.2).
 - **Undo.** The last scan made on a terminal can be undone there within `[P 60 s]`, for a wrong coupon (MES specification, MES-12).
 - **Workers do nothing else.** There is no pause, and nothing to do at breaks or shift end.
 
@@ -273,7 +273,7 @@ Scans can arrive hours after they were made (DEC-27). Each is judged when it arr
 ### 4.5 Credits set or moved by hand
 - **Recorded.** A credit set or moved by a supervisor records who did it and when.
 - **A credit set by hand** is dated the day it is entered and has no bundle time.
-- **Moving a credit** to another worker keeps its date.
+- **Moving a credit** to another worker keeps its date. Its scan times are the first worker's, so it has no bundle time (§9.2).
 - **Moving or removing a credit is refused** when it is booked in a closed period. A late credit (§4.3) is booked in the open period, so it can still be moved or removed (DEC-41).
 
 ---
@@ -289,23 +289,30 @@ Scans can arrive hours after they were made (DEC-27). Each is judged when it arr
   - A period closes only once that date has reached the period's last day (§11.2).
 
 ### 5.2 Off-standard grants (DEC-31)
-**A grant records** worker, date, code, minutes and note, and who granted it.
-- **Approved by entry.** It counts from the moment it is entered.
-- **Several workers at once.** A line-wide event (meeting, outage) is one entry that creates a grant per worker.
-- **They add up.** Two grants for the same worker and day both count, whatever their codes.
-- **Open periods only.** A grant dated in a closed period is refused.
+**A grant records** worker, date, code, minutes and note; who requested it; and who approved or refused it, and when.
 
-**Limits by role, instead of a hard cap:**
-- line leaders' grants for one worker and date total at most `[P 60]` minutes;
-- production managers grant any amount: samples, training, off-site work, long outages.
+**Request and approval** (2026-12-18):
+- **Requested by a line leader,** after the fact, once the stop's length is known. The requester can change or withdraw a request while it waits.
+- **Approved or refused by a grant approver:** production management, who sees stops across lines and decides what they are worth. A refusal gives a reason. An approver's own entry can be approved at once.
+- **Only approved grants count.** A waiting or refused request has no effect on any figure.
+- **Approved grants are locked.** Nobody changes or deletes one. An approver can send it back to *requested* while its period is open; that is recorded.
+- **Several workers at once.** A line-wide event (meeting, outage) is one request that creates a grant per worker. Approvers approve them together or one by one.
+- **They add up.** Approved grants for the same worker and day all count, whatever their codes.
+- **Open periods only.** A grant dated in a closed period cannot be requested, approved or changed.
+- **The close waits** until no request dated in the period is waiting (§11.2).
 
-**Bound.** A day's grants beyond its paid minutes have no effect, because NAM cannot go below 0 (§5.3).
+**Controls at approval** (2026-12-18), instead of limits by role:
+- **Paid minutes.** A day's approved grants may not exceed the worker's paid minutes that day (§5.1): the final minutes when attendance is complete through the date, otherwise the calendar's expected minutes.
+  - Attendance completed later can still lower paid minutes below the day's grants. NAM then stops at 0 (§5.3), and the day is listed for the approver to correct while the period is open.
+- **A cap per code.** Each code may carry a maximum of minutes per worker-day, set by the IE. A code without one has no cap.
+  - The cap states policy: a worker waiting longer than OS-03's cap is to be given other work, not left waiting.
+  - Long outages, off-site work, organised training and samples normally have no cap.
 
-**Evidence.** Idle time (§7.3) shows where workers were paid but neither on a bundle nor granted. Leaders use it to see waiting and stops worth granting. A grant is still the leader's decision; idle time never becomes off-standard by itself.
+**Evidence.** Idle time (§7.3) shows where workers were paid but neither on a bundle nor granted. Leaders use it to see waiting and stops worth requesting. A grant is still management's decision; idle time never becomes off-standard by itself.
 
-**Audit.** A monthly report shows grants by code, by granting user and by line, as a share of paid minutes.
+**Audit.** A monthly report shows approved grants by code, requester, approver and line, as a share of paid minutes, and refused requests by requester.
 
-**Codes,** kept by the IE. Starting list:
+**Codes,** kept by the IE, each with its optional cap. No caps are set at the start. Starting list:
 
 | Code | Reason |
 |------|--------|
@@ -370,7 +377,7 @@ The defective quantity recorded against one bundle operation may not exceed the 
 ## 7. Daily figures and metrics
 
 ### 7.1 Worker-days
-IE keeps a worker-day for every date on which a worker in scope (DEC-14) has paid minutes, a credit, a grant or a deduction. Each holds:
+IE keeps a worker-day for every date on which a worker in scope (DEC-14) has paid minutes, a credit, an approved grant or a deduction. Each holds:
 - A, OS by code, and NAM;
 - EM_g: the production and repair credits dated that day;
 - DD: the deductions detected that day; and EM_n;
@@ -494,7 +501,7 @@ Skill applies to skill-evaluated families only (DEC-12). Qualifications and the 
   - The group's time runs from its first start to the worker's finish of any of its coupons, or to their next start outside the group.
   - The cap applies to the group's total standard minutes.
   - The group's minutes are split between its credits in proportion to their standard minutes.
-- **No bundle time:** credits set by hand and repair credits.
+- **No bundle time:** credits set by hand, repair credits, and credits a supervisor moved to another worker, whose start scan was made by someone else (2026-12-18).
 - **Bundle minutes count on the credit's date.**
 
 **Family shares, per worker-day:**
@@ -640,7 +647,8 @@ X  = max(0, IM − TM)            over the period, never summed per day
 A period can be closed when:
 - its last day has passed;
 - every earlier period is closed;
-- attendance is complete through its last day (§5.1).
+- attendance is complete through its last day (§5.1);
+- no grant request dated in the period is waiting for approval (§5.2).
 
 Open review items do not block it; they are listed (DEC-33). The close then:
 1. makes the period's worker-days and monthly records final;
@@ -685,7 +693,6 @@ Every `[P]` is a dated parameter (DEC-21). The values are the starting values fo
 | Ramp curves R1–R3, default class | §8.3, R1 | B | run's first day |
 | Run break, repeat window, return window | 2 production days, 90 days, 365 days | B | run's first day. The run break is read on the first day of the run a day would continue. The repeat window also sets the start window (§8.2) |
 | Bundle-time cap, combined-scan gap | 3 × standard, 2 min | B | period's first day |
-| Leader grant limit | 60 minutes per worker-day | C | grant's date |
 | Repeat-scan window | 30 s | C | An MES company setting, not a dated parameter (DEC-21, TD-62, agreed 2026-12-12) |
 | Mode (shadow / live) | shadow | C | period's first day |
 | Amendment effective date for standard errors | first day of the current period | C | — |
@@ -793,7 +800,7 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | FLAG-TECH-20 | **Close:** a long-running job, freezing the period, booking late items in the open period. |
 | FLAG-TECH-21 | **Defect limit** per bundle operation (was FLAG-TECH-13). |
 | FLAG-TECH-22 | **Payroll read:** payroll pulls the closed record; no dependency in either direction. |
-| FLAG-TECH-23 | **Grant limits** by role: line leaders and production managers. |
+| FLAG-TECH-23 | **Grant approval:** requests, approval and refusal by a grant approver, locking, the paid-minutes check and caps per code (DEC-31 revised 2026-12-18; was limits by role). |
 
 ---
 
@@ -860,3 +867,5 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 1.1 | 2026-12-14 | Terminal and §4.2 *Identity* follow the MES specification's single terminal rule (MES-03, MES-04, MES-11 revised). |
 | 1.1 | 2026-12-15 | **Ramp, start date and late credits** (Peter, 2026-12-15).<br>• **DEC-13 amended:** the ramp class is the style's difficulty (R1–R3); familiarity from the line's runs lowers it, by one per earlier run in the `[P 365]`-day return window, with none within `[P 90]` days; runs in the first `[P 90]` days after the IE start date get no ramp. Product type no longer defines R3 (DEC-38 amended).<br>• **DEC-40:** a start date per company; periods without gaps from it.<br>• **DEC-41:** booking at arrival; late credits keep the SAM and ramp of their credit date and never add production days; changes refused by booking period; no SAM versions dated in closed periods.<br>• §2 (credit and booking dates, ramp class, period), §3.3, §3.4, §4.3, §4.5, §8.1–8.4, §11.1 and §12 (return window, run-break read date) updated. |
 | 1.1 | 2026-12-16 | **What a family groups** (Peter, 2026-12-16): §2 definition and §3.1 guidance from fit-gap v0.3 §3.3 (FG-17, agreed 2026-10-20): skill that carries over on one machine type, style-independent; not by difficulty (that is the grade); a short list of a few dozen, not one per method; not timeSSD's sections; examples from fixture F1. A family has a code (technical design TD-73). No rule changes. |
+| 1.1 | 2026-12-18 | **Review before `ie_time` step 2** (Peter, 2026-12-18).<br>• §9.2 and §4.5: credits moved to another worker by a supervisor get no bundle time, since their start and finish times are the first scanner's (technical design TD-59).<br>• DEC-21a (parameter read dates) agreed, with technical design TD-51; `ie_base` and `ie_time` already read parameters that way. |
+| 1.1 | 2026-12-18 (later) | **Grants by request and approval** (Peter, 2026-12-18), after `ie_time` step 1's UI check showed a line leader changing a production manager's grant within the leaders' own limit. DEC-31 revised: line leaders request, a grant approver approves or refuses, only approved grants count and are locked; approval refused beyond the day's paid minutes or a code's cap per worker-day set by the IE; the 60-minute leader limit and limits by role removed. DEC-33: waiting requests block the close. §2 (OS), §4.2, §5.2, §7.1, §11.2, §12 (leader grant limit removed) and FLAG-TECH-23 updated. |

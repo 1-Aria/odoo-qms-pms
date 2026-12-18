@@ -194,8 +194,8 @@ decides the implementation, business and technical, with Peter's confirmation.
   MES-25; 5 tests, routes checked); its device checks wait for the hardware. **Order agreed 2026-12-14:** the IE
   modules go next (`ie_base` first) without waiting for hardware; a simulation script outside `addons/` (built
   with `ie_time`) feeds realistic scans through the sync route and carries V5; device checks and a one-line
-  pilot run in parallel once the hardware is ready (technical design §1, §14.3). Still Proposed: TD-59 and
-  TD-60, settled in `ie_time`'s module doc (TD-61 and TD-65 agreed 2026-12-15).
+  pilot run in parallel once the hardware is ready (technical design §1, §14.3). TD-61 and TD-65 agreed
+  2026-12-15; TD-59 and TD-60 2026-12-17.
 - **2026-12-15 decisions** (review before `ie_base`): the ramp class becomes the style's difficulty (R1–R3),
   lowered by the line's familiarity, with no ramp in the first 90 days after a company's IE start date
   (spec DEC-13 amended); an IE start date per company with periods without gaps (DEC-40); credits booked at
@@ -212,7 +212,22 @@ decides the implementation, business and technical, with Peter's confirmation.
   change hook, close; 118 post-tests with `mes_capture`; UI checked). **`ie_base` step 3 done** 2026-12-17 (runs:
   difficulty and familiarity, overrides; 130 post-tests with `mes_capture`; UI checked): Step 3.1 done 2026-12-17 (a run's style class fixed at creation,
   TD-75 amended; style fields tracked; *IE Product Type*; 132 post-tests). **`ie_base` complete;** technical design §5
-  aligned with it 2026-12-17. Next: the `ie_time` module doc (settle TD-59, TD-60 there).
+  aligned with it 2026-12-17. `ie_time` module doc written 2026-12-17
+  (`docs/modules/ie_time.md`, 3 steps); TD-59, TD-60 agreed and new TD-76 (bundle minutes and worker-days rebuilt
+  for every open period on a timer, no queue or hooks) agreed the same day. **`ie_time` step 1 code done 2026-12-17**
+  (grants, leader limit, completeness date; 11 tests; 143 post-tests with `mes_capture` and `ie_base`); its UI check
+  is pending (steps A–I in the last session's reply). Then `ie_time` step 2 (bundle minutes, worker-days, timed rebuild).
+  **2026-12-18 review before step 2** (Peter), in spec, technical design and `ie_time`'s doc the same day: moved credits
+  get no bundle minutes (spec §9.2, §4.5; TD-59); worker-days stop at yesterday and the rebuild runs one worker at a
+  time in savepoints, committing per worker from the scheduled job (TD-76); step 3 adds the grant's worker-day and line
+  (D12) and M6 over credits with bundle minutes only; DEC-21a/TD-51 and TD-48's background close agreed; watch items
+  TD-OPEN-16 (shares of credits without bundle minutes) and TD-OPEN-17 (groups at the cap); the simulation creates
+  attendance too. **`ie_time` step 1 UI checked 2026-12-18:** a line leader could edit a production manager's grant
+  past the limit, so grants became **request and approval** (spec DEC-31 revised, DEC-33; TD-77): leaders request, a
+  *Grant Approver* (its own group, production management) approves or refuses; only approved grants count and they
+  are locked; approval refused beyond the day's paid minutes or a code's cap; waiting requests block the close; the
+  leader limit is gone. Spec, rationale, function map, cases (69; calculator 48), TD and the `ie_time` doc (step
+  1.1; `ie_base` step 3.2 drops `ie.leader_grant_limit`) updated the same day. Next: step 1.1 code, then step 2.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

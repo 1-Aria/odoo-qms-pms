@@ -73,6 +73,7 @@ class TestBooking(IeBaseCommon):
     def test_closing_books_next(self):
         self._start(D(2026, 9, 1))
         self._close(self._period(D(2026, 9, 1)))
+        self._ready_to_close(self._period(D(2026, 10, 1)))
         self._period(D(2026, 10, 1)).action_close()
         self.assertEqual(self._period(D(2026, 10, 1)).state, "closing")
         credit = self._scan_credit(self.worker_a, self.op_1, self._at(9, 0, day=D(2026, 10, 20)))

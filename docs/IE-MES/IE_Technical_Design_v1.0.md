@@ -28,8 +28,8 @@
 | TD-56 | **Terminals authenticate with a per-terminal MES token** (MES-15), not an Odoo user.<br>• **Storage:** Odoo stores a hash of the token on the terminal's register entry.<br>• **Use:** the device sends it as `Authorization: Bearer <token>` to one route, `auth='public'`. The route checks the network and the token before anything else, then runs the MES methods with elevated rights.<br>• **Why not an Odoo API key** (the first draft of this version): a global API key also works as a password for Odoo's general external API (`odoo/odoo/addons/base/models/res_users.py:2306-2330`, `odoo/odoo/service/common.py:23-29`). A key copied off a device would read whatever its user can. | Agreed 2026-12-11 (MES-15) |
 | TD-57 | **Coupon code** `M<bundle id>-<operation id>`, printed as Code 128 through core's barcode route (`odoo/addons/web/controllers/report.py:56-59`). A badge can never look like one: core allows only letters and digits in a Badge ID (`odoo/addons/hr/models/hr_employee.py:441-446`). | Agreed 2026-12-12 |
 | TD-58 | **MES knows nothing of IE.** Rules about IE periods (booking dates, refusing changes in closed periods) are added by `ie_base` through a hook on `mes.credit`. | Agreed 2026-12-14 |
-| TD-59 | **Bundle minutes are derived by IE,** not stored by capture. Capture keeps start and finish times; `ie_time` computes each credit's bundle minutes from the worker's scans (§6.3). | Proposed; settled in `ie_time`'s module doc (Peter, 2026-12-15) |
-| TD-60 | **Paid minutes come from `hr.employee._attendance_days()`** (`addons/hr_attendance_day/models/hr_employee.py:43`): (normal + overtime hours) × 60 on days up to the period's completeness date, expected hours × 60 after it. IE reads no attendance intervals. Calendar breaks for bundle minutes come from the contract-aware `_employee_attendance_intervals(…, lunch=True)` (`odoo/addons/hr_contract/models/hr_employee.py:225-232`). | Proposed (spec DEC-32 Agreed); settled in `ie_time`'s module doc (Peter, 2026-12-15) |
+| TD-59 | **Bundle minutes are derived by IE,** not stored by capture. Capture keeps start and finish times; `ie_time` computes each credit's bundle minutes from the worker's scans (§6.3).<br>• **Agreed 2026-12-17,** with two precisions from `ie_time`'s module doc: a group ends at the **first** of a member's finish and the next group's start (spec §9.2); credits set by hand and late credits get no bundle minutes.<br>• **Added 2026-12-18 (Peter): credits moved to another worker** get no bundle minutes either. A move keeps the credit's start and finish times, which are the first scanner's (`addons/mes_capture/wizards/mes_credit_change.py`, judging leaves a fixed credit's times, `addons/mes_capture/models/mes_scan.py`, `_mes_judge`); in the new worker's sequence they would cut real bundles short. Only credits whose start scan is the worker's own count (spec §9.2). | Agreed 2026-12-17; moved credits 2026-12-18 |
+| TD-60 | **Paid minutes come from `hr.employee._attendance_days()`** (`addons/hr_attendance_day/models/hr_employee.py:43`): (normal + overtime hours) × 60 on days up to the period's completeness date, expected hours × 60 after it. IE reads no attendance intervals. Calendar breaks for bundle minutes come from the contract-aware `_employee_attendance_intervals(…, lunch=True)` (`odoo/addons/hr_contract/models/hr_employee.py:225-232`).<br>• **Agreed 2026-12-17,** checked against the code: `overtime_hours` is approved overtime only (`addons/hr_attendance_day/models/hr_employee.py:205-207`); a day of leave reads 0 expected hours; the lunch intervals fall back to the employee's calendar without a contract (`odoo/addons/hr/models/hr_employee.py:644-650`). | Agreed 2026-12-17 (spec DEC-32 Agreed) |
 | TD-61 | **Parameters through `base_time_parameter_strict`** (`_strict_get(code, date, company)`, `addons/base_time_parameter_strict/models/base_time_parameter.py:14`), created per company by a Settings action that never overwrites. IE managers edit only parameters whose code starts with `ie.`, through a record rule.<br>• **Added 2026-12-15:** a second group rule, `[(1, '=', 1)]` for `base_time_parameter.group_time_parameter`. Group rules are OR-ed over the user's groups that have one, and a group without a rule widens nothing (`odoo/odoo/addons/base/models/ir_rule.py:142-161`). Without it, a payroll manager (who holds `group_time_parameter`, `addons/l10n_vn_payroll/security/l10n_vn_payroll_security.xml:20-24`) who is also an IE manager would see only `ie.%` parameters.<br>• **Added 2026-12-15:** the action also sets the company's IE start date (TD-72), and the parameters' first versions are dated on it.<br>• **Read dates follow spec §12:** the bundle-time cap and combined-scan gap on the period's first day; the run break on the first day of the run a day would continue. Callers cache values per job run, since each read is a search. | Agreed 2026-12-15; closes v0.4 TD-OPEN-02 and payroll PTD-OPEN-01 |
 | TD-62 | **MES settings are company settings,** not dated parameters: the repeat and undo windows, the identity timeout, refresh and alert intervals. They govern capture, not pay figures (convention of v0.4 §2). The network allow-list is not one of them: it is server-wide (TD-66, 2026-12-12). | Agreed 2026-12-12 |
 | TD-63 | **Bundles of an MO marked done with a backorder** that have no credit on their last operation move to the backorder MO. | Agreed 2026-12-12 |
@@ -45,6 +45,8 @@
 | TD-73 | **`ie_base` fields and access, corrected against the code** (2026-12-15).<br>• **No `ie_product_tmpl_id`** on credits: `mes.credit.product_tmpl_id` (stored related, *Style*) already exists in `mes_capture`.<br>• **No `ie_grade` or `ie_skill_evaluated`** copied onto credits: nothing reads them there, and they would go stale when a family is regraded. Skill and grade read the family.<br>• **`ie.family.code`:** a code like the other master data (§2), so imports have a key.<br>• **Garment SAM** per variant, from the operations that apply to it (`_skip_operation_line`), not Σ over all of the BoM's operations (the module doc settles where it shows).<br>• **Access:** IE engineers are MRP administrators (Peter, 2026-12-15), so `ie_base` adds no write access on BoMs, operations, work centres, product templates or sections. IE users get read access to `mes.credit`, `mes.bundle`, `mrp.routing.workcenter` and `mrp.workcenter`. | Agreed 2026-12-15 |
 | TD-74 | **The archive's OB items, decided by name** (2026-12-15).<br>• **Kept (v0.4 TD-12):** BoM operation times follow the current SAM. When an operation gets a method, or its method's current SAM changes, `time_cycle_manual` becomes the current SAM and `time_mode` manual. Work orders finish with expected durations (TD-64), so these stay meaningful.<br>• **Kept (fit-gap R1, R2):** the line's warning banner shows `costs_hour ≠ 0` and a capacity other than 1.<br>• **Not built (fit-gap R3):** "no *Plan* on bundle MOs" stays a usage rule.<br>• **Dropped (fit-gap FG-16's table):** the timeSSD workflow code on the BoM (`ie_workflow_code`); it can be added if the IE asks for it. | Agreed 2026-12-15 |
 | TD-75 | **Runs: difficulty and familiarity** (spec DEC-13 amended, DEC-41; amends TD-44's note).<br>• **Days:** runs are built on `credit_date`, from active production credits with a method. A late credit (booked in a later period than its credit date) never adds a production day: it takes its line and style's run on its credit date when that day is a run day, else no run (r = 1).<br>• **Class:** the style's `ie_ramp_class` (else `ie.default_class`), lowered by familiarity: none when the line's last production day of the style is within `ie.repeat_days`; else lowered by one per earlier run of the style on the line whose last production day is within `ie.return_days` (new parameter, 365, read on the run's first day); none when the run starts within `ie.repeat_days` of the IE start date.<br>• **Fields on the run:** `class_source` (`style`, `default`, `override`); `familiarity` (`new`, `return`, `repeat`, `start`); `earlier_runs` (the count). The applied `ramp_class` may be R0. The `ie.ramp_curves` parameter keeps its R0 entry for overrides. <br>• **Added 2026-12-16 (review):** runs are rebuilt per line, for all its styles, from the earliest changed `credit_date`, since a run break counts the line's production days of any style: a credit of another style can end a run.<br>• **Amended 2026-12-17 (Peter): the style class is fixed on the run** when the run is created, like its curve. A change to a style's ramp class reaches only runs that start afterwards; a running run changes only through the override, with its reason and log. A style's ramp class change no longer flags its credits. The style's *Ramp Class* and *Product Type* are tracked in its chatter.<br>• **As built in `ie_base` (2026-12-17):** the builder treats only `closed` periods as frozen, so the close builds its own `closing` period; a line is rebuilt from the earliest of a credit's date and the start of the run it was linked to; runs starting on or after the rebuild date are set aside, without their days and invisible to the walk, until reused; a run spanning the rebuild date is reset to its earlier days.| Agreed 2026-12-15 |
+| TD-76 | **Bundle minutes and worker-days are rebuilt for every open period on a timer** (`ie_time`), not from `write_date` watermarks or a queue of changes.<br>• **Why:** a watermark misses a source that commits after a run with an older `write_date`, and a deleted attendance leaves none. A queue needs hooks on every source (credits, grants, attendance, the completeness date) and misses any dependency outside them: a credit on D+1 changes D's bundle minutes; leaves, holidays and calendars change paid minutes. A full rebuild needs no hooks and corrects itself on every run.<br>• **How:** a scheduled job rebuilds all open periods, writing only what changed; nightly to start, hourly once the simulation (§14.3) shows it is quick enough. A change of the completeness date, *Recompute Period* and the close trigger it at once; the close rebuilds its own period.<br>• **The cost:** figures up to one run old, which monthly figures and next-day grants do not need to beat.<br>• Enrichment and runs keep their flags (TD-71, TD-75).<br>• **Added 2026-12-18 (Peter): worker-days stop at yesterday** (company-local). Today's day would read the calendar's full expected minutes, all idle, until the next run.<br>• **Added 2026-12-18 (Peter): one worker at a time.** The rebuild writes bundle minutes onto credits that syncs (late finishes) and the enrichment job also write, so one transaction for everything would lose the whole run to a single conflict. Each worker is rebuilt in its own savepoint; a failure rolls back that worker only, is logged, and the next run redoes it. Called by the scheduled job, the rebuild commits after each worker and reports progress through `ir.cron._notify_progress` (`odoo/odoo/addons/base/models/ir_cron.py:734`); the framework itself commits only between calls of a job (`:390-445`). Tests and the close never commit: the close keeps its single savepoint, all or nothing. | Agreed 2026-12-17; yesterday and one worker at a time 2026-12-18 |
+| TD-77 | **Grants by request and approval** (spec DEC-31 revised 2026-12-18), replacing limits by role.<br>• **States:** `requested`, `approved`, `refused` on `ie.offstandard`, with who decided and when, and a refusal reason. Only approved grants count; approved and refused grants are locked; an approver can send one back while its period is open.<br>• **The approver** is a group of its own, `ie_time.group_ie_grant_approver`, implying the line leader. Not `mrp.group_mrp_manager`, which IE engineers hold (TD-73), and not implied by the IE manager: approval is production management's decision.<br>• **Checks at approval:** the day's approved grants within the worker's paid minutes (final up to the completeness date, else the calendar's expected minutes, TD-60), and within the code's cap per worker-day (`ie.offstandard.code.max_minutes`, 0 = none). Worker-days flag days whose grants exceed paid minutes once attendance is in.<br>• **The close** refuses while a grant dated in the period is `requested`.<br>• **Removed:** `limited`, the leader limit and the parameter `ie.leader_grant_limit` (dropped from `ie_base`'s catalogue in its next version; a created one stays, unused).<br>• **Why:** `ie_time` step 1's UI check (2026-12-18) showed a line leader editing a production manager's grant, and the limit counting only leaders' grants, so a worker-day passed 60 minutes. | Agreed 2026-12-18 |
 
 ### 0.2 Review of v0.4's decisions (spec OPEN-16)
 
@@ -73,8 +75,8 @@
 | TD-28 | No Odoo timer | Kept, extended by TD-64 |
 | TD-29 | One stretch per work order | Superseded by TD-59 |
 | TD-30 | Worker field edit on the work order | Superseded by credit moves in the back office (§3.9) |
-| TD-31 | Grants of minutes | Kept (Agreed) |
-| TD-32 | Daily cap | Superseded by limits by role (spec DEC-31) |
+| TD-31 | Grants of minutes | Kept (Agreed); approved by request and approval since 2026-12-18 (TD-77) |
+| TD-32 | Daily cap | Superseded by limits by role, then on 2026-12-18 by approval with the paid-minutes check and caps per code (TD-77) |
 | TD-33 | Bundle time ignores grants | Kept |
 | TD-34 | Station protocol | Kept (MES-04) |
 | TD-35 | No maintenance link | Kept (Agreed) |
@@ -90,10 +92,10 @@
 | TD-45 | Fitted profiles shown | Superseded: observed-curve report only |
 | TD-46 | θ per day, excess per month | Kept (Agreed) |
 | TD-47 | Monthly record | Kept, revised (`ie.worker.period`) |
-| TD-48 | Close: checks, order, background job, no reopen | Kept. No reopen is in spec DEC-33; the background job is Proposed |
+| TD-48 | Close: checks, order, background job, no reopen | Kept. No reopen is in spec DEC-33; the background job agreed 2026-12-18 (Peter), as built in `ie_base` (§10) |
 | TD-49 | Payroll pulls the closed record | Kept (Agreed); refusing open periods is in spec §11.5 |
 | TD-50 | Eligibility | Superseded: dropped |
-| TD-51 | Parameter dates | Still Proposed (spec DEC-21a) |
+| TD-51 | Parameter dates | Agreed 2026-12-18 (Peter; spec DEC-21a) |
 | TD-52 | Conversion cost before `ie_valuation` | Kept; the hand-over is deferred with valuation |
 
 ### 0.3 Fit-gap decisions on master data (agreed 2026-10-20)
@@ -133,7 +135,7 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | 1 | `mes_capture` | The capture parts of TC-CAP-01 to 05 (credits, repeats, conflicts, undo on the server, unscanned operations and credits by hand) and TC-EM-08 (credit date) pass as model tests, with arrival order not changing the outcome; the sync route answers `curl`. Done 2026-12-14 (75 tests) |
 | 2 | `mes_terminal` | Installed, routes checked with `curl` (done 2026-12-14). TC-CAP-04 (the undo on the device), TC-CAP-09, TC-CAP-10 and the manual terminal checks (§14.3) run when the terminal hardware is ready, in parallel with the IE modules, and do not block them (Peter, 2026-12-14). V5 runs with the simulation (§14.3) |
 | 3 | `ie_base` | Credits carry their booking, method, SAM and earned minutes; TC-EM-07, TC-CAP-06 (booking a late scan in the open period), TC-PER-03 (the start date), the refusal part of TC-EM-09 and the run cases TC-CO-01 to 07 pass. Done 2026-12-17 (steps 1–3.1; 55 tests; UI checked; module doc `docs/modules/ie_base.md`) |
-| 4 | `ie_time` | TC-TA-01 to 07, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass. The simulation (§14.3) is built with it |
+| 4 | `ie_time` | TC-TA-01 to 09, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass. The simulation (§14.3) is built with it |
 | 5 | `ie_quality` | TC-EM-01 to 06, 09 pass |
 | 6 | `ie_skill` | TC-SK-01 to 14 pass |
 | 7 | `ie_incentive` | TC-INC-01 to 12, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
@@ -453,9 +455,9 @@ Category "Industrial Engineering".
 | Group | Implies | Holds |
 |-------|---------|-------|
 | `ie_base.group_ie_user` | `base.group_user` | Read IE data, the monthly records included. Payroll officers get it. |
-| `ie_base.group_ie_line_leader` | User | Off-standard grants within the leader limit (§6.1) |
+| `ie_base.group_ie_line_leader` | User | Off-standard grant requests (§6.1) |
 | `ie_base.group_ie_engineer` | User | Master data (machine types, families, methods, product types), SAM versions, run overrides, qualification decisions (§8.3) |
-| `ie_base.group_ie_manager` | Engineer, Line leader | Periods and the close, the IE start date and parameters, grants without limit, dismissing |
+| `ie_base.group_ie_manager` | Engineer, Line leader | Periods and the close, the IE start date and parameters, dismissing. Approving grants needs `ie_time`'s *Grant Approver* (§6.1, TD-77) |
 
 - **IE engineers are MRP administrators** (Peter, 2026-12-15). They set methods on OB operations, ramp classes and product types on styles, sections and the line flags with those rights. `ie_base` adds no write access on core models or on `mes.section` (TD-73).
 - **IE users read capture data:** `ie_base` grants `group_ie_user` read access to `mes.credit`, `mes.bundle`, `mrp.routing.workcenter` and `mrp.workcenter`. `mes_capture`'s company rules apply.
@@ -596,7 +598,6 @@ Skill and grade read the family's grade and flag when they evaluate (§8); credi
 | `ie.repeat_days`, `ie.return_days` | integer | 90, 365 | run's first day. `ie.repeat_days` is also the start window |
 | `ie.run_break_days` | integer | 2 | the first day of the run a day would continue |
 | `ie.bundle_cap`, `ie.combined_gap_min` | float | 3.0, 2.0 | period's first day |
-| `ie.leader_grant_limit` | float | 60 | the grant's date |
 
 **Starting IE and creating parameters.** *Industrial Engineering → Configuration → Start IE* (the `ie.start` wizard), for IE managers, for the current company (TD-72):
 - **The first time,** it takes a start date, the first day of a month, writes `res.company.ie_start_date`, and creates the periods from it to the current month (§5.4).
@@ -691,9 +692,9 @@ Unique `(line_id, product_tmpl_id, date_start)`.
 
 ## 6. `ie_time`
 
-### 6.1 Off-standard grants (spec §5.2)
+### 6.1 Off-standard grants (spec §5.2, TD-77)
 
-**`ie.offstandard.code`:** `code`, `name` (translate), `active`. Seeded `noupdate` with OS-01 to OS-04 and OS-06 to OS-10 and their spec names: project vocabulary, edited freely by the IE.
+**`ie.offstandard.code`:** `code`, `name` (translate), `max_minutes` (Float (16, 4), *Cap per Worker-Day*: 0 means no cap, since a code nobody may use is archived instead), `active`. Seeded `noupdate` with OS-01 to OS-04 and OS-06 to OS-10 and their spec names, without caps: project vocabulary, edited freely by the IE.
 
 **`ie.offstandard`** has a chatter.
 
@@ -704,23 +705,38 @@ Unique `(line_id, product_tmpl_id, date_start)`.
 | `code_id` | Many2one | required, tracked |
 | `minutes` | Float (16, 4) | SQL CHECK `> 0`, tracked |
 | `note` | Text | |
-| `limited` | Boolean | Set at creation: the creator is neither an IE manager nor in `mrp.group_mrp_manager` |
+| `state` | Selection | `requested` (default) / `approved` / `refused`; read-only, tracked, index |
+| `decided_by_id`, `decided_at` | Many2one `res.users`, Datetime | Who approved or refused it, and when; read-only |
+| `refusal_reason` | Text | Required to refuse; read-only |
 | `period_id`, `company_id` | Many2one | |
 
+The requester is `create_uid` (*Requested By*).
+
+**The grant approver:** `ie_time.group_ie_grant_approver`, *Grant Approver*, in the Industrial Engineering category. It implies `ie_base.group_ie_line_leader`, so approvers also request and read IE. No other group implies it: production managers receive it by name (TD-77). The user form shows it as a checkbox beside the other IE groups (§5.1).
+
 **Rules:**
-- **The leader limit.** For a `limited` grant, the worker-day's `limited` grants may not exceed `ie.leader_grant_limit` on the grant's date. Beyond it the grant is refused: "*Name* already has N min of leader grants on *date*; the limit is M."
-- **Open periods only,** for create, write and unlink.
-- **The granting user** is `create_uid`, which the grant audit reads.
-- **Several workers at once:** the wizard `ie.offstandard.grant` creates one grant per worker, all or none.
+- **Requests.** Line leaders create grants in `requested`. While a grant is `requested`, its requester or an approver can change or delete it.
+- **Approve** (`action_ie_approve`, approvers, on one or many `requested` grants): each must be dated in an open period. Grants are taken by worker and date, the day's already approved grants first:
+  - **paid minutes:** the day's approved minutes plus this grant may not exceed the worker's paid minutes that day, from one `employee._attendance_days(date, date)` call (TD-60): (`normal_hours` + `overtime_hours`) × 60 when `date ≤ period.attendance_through`, else `expected_hours` × 60, and 0 for a date the method does not return. *"Approving %(minutes)s min would give %(name)s %(total)s min of grants on %(date)s, above the %(paid)s paid minutes."*
+  - **the code's cap:** where `code_id.max_minutes` > 0, the day's approved minutes of that code plus this grant may not exceed it. *"OS-03 is capped at 120 min per worker-day; %(name)s would have %(total)s min on %(date)s."*
+  - A refusal raises and approves none of the batch. Otherwise `state = approved`, `decided_by_id`, `decided_at`.
+- **Refuse** (wizard `ie.offstandard.refuse`, approvers, one or many `requested` grants): a reason is required; `state = refused` with the reason and the decision fields.
+- **Send back** (`action_ie_reset`, approvers, approved or refused grants in an open period): `state = requested`, decision fields cleared; the chatter records it through tracking.
+- **Locked.** An `approved` or `refused` grant cannot be written or deleted, except through these actions and the rebuild's `day_id` (step 3, §6.5). Refused grants stay, for the audit.
+- **Open periods only,** for create, write, unlink and every action.
+- **Several workers at once:** the wizard `ie.offstandard.grant` creates one request per worker, all or none. For approvers it also offers *Request and Approve*, which approves the new grants at once under the same checks.
+- **Concurrency:** two approvals of the same worker-day at the same moment could each pass the paid-minutes check. Approval locks the worker-day's grants (`SELECT … FROM ie_offstandard … FOR UPDATE`): a grant the other approval changed fails this transaction on the concurrent update, and Odoo retries it on a fresh snapshot. Locking an unchanged row such as the worker's `hr_employee` would not help under repeatable read, since the snapshot taken before the lock would still miss the other approval (corrected 2026-12-18, while writing `ie_time` step 1.1). A grant created and approved in one go by another transaction is not caught; the worker-day's *Grants above paid minutes* listing (§6.4) is the safety net.
+- **Only approved grants count** in worker-days (§6.4).
 
 **Access:**
 
-| | IE user | Line leader | IE manager |
-|--|---------|-------------|------------|
-| `ie.offstandard` | read | read, write, create, unlink | all |
-| `ie.offstandard.code` | read | read | all |
+| | IE user | Line leader | Grant approver | IE manager |
+|--|---------|-------------|----------------|------------|
+| `ie.offstandard` | read | read, write, create, unlink (requested only, by the rules above) | as line leader, plus the actions | as line leader |
+| `ie.offstandard.code` | read | read | read | all |
+| `ie.offstandard.refuse` | | | all | |
 
-`mrp.group_mrp_manager` users who grant also need the line-leader group.
+IE managers approve only if they also hold *Grant Approver*.
 
 ### 6.2 Completeness date
 `ie.period.attendance_through` (Date) is the last date with complete attendance. IE managers set it after each import.
@@ -736,8 +752,8 @@ Unique `(line_id, product_tmpl_id, date_start)`.
 
 **For one worker,** over the credits with `source = scan` and `active`, sorted by `date_start`:
 1. **Groups.** Consecutive credits of the same bundle whose starts are within `ie.combined_gap_min` of the previous one form a group. Otherwise each credit is its own group.
-2. **The group's end** is the earliest of:
-   - any member's `date_finish`;
+2. **The group's end** is the first of (spec §9.2):
+   - the earliest member's `date_finish`;
    - the next group's first `date_start`.
 
    With neither, the group is `ie_open` and its minutes are 0 for now.
@@ -745,7 +761,7 @@ Unique `(line_id, product_tmpl_id, date_start)`.
 4. **The cap** is `ie.bundle_cap` × the group's Σ `ie_em_gross`. Members without a SAM contribute no cap and get 0.
 5. **The split:** the group's minutes go to its credits in proportion to `ie_em_gross`.
 
-The computation runs for credits in open periods from the earliest changed `date_start` minus one day, so the previous credit's end is redone. Credits set by hand, and repairs, have no bundle minutes.
+The rebuild (TD-76, §6.4) computes it for every worker over the credits dated in the open periods, the first credit after them giving the last group's end. Credits set by hand, credits moved to another worker (their start scan is not the worker's own, TD-59), late credits (their credit date lies in a closed period) and repairs have no bundle minutes.
 
 ### 6.4 `ie.worker.day` (spec §7.1)
 
@@ -756,14 +772,15 @@ The computation runs for credits in open periods from the earliest changed `date
 | `line_id` | Many2one | The line with the most EM_g that day, else the line of the nearest credit in the period, earlier first |
 | `provisional` | Boolean | `date > period.attendance_through` |
 | `paid_minutes` | Float | See below |
-| `os_minutes` | Float | Σ grants |
+| `os_minutes` | Float | Σ approved grants |
 | `nam` | Float | max(0, paid − OS) |
 | `em_production` | Float | Σ `ie_em_gross` of the worker's production credits with a method and `ie_date` = date |
 | `em_gross` | Float | `em_production`; `ie_quality` adds repair credits |
 | `qty` | Float | pieces |
 | `bundle_minutes` | Float | Σ `ie_bundle_minutes` of credits with `credit_date` = date |
 | `idle_minutes` | Float | max(0, paid − OS − bundle minutes) |
-| `os_line_ids` | One2many `ie.worker.day.os` | `code_id`, `minutes` |
+| `os_line_ids` | One2many `ie.worker.day.os` | `code_id`, `minutes`, of approved grants |
+| `os_over_paid` | Boolean | `os_minutes > paid_minutes`: the filter *Grants above paid minutes*, for the approver to correct while the period is open (spec §5.2, TC-TA-04) |
 | `family_line_ids` | One2many `ie.worker.day.family` | See below |
 
 **Paid minutes** come from one call per worker and range, `employee._attendance_days(date_from, date_to)` (`addons/hr_attendance_day/models/hr_employee.py:43`, keys at `:241-249`):
@@ -781,23 +798,20 @@ The computation runs for credits in open periods from the earliest changed `date
 
 **Scope (spec DEC-14):** worker-days are built only for workers with at least one credit with a method, a repair credit, or a defect deduction in the period. For them, every date of the period with paid minutes or an IE event gets a day.
 
-**The builder** (`ie.worker.day._ie_build(pairs)`, with elevated rights) runs:
-- **every `[P 15 min]`,** for the (worker, date) pairs whose sources changed since a watermark:
-  - credits, by `ie_date` and `credit_date`;
-  - grants;
-  - `hr.attendance` (every date an attendance touches);
-  - defects and repairs (added by `ie_quality`);
-  - every date of a period whose `attendance_through` moved;
-- **at the close** (§10);
-- **from the manager's *Recompute period* action,** which catches deleted attendances (a deletion leaves no write date).
-
-Closed periods are skipped. Each run also refreshes bundle minutes (§6.3) before the days, and the open periods' monthly records after them (§8.5, §9.3).
+**The rebuild** (TD-76; `ie.worker.day._ie_rebuild(periods=None)`, with elevated rights) recomputes, for every open period, the bundle minutes (§6.3) and then every in-scope worker's days up to yesterday, writing only what changed and deleting days that no longer have paid minutes, grants or credits. Worker-days stop at yesterday (company-local): a provisional day reads the calendar's expected minutes, so today would show a full day of idle time. Each worker is rebuilt in its own savepoint; the scheduled job commits after each worker, the close does not (TD-76).
+- **A scheduled job** runs it nightly to start with, hourly once the simulation (§14.3) shows it is quick enough.
+- **It is triggered at once** when a period's `attendance_through` changes and by the manager's *Recompute Period*.
+- **The close** (§10) rebuilds its own period.
+- Closed periods are never rebuilt. Later modules (`ie_skill`, `ie_incentive`) refresh the open periods' monthly records after it (§8.5, §9.3).
 
 ### 6.5 Metrics (spec §7.3)
 Views over worker-days compute every ratio from grouped sums, never by averaging, through a `read_group` override or SQL report views (the module doc chooses):
 - M1, M3, M4, M5 and M7 from worker-days;
 - M6 pace from credits with bundle minutes;
 - M8 idle ratio from worker-days.
+- **M6's numerator** counts only credits that have bundle minutes (2026-12-18): credits set by hand, moved, late or not yet ended have earned minutes but no bundle minutes, and would inflate pace.
+
+**The grant audit by line** (function map 8.9, spec §5.2): grants carry the requester and approver but no line, and the worker-day's code lines carry the line but not the people. The rebuild writes each grant's worker-day onto the grant, and its line with it, so one pivot shows code × requester or approver × line (`ie_time` step 3, 2026-12-18).
 
 ---
 
@@ -983,7 +997,8 @@ Payroll reads `excess`, `grade` and the other fields. The record holds no money.
 **Checks,** reported together:
 - the period has ended;
 - every earlier period of the company is closed;
-- `attendance_through ≥ date_to` (`ie_time`).
+- `attendance_through ≥ date_to` (`ie_time`);
+- no grant dated in the period is `requested` (`ie_time`, TD-77, spec DEC-33 as amended 2026-12-18): *"%(count)s grant requests dated in the period are waiting for approval."*
 
 Open review items do not block the close (spec DEC-33); their count is shown.
 
@@ -1017,7 +1032,7 @@ There is no reopening.
 | 8.4 | Quality: defect rates, defects by operation, code and point, failed repairs | defects, worker-day family lines |
 | 8.6 | Incentive health: projected excess, share above threshold, ramp days against normal days | monthly records, worker-days |
 | 8.8 | Class mix and overrides; observed line efficiency per run day against the curve | runs and run days, worker-days by line |
-| 8.9 | Grant audit by code, granting user and line | grants |
+| 8.9 | Grant audit: approved grants by code, requester, approver and line; refused requests by requester; worker-days with grants above paid minutes | grants, worker-days |
 | 8.10 | Idle time by worker, line and day | worker-days |
 | 8.11 | Skill review | qualifications, evaluations |
 | 8.12 | Capture monitoring: review volume and age, coverage and finish-scan share by line, stale terminals | review items, credits, terminals |
@@ -1034,11 +1049,12 @@ Lists, pivots and graphs on stored fields; Excel through the views' export.
 | MRP user (planner) | Bundles, tickets; read credits and the review list | — |
 | MES supervisor (*Shop Floor: Supervisor*, TD-68) | Review list, credits by hand and moves, terminals and their tokens; reads MOs without editing them | — |
 | IE user (incl. payroll officers) | — | Read everything in IE |
-| IE line leader | — | Grants within the limit; repairs |
+| IE line leader | — | Grant requests; repairs |
+| IE grant approver (`ie_time`) | — | Approving, refusing and sending back grants, within paid minutes and the codes' caps (TD-77) |
 | IE engineer | — | Master data, SAM, run overrides, qualification decisions. As MRP administrators: methods on OB operations, ramp classes and product types on styles, sections (TD-73) |
-| IE manager | — | All of the above; grants without limit; periods and the close; the IE start date and parameters |
+| IE manager | — | All of the above except approving grants; periods and the close; the IE start date and parameters |
 | QC user | — | Defects and repairs |
-| MRP manager | Everything a supervisor can (implied); sections | Grants without limit (with the line-leader group) |
+| MRP manager | Everything a supervisor can (implied); sections | Nothing by itself: production managers who approve grants get *Grant Approver* |
 
 **Network and devices** (MES specification §9.2):
 - The sync endpoint answers only allowed networks (TD-66); behind Cloudflare, nginx restores the client address from `CF-Connecting-IP` (applied on test and production 2026-12-12).
@@ -1059,7 +1075,7 @@ Lists, pivots and graphs on stored fields; Excel through the views' export.
 | Unscanned detection | `mes_capture` | `[P 15 min]` |
 | Credit enrichment and runs | `ie_base` | `[P 5 min]` |
 | Next period ahead, waiting bookings, operation times of versions coming into force | `ie_base` | Daily |
-| Bundle minutes, worker-days, monthly records of open periods | `ie_time` and later | `[P 15 min]` |
+| Bundle minutes, worker-days, monthly records of open periods: a full rebuild (TD-76) | `ie_time` and later | Nightly; hourly once the simulation shows it is quick |
 | Close | `ie_base` | On demand |
 
 Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
@@ -1109,6 +1125,8 @@ Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
 
   JavaScript test suites cannot run on this image (its build strips the test assets).
 - **The simulation** (agreed 2026-12-14): a script outside `addons/`, like the IE prototype, creates workers with badges, bundles and tickets, and sends a realistic month of scans for about 150 workers through the real sync route as terminals would: batches from several terminals, late batches, conflicts, undos, missing finishes. It feeds the IE modules with realistic data, start and finish times included, and is the scaled production test.
+  - **It creates attendance as well as scans** (2026-12-18): the test instance holds no attendance after May 2026, so final worker-days would read 0 paid minutes.
+  - **It measures** how many bundle groups end at the cap (TD-OPEN-17).
 - **V5 (viability gate),** run with the simulation: a synthetic day of 4,000 scans, uploaded in batches from several terminals at once with `workers = 2`. Measure throughput, and check that the outcome matches the same scans sent in order.
 
 ---
@@ -1122,7 +1140,8 @@ Data and configuration, not design:
 - **Devices and users:**
   - company-owned devices locked to the app (kiosk or screen pinning), each with a register entry and a token;
   - the factory's fixed public IP in the server-wide allowed networks;
-  - Odoo users for the line leaders and supervisors who grant time or work the review list, with two-factor login if MES-20 is agreed.
+  - Odoo users for the line leaders who request grants, the production managers who approve them (*Grant Approver*) and the supervisors who work the review list, with two-factor login (MES-20).
+  - Caps per worker-day on the off-standard codes where the IE wants them; none are set at the start (spec §5.2).
 - **Optional, outside the module:** an nginx rule limiting `/mes` to the factory address, and a request-rate limit like the one on `/web/login`.
 - **Master data:**
   - machine types; families on their machine types, with grades; methods with SAM versions; product types on styles;
@@ -1130,7 +1149,7 @@ Data and configuration, not design:
   - ramp classes (R1–R3, difficulty) on styles;
   - `ie_is_line` on sewing lines, with `costs_hour = 0` and a capacity of 1 (TD-64, TD-74).
 - **Start IE** for the garment company (§5.5): the start date (the first day of the first shadow month), its periods and the IE parameters, with `ie.mode` = shadow. Runs in its first 90 days get no ramp unless the IE overrides them (spec DEC-13).
-- **Attendance:** imports kept up to date, and `attendance_through` set after each import.
+- **Attendance:** imports kept up to date, and `attendance_through` set after each import. *Attendance Complete Through* is set when payroll closes attendance, and the IE period is closed only after that: attendance corrected after the IE close never reaches the closed period. The two are linked by procedure, not in code (2026-12-18).
 - **Initial qualifications:** optionally recorded by test, so workers start from known skills (spec §9.7).
 
 ---
@@ -1157,7 +1176,9 @@ Data and configuration, not design:
 | TD-OPEN-10 | **Closed 2026-12-14:** settled in `docs/modules/mes_terminal.md` (plain classic scripts, IndexedDB stores, generated sounds, routes without extensions, the app at `/mes/`). |
 | TD-OPEN-11 | Ticket paper format and printer (MES OPEN-M3). |
 | TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16). |
-| TD-OPEN-13 | Still Proposed: TD-59 and TD-60, settled in `ie_time`'s module doc. TD-53, 57, 62, 63 and 64 were agreed on 2026-12-12; TD-54, 55 and 58 on 2026-12-14; TD-61 and TD-65 on 2026-12-15. DEC-21a (parameter dates) is still Proposed in the spec. |
+| TD-OPEN-13 | **Closed 2026-12-17:** TD-59 and TD-60 agreed with `ie_time`'s module doc. TD-53, 57, 62, 63 and 64 were agreed on 2026-12-12; TD-54, 55 and 58 on 2026-12-14; TD-61 and TD-65 on 2026-12-15. DEC-21a (parameter dates) and TD-51 agreed on 2026-12-18. |
+| TD-OPEN-16 | **Watch, shadow mode (2026-12-18):** family shares of credits without bundle minutes. On a mixed day, credits set by hand, moved or late have earned minutes but no bundle minutes, so their family gets earned minutes without a share of NAM, which raises its efficiency. Measured in shadow mode; no spec change. A possible rule, not adopted: such credits count their standard minutes as bundle time for the shares. |
+| TD-OPEN-17 | **Watch, simulation (2026-12-18):** bundle groups ending at the cap. Calendar breaks are lunch lines only (`odoo/addons/hr_contract/models/hr_employee.py:225-245`), so a day's last bundle without a finish runs overnight into the cap (spec TC-CAP-08a) and gives its family up to 3 × its standard minutes. The simulation measures the share of groups at the cap. |
 | TD-OPEN-15 | Proposed by a reviewer, not agreed: per run, the minutes the ramp gave away, Σ (θ − θ_day) × NAM over its ramp days, as the cost of the ramp. To be put to Peter in `ie_incentive`'s module doc. |
 | TD-OPEN-14 | **Closed 2026-12-14.** Cancelling an MO cancels its bundles and keeps their credits; the reference set includes bundles of MOs done within the last 7 days (§3.9, §3.11). Was: for `mes_capture` step 2: what cancelling an MO does to bundles that already hold credits (spec §4.1 "a cancelled bundle earns nothing" against refusing to cancel a credited bundle), and whether the reference set includes bundles of done MOs, whose late scans are valid. |
 
@@ -1173,7 +1194,7 @@ Data and configuration, not design:
 | FLAG-TECH-20 Close | §10 |
 | FLAG-TECH-21 Defect limit | §7.1 |
 | FLAG-TECH-22 Payroll read | §9.4 |
-| FLAG-TECH-23 Grant limits | §6.1 |
+| FLAG-TECH-23 Grant approval | §6.1, TD-77 |
 | FLAG-TECH-M1 MO split, merge, quantity change | §3.2: cancel, backorder (TD-63). Splitting and merging MOs that have open bundles are refused (`_pre_action_split_merge_hook`). A change of MO quantity is free: bundle quantities stand on their own |
 | FLAG-TECH-M2 Code formats | §3.3, TD-57 |
 | FLAG-TECH-M3 PWA | §4 |
@@ -1207,3 +1228,7 @@ Data and configuration, not design:
 | 1.0 | 2026-12-16 (review 2) | TD-70: the retry a lost lock race relies on needs `mes_capture` step 2.1 (concurrency failures re-raised from `_mes_receive`), before `ie_base` step 2; §3.7 *Errors* and §3.8 follow-up updated. |
 | 1.0 | 2026-12-17 | TD-75 amended (Peter): a run's style class is fixed when it is created; a style's ramp class change reaches new runs only and flags nothing; ramp class and product type tracked on the style (§5.3, §5.6, §5.7, TD-71 note). |
 | 1.0 | 2026-12-17 (as built) | §5 aligned with `ie_base` as built (steps 1–3.1, 55 tests): TD-72 and TD-75 notes (the start action in IE's menu and the start date set once; the builder's closed-only rule, how far back a rebuild reaches, runs set aside, spanning runs reset); §5.1 checkboxes; §5.3 garment SAM with elevated rights on both variant forms, *IE Product Type*; §5.4 the builder's closed dates; §5.5 the start wizard; §5.6 *Waiting*, `ie_run_id`, `ie_late`, IE's credit lists; §5.7 rebuilds. |
+| 1.0 | 2026-12-17 (`ie_time`) | TD-59 and TD-60 agreed (Peter) with `ie_time`'s module doc; new TD-76: bundle minutes and worker-days rebuilt for every open period on a timer instead of watermarks or a queue. §6.3 (the group ends at the first of finish and next start; no bundle minutes for credits by hand and late credits), §6.4 (the rebuild, days up to today), §13 and TD-OPEN-13 updated. |
+| 1.0 | 2026-12-18 | Review before `ie_time` step 2 (Peter, 2026-12-18). TD-59: credits moved to another worker get no bundle minutes (spec §9.2). TD-76: worker-days stop at yesterday; each worker rebuilt in its own savepoint, the scheduled job committing after each, the close keeping one savepoint. §6.5: M6's numerator counts only credits with bundle minutes; the rebuild writes each grant's worker-day and line for the grant audit (step 3). TD-48's background close and TD-51 (spec DEC-21a) agreed. §14.3: the simulation creates attendance and measures groups at the cap. §15: *Attendance Complete Through* set when payroll closes attendance, the IE close after it. New watch items TD-OPEN-16 (shares of credits without bundle minutes) and TD-OPEN-17 (groups at the cap). |
+| 1.0 | 2026-12-18 (step 1.1) | §6.1 concurrency: approval locks the worker-day's grants, not the worker's employee row, which would not stop a race under repeatable read. |
+| 1.0 | 2026-12-18 (later) | New TD-77 (Peter): grants by request and approval, after spec DEC-31's revision. §6.1 rewritten (states, the *Grant Approver* group, approve, refuse and send back, the paid-minutes check and caps per code, locking, access); §6.4 counts approved grants and adds `os_over_paid`; §10 close check for waiting requests; §5.1, §5.5 (`ie.leader_grant_limit` removed), §11 (8.9), §12, §15 and §17.2 updated; TD-31 and TD-32 notes in §0.2. |

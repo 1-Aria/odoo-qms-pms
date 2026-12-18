@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<!-- Spec §5.2's starting list; OS-05 (repair) is retired. The IE edits and adds freely. -->
+<odoo noupdate="1">
+    <record id="os_01" model="ie.offstandard.code"><field name="code">OS-01</field><field name="name">Machine breakdown / mechanic wait</field></record>
+    <record id="os_02" model="ie.offstandard.code"><field name="code">OS-02</field><field name="name">Material wait</field></record>
+    <record id="os_03" model="ie.offstandard.code"><field name="code">OS-03</field><field name="name">Waiting for work</field></record>
+    <record id="os_04" model="ie.offstandard.code"><field name="code">OS-04</field><field name="name">Power or utility outage</field></record>
+    <record id="os_06" model="ie.offstandard.code"><field name="code">OS-06</field><field name="name">Company meeting / organised training</field></record>
+    <record id="os_07" model="ie.offstandard.code"><field name="code">OS-07</field><field name="name">Non-standard assignment</field></record>
+    <record id="os_08" model="ie.offstandard.code"><field name="code">OS-08</field><field name="name">Other approved</field></record>
+    <record id="os_09" model="ie.offstandard.code"><field name="code">OS-09</field><field name="name">Style changeover setup</field></record>
+    <record id="os_10" model="ie.offstandard.code"><field name="code">OS-10</field><field name="name">Off-site work</field></record>
+</odoo>

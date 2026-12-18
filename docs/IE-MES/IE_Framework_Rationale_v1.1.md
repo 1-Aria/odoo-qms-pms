@@ -14,7 +14,7 @@
 | Symbol | Meaning | Symbol | Meaning |
 |--------|---------|--------|---------|
 | A | Paid minutes (normal + approved overtime) | LW | Learner leeway |
-| OS | Off-standard minutes granted | IM | Incentive minutes = EM_n + LW |
+| OS | Off-standard minutes of approved grants | IM | Incentive minutes = EM_n + LW |
 | NAM | Net available minutes = A − OS | θ, θ_day | Threshold factor (normal, per day) |
 | EM_g | Gross earned minutes = pieces × SAM | TM | Threshold minutes |
 | DD | Defect deduction | X | Excess minutes = max(0, IM − TM) |
@@ -55,7 +55,7 @@ Payroll decides what both are worth (DEC-08). Everything is measured in **standa
 - **v1.1 replaces** what had grown around the core with simpler parts:
   - bundles as light records under the MO;
   - offline capture whose problems go to a review list;
-  - grants of minutes with limits by role;
+  - grants of minutes, requested by line leaders and approved by production management;
   - one learner factor;
   - one grade per worker;
   - no skill multiplier;
@@ -115,7 +115,7 @@ A side-seam bundle of 20 pieces has 20 × 1.20 = **24** standard minutes.
 | 09:11 | Start bundle 103 | Bundle 102's time runs 08:28–09:11 = 43 minutes |
 
 - **What the forgotten finish hides.** Bundle 102 took 23 minutes, then A waited 20 minutes for the next bundle. Without the finish, the wait sits inside bundle 102's time (43 minutes, under the cap of 72).
-- **With the finish:** bundle time is 23 minutes and **20 minutes of idle time** appear. The leader sees them and can grant OS-03 (waiting for work), which raises A's bonus.
+- **With the finish:** bundle time is 23 minutes and **20 minutes of idle time** appear. The leader sees them and can request OS-03 (waiting for work), which raises A's bonus once it is approved.
 - **Either way, A's credits are the same: 72.0 minutes for three bundles.**
 
 ### 3.3 Why this form
@@ -133,7 +133,7 @@ A side-seam bundle of 20 pieces has 20 × 1.20 = **24** standard minutes.
 - **Combined station.** Sleeve hem and bottom hem of one bundle are started within 2 minutes. Their standard minutes are 18 + 16 = 34, and the group takes 38 minutes. It is split 20.1 and 17.9, in proportion to standard.
 - **Overnight.** A bundle started at 16:50 with no finish runs to the next morning's first start. Its counted time stops at 3 × standard, and the excess shows as idle.
 - **Forgotten start.** Nobody is credited. Once the bundle's last operation is credited, the operation shows on the review list as unscanned; a supervisor credits it by hand or leaves it.
-- **Mid-bundle breakdown.** No scan is needed; the leader grants the time.
+- **Mid-bundle breakdown.** No scan is needed; the leader requests a grant for the time.
 - **A scan arriving after its month closed** is booked on the first day of the open month. It keeps the SAM of the day the work was done and never adds a ramp day (DEC-41). Closed months never change.
 
 ---
@@ -143,7 +143,7 @@ A side-seam bundle of 20 pieces has 20 × 1.20 = **24** standard minutes.
 ### 4.1 Formula
 ```
 A    = paid minutes: normal + approved overtime minutes, from attendance
-OS   = minutes granted by leaders and managers, by code
+OS   = minutes of approved grants, by code
 NAM  = max(0, A − OS)        the time the worker is accountable for output
 ```
 
@@ -152,8 +152,8 @@ NAM  = max(0, A − OS)        the time the worker is accountable for output
 | Item | How it was recorded | Minutes |
 |------|---------------------|---------|
 | Paid A | Attendance | 480 |
-| Machine breakdown (OS-01) | The leader granted it | 25 |
-| Waiting for work (OS-03) | The leader granted it, seeing idle time | 20 |
+| Machine breakdown (OS-01) | Requested by the leader, approved by the production manager | 25 |
+| Waiting for work (OS-03) | Requested by the leader, seeing idle time; approved | 20 |
 | **OS** | | **45** |
 | **NAM = 480 − 45** | | **435** |
 
@@ -162,21 +162,28 @@ NAM  = max(0, A − OS)        the time the worker is accountable for output
   - Early arrivals that attendance trims, and unapproved overtime, are not in A, so pay and efficiency never disagree about how long someone worked.
   - IE reads one number per worker per day; it does not handle scan intervals or attendance rules.
 - **Grants, not pauses (DEC-31).**
-  - A grant is minutes, a code and a note. It has no clock time, so there is nothing to overlap, pause or approve.
+  - A grant is minutes, a code and a note. It has no clock time, so there is nothing to overlap or pause: the one decision is whether the minutes are approved.
   - It covers stops during a bundle and between bundles alike.
-  - Leaders grant after the fact, once they know how long a stop lasted.
-- **Limits by role instead of a hard cap.**
-  - The old 60-minute daily cap made long non-production work (samples, training, off-site work) impossible to protect.
-  - Now line leaders grant up to `[P 60]` minutes per worker-day for everyday stops, and production managers grant any amount.
-  - No source found in the research caps off-standard time. Practice is approval and audit, and the monthly report by granting user and code is that audit.
+  - Leaders request after the fact, once they know how long a stop lasted.
+- **Request and approval (DEC-31, revised 2026-12-18).**
+  - **A grant is money.** It lowers the worker's threshold, so in live mode every approved minute can raise the bonus. Decisions that turn into money follow Odoo's usual pattern: the person close to the work requests, someone with authority approves, and what is approved stays as approved.
+  - **Most stops are plant matters:** breakdowns, material delays, outages. A production manager sees them across lines, and sees when the same cause comes back; a line leader sees one line.
+  - **The research agrees.** No source caps off-standard time; practice is approval by a supervisor and audit (review §5, N1).
+  - **Limits by role leaked.** Under the first version, a leader could edit a production manager's grant, and the limit counted only the leaders' own grants, so a worker-day could exceed it (`ie_time` step 1's UI check, 2026-12-18). Approval removes the limit and the question of who may change what: requests change freely, approved grants not at all.
+  - **The cost** is one more step per grant. Leaders still request the next day, a line-wide event is one request, and the approver approves a list at once.
+- **Controls at approval, not limits by role.**
+  - **Paid minutes.** A grant cannot cover more time than the worker was paid that day. This catches typing errors such as 480 for 48 and keeps the audit honest; the design review had the same bound (review §6.2). Before attendance is complete the check uses the calendar's expected minutes; if attendance later comes in shorter, NAM stops at 0 and the day is listed for the approver.
+  - **A cap per code, not one cap for all.** A single cap cannot work: outages, off-site work, organised training and samples legitimately take whole days, which is why the old 60-minute cap was dropped. A cap on a code states policy where long time calls for action: a worker waiting for work longer than OS-03's cap is to be given other work. No caps are set at the start; the IE sets them from what shadow mode shows (§15).
 - **Idle time as evidence.** Where workers scan finishes, idle time shows paid time that was neither on a bundle nor granted. It points leaders at the waits worth granting, but never becomes off-standard by itself.
 
 ### 4.4 Edge checks
 - **A day of pure downtime** (A = 480, OS = 480): NAM = 0. The day adds nothing to the month's figures, good or bad.
-- **Grants above paid minutes** have no effect beyond NAM = 0.
+- **Grants above paid minutes** are refused at approval. When attendance later comes in shorter than the approved grants, NAM stops at 0 and the day is listed for the approver to correct.
 - **An unexplained 30-minute chat** stays in NAM, and efficiency falls, as it should.
 - **Statutory breaks for women,** taken at the start or end of the shift, are not in A, so they lower nothing. Taken mid-shift, they are granted.
-- **A whole day off-site:** a manager grants it under OS-10, and the day drops out.
+- **A whole day off-site:** requested and approved under OS-10, which has no cap, and the day drops out.
+- **A long wait for work** beyond OS-03's cap is refused above the cap. The leader gives the worker other work, under OS-07 (non-standard assignment) when it has no SAM.
+- **A request still waiting at month end** holds up the close until it is approved or refused (§10).
 
 ---
 
@@ -486,7 +493,7 @@ Under the earlier rule every return after 90 days got the full 495.2 minutes, ho
 ## 10. Periods, close and payroll
 
 ### 10.1 What happens at month end
-1. **Attendance** for the month is complete.
+1. **Attendance** for the month is complete, and **every grant request** for the month is approved or refused.
 2. **The IE closes the period.** Open review items are listed but do not block it.
 3. **The close** makes the worker-days and monthly records final. It evaluates skill and proposes upgrades for the IE to confirm in the new month, and sets the qualifications and grade for the next month.
 4. **Payroll reads** each worker's closed record: X, the grade and qualifications, and the figures behind them. It decides what to pay.
@@ -495,6 +502,7 @@ Under the earlier rule every return after 90 days got the full 495.2 minutes, ho
 - **Data problems never block pay (DEC-33).** A forgotten scan, a conflict or a late upload makes a figure less complete, but it never holds up the close or payroll.
   - Unresolved items are reported and left uncredited, which gives every worker a reason to scan.
   - Anything that arrives late is booked in the open month, as a late defect is.
+- **Waiting grant requests are different** (2026-12-18). They are management's own decisions, a click each, and a request decided after the close could never count. They hold up the close.
 - **No reopening.** Payroll has used the figures. A correction lands in the next month, like everything else that arrives late.
 - **A start date per company, and months without gaps (DEC-40).** Months exist only from the day IE starts, one after another. A terminal whose clock was wrong cannot open a stray month years back, which would otherwise become the "first open month" every late scan is booked into. Credits from before the start, test data included, stay outside IE.
 - **Shadow mode first (DEC-16).** Everything is computed but nothing is payable, for a calibration period. It:
@@ -534,7 +542,7 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 |------|-----------------|-----------|
 | Breakdown, material shortage, power cut | Worker | Grants (§4) |
 | Waiting for work | Worker | Grant OS-03, with idle time as evidence |
-| Samples, training, off-site days | Worker | Grants by a production manager |
+| Samples, training, off-site days | Worker | Approved grants under codes without a cap |
 | Moved to an unfamiliar family | Worker | Learner leeway (§8) |
 | A new style for the whole line | Worker | Ramp threshold (§9) |
 | A forgotten finish or a scan problem | Worker | Pay never uses bundle time; the review list for credits |
@@ -543,7 +551,7 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Versatility that does not show in output | Worker | Grade reported for skill pay |
 | Paying for defective work | Company | Deduction; repair credit only when it passes |
 | Gaming with scan times | Company | Pay and skill on the attended clock; scans only share time |
-| Generous grants | Company | Limits by role; monthly audit by granting user |
+| Generous grants | Company | Approval by production management, within paid minutes and the codes' caps; monthly audit by requester and approver |
 | A wrong skill upgrade | Company | IE confirms each upgrade |
 | Fake quantities | Company | One worker per bundle operation, whole quantity |
 | Untested parameters | Both | Shadow mode |
@@ -560,7 +568,7 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Not scanning finishes | Idle time hidden, pace lower. Bonus and skill unchanged on single-family days. |
 | Scanning a coupon for work not done | Someone else's scan conflicts, which puts it on the review list. Defects found later fall on the scanner. |
 | Not scanning work done | No credit for it. The worker loses. |
-| Asking leaders for generous grants | Leaders are limited to 60 minutes a day; grants are audited by granting user. |
+| Asking leaders for generous grants | Leaders only request. Production management approves, within paid minutes and the codes' caps, and the audit shows requests and approvals by person. |
 | Holding work back for a better day | Pointless: the month is computed as a whole. |
 
 ---
@@ -576,7 +584,8 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Skill from pace (spec v1.0) | The worker controls bundle time, so pace can be gamed |
 | Splitting time by earned minutes | Every family would show the worker's overall efficiency |
 | Bundle time cut to attendance intervals (v0.6 option B) | Interval arithmetic, a calendar fallback and an exception, only to refine shares that calendar breaks already handle |
-| A hard 60-minute grant cap | Made long non-production work impossible to protect |
+| A hard 60-minute grant cap | Made long non-production work impossible to protect. Caps per code keep a cap where it states policy |
+| Grants approved by entry, with limits by role (v1.1 until 2026-12-18) | A leader could change a manager's grant and the limit counted only leaders' grants; minutes that become money were decided without anyone above the line |
 | Four levels per family (ILUO) and tiers by machine class | More rules without better answers; families imply machine diversity, since each belongs to one machine type |
 | No machine types or product types (the design review's summary) | Nothing would tie a family to a machine, so the grade could stop reflecting machine range; reports, ramp overrides and later plateaus need the product type. Restored (DEC-38) |
 | A skill multiplier on the bonus | Pays skill twice once skill pay exists; hid floaters' skill when their output was low |
@@ -592,7 +601,7 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 ## 15. What to watch in shadow mode and after go-live
 
 1. **Scanning discipline.** Coverage and the share of bundles with a finish, by line. Review-list volume and how quickly supervisors clear it.
-2. **Grants.** By code, line and granting user, against idle time. Many grants without idle, or idle without grants, both need a look.
+2. **Grants.** By code, line, requester and approver, against idle time. Many grants without idle, or idle without grants, both need a look. Refused requests by requester; long grants by code, to decide which codes need a cap and at what.
 3. **Threshold reachability.** The share of qualified workers with X > 0 in a normal month.
 4. **Leeway sizing.** Whether the leeway roughly offsets the learning loss, without becoming a windfall.
 5. **Ramp curves.** Observed curves against the classes, separately for new runs, returns and repeats, so the steps for returns can be checked; the class mix and overrides per line.
@@ -610,4 +619,5 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | 1.1 | 2026-12-11 | Rewritten for spec v1.1:<br>• capture with bundles under the MO, start and optional finish scans, offline rules;<br>• paid minutes from attendance, grants with limits by role, idle time as evidence;<br>• repair credit;<br>• skill as family efficiency on the attended clock, with the gaming test, IE-confirmed upgrades and one grade;<br>• bonus with one leeway and no multiplier, including C's case;<br>• ramp class on the style with the repeat rule;<br>• close that never blocks;<br>• alternatives and watch list updated.<br>Figures checked by script. |
 | 1.1 | 2026-12-12 | Master data restored (spec DEC-38): why each family sits on one machine type, the skill-evaluated default, product types and sections (§2.1, §5.3, §7.3, §14). |
 | 1.1 | 2026-12-15 | Spec DEC-13 amended, DEC-40, DEC-41: the ramp as difficulty and familiarity, with the relearning reason, the worth of the ramp per run, the start window and late credits (§1, §9.1–9.4); late scans and SAM by the day the work was done (§3.4, §5.3); product type no longer tied to R3 (§5.3, §14); the start date and months without gaps (§10.2); alternatives and the watch list updated (§14, §15). Figures checked by script. |
+| 1.1 | 2026-12-18 | Spec DEC-31 revised (Peter): grants requested by line leaders and approved by production management, only approved grants counting, the paid-minutes check and caps per code instead of limits by role; waiting requests hold up the close (DEC-33). Symbols, §1, §3.2, §3.4, §4.1–4.4, §10.1–10.2, §12, §13, §14 and §15 updated. No figures change. |
 | 1.1 | 2026-12-16 | §5.3: why families group skill that carries over and stay a short list (spec §3.1, 2026-12-16). |

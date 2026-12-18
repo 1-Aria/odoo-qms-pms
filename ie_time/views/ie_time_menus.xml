@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <menuitem id="menu_ie_time"
+              name="Time"
+              parent="ie_base.menu_ie_root"
+              sequence="15"/>
+    <menuitem id="menu_ie_offstandard_requests"
+              name="Grant Requests"
+              parent="menu_ie_time"
+              action="action_ie_offstandard_requests"
+              groups="ie_time.group_ie_grant_approver"
+              sequence="5"/>
+    <menuitem id="menu_ie_offstandard"
+              name="Off-Standard Grants"
+              parent="menu_ie_time"
+              action="action_ie_offstandard"
+              sequence="10"/>
+    <menuitem id="menu_ie_offstandard_grant"
+              name="Request for Several Workers"
+              parent="menu_ie_time"
+              action="action_ie_offstandard_grant"
+              groups="ie_base.group_ie_line_leader"
+              sequence="20"/>
+    <menuitem id="menu_ie_offstandard_code"
+              name="Off-Standard Codes"
+              parent="ie_base.menu_ie_configuration"
+              action="action_ie_offstandard_code"
+              sequence="30"/>
+</odoo>
