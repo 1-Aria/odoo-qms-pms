@@ -231,7 +231,9 @@ decides the implementation, business and technical, with Peter's confirmation.
   step 3.2 done** 2026-12-18 (149 post-tests; UI checked). **`ie_time` step 2 code delivered** 2026-12-18 (bundle
   minutes, worker-days, the nightly rebuild with isolation and commits only from the scheduled job, the close
   strict: a failed worker reopens the period; 23 new tests). **`ie_time` step 2 done** 2026-12-18 (172 post-tests with
-  `mes_capture` and `ie_base`; UI checked). Next: `ie_time` step 3 (metrics), then the simulation script (V5).
+  `mes_capture` and `ie_base`; UI checked). **`ie_time` step 3 code delivered** 2026-12-18 (`em_net`, ratios as
+  ratios of sums, pace, the grant's worker-day and line, *Reporting* screens; 7 tests). **`ie_time` step 3 done**
+  2026-12-18 (179 post-tests; UI checked): **`ie_time` complete.** Next: the simulation script outside `addons/` (V5).
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

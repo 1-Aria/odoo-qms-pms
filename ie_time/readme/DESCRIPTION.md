@@ -5,4 +5,5 @@ on each IE period, which the close requires to reach the period's last day; the 
 request in the period is waiting. Bundle minutes on credits, from the worker's own start and finish scans,
 less calendar breaks and capped; worker-days with paid, granted and net available minutes, earned minutes,
 pieces, bundle and idle minutes, the minutes by code and each family's share of the day, rebuilt every night
-for the open periods and by the close. Metrics follow in a later step.
+for the open periods and by the close. Metrics M1, M3, M5, M7, M8 and pace (M6) as ratios of sums, never
+averages of ratios, with the reports Lost Time, Idle Time, Grant Audit and Pace.

@@ -27,6 +27,7 @@
                 <field name="decided_by_id" optional="show"/>
                 <field name="decided_at" optional="hide"/>
                 <field name="refusal_reason" optional="hide"/>
+                <field name="line_id" optional="show"/>
                 <field name="period_id" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
             </list>
@@ -60,6 +61,7 @@
                             <field name="decided_by_id" invisible="state == 'requested'"/>
                             <field name="decided_at" invisible="state == 'requested'"/>
                             <field name="period_id"/>
+                            <field name="line_id"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
@@ -83,6 +85,7 @@
                 <field name="code_id"/>
                 <field name="create_uid" string="Requested By"/>
                 <field name="decided_by_id"/>
+                <field name="line_id"/>
                 <filter name="requested" string="Requested" domain="[('state', '=', 'requested')]"/>
                 <filter name="approved" string="Approved" domain="[('state', '=', 'approved')]"/>
                 <filter name="refused" string="Refused" domain="[('state', '=', 'refused')]"/>
@@ -93,6 +96,7 @@
                     <filter name="group_code" string="Code" context="{'group_by': 'code_id'}"/>
                     <filter name="group_user" string="Requested By" context="{'group_by': 'create_uid'}"/>
                     <filter name="group_decided_by" string="Decided By" context="{'group_by': 'decided_by_id'}"/>
+                    <filter name="group_line" string="Line" context="{'group_by': 'line_id'}"/>
                     <filter name="group_employee" string="Worker" context="{'group_by': 'employee_id'}"/>
                     <filter name="group_date" string="Date" context="{'group_by': 'date'}"/>
                 </group>

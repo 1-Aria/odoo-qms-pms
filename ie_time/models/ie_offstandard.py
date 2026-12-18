@@ -54,6 +54,15 @@ class IeOffstandard(models.Model):
         index=True,
     )
     company_id = fields.Many2one(related="employee_id.company_id", store=True, index=True)
+    day_id = fields.Many2one(
+        comodel_name="ie.worker.day",
+        string="Worker-Day",
+        readonly=True,
+        index=True,
+        ondelete="set null",
+        help="Set by the worker-day rebuild.",
+    )
+    line_id = fields.Many2one(related="day_id.line_id", string="Line", store=True)
 
     _sql_constraints = [
         ("minutes_positive", "CHECK (minutes > 0)", "Granted minutes must be positive."),

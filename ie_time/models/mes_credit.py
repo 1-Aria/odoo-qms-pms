@@ -5,7 +5,7 @@ import datetime
 import pytz
 
 from odoo import api, fields, models
-from odoo.tools import float_compare
+from odoo.tools import SQL, float_compare
 
 
 def _aware(value):
@@ -20,11 +20,38 @@ class MesCredit(models.Model):
     ie_group_key = fields.Char(
         string="Combined Group", readonly=True, help="The ids of the credits started together."
     )
+    ie_pace = fields.Float(
+        string="Pace %",
+        digits=(16, 4),
+        compute="_compute_ie_pace",
+        store=True,
+        aggregator="avg",
+        help="Earned minutes ÷ bundle minutes (M6), a diagnostic. Grouped: over credits with bundle minutes.",
+    )
     ie_open = fields.Boolean(
         string="No End Yet",
         readonly=True,
         help="No finish and no later start yet: its bundle minutes are 0 for now.",
     )
+
+    @api.depends("ie_em_gross", "ie_bundle_minutes")
+    def _compute_ie_pace(self):
+        for credit in self:
+            credit.ie_pace = (
+                credit.ie_em_gross / credit.ie_bundle_minutes * 100 if credit.ie_bundle_minutes else 0.0
+            )
+
+    def _read_group_select(self, aggregate_spec, query):
+        """M6 grouped: earned minutes of the credits with bundle minutes ÷ their bundle minutes (D11)."""
+        if aggregate_spec == "ie_pace:avg":
+            minutes = self._field_to_sql(self._table, "ie_bundle_minutes", query)
+            return SQL(
+                "SUM(CASE WHEN %s > 0 THEN %s END) / NULLIF(SUM(%s), 0) * 100",
+                minutes,
+                self._field_to_sql(self._table, "ie_em_gross", query),
+                minutes,
+            )
+        return super()._read_group_select(aggregate_spec, query)
 
     @api.model
     def _ie_timeline_domain(self, employee):

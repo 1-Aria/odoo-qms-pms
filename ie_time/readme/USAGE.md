@@ -11,3 +11,7 @@ through its last day and no grant request in it is waiting.
 Worker-days are rebuilt every night, up to yesterday, and at once when *Attendance Complete Through* changes or
 an IE manager clicks *Recompute Period*. The filter *Grants above Paid Minutes* lists days whose approved grants
 exceed the paid minutes once attendance is in.
+
+*Industrial Engineering → Reporting* holds Lost Time (approved off-standard minutes by code, line and worker),
+Idle Time, Grant Audit (approved grants by code and line; group by requester or approver) and Pace (by family,
+over credits with bundle minutes). Ratios in grouped lists and pivots are ratios of sums.

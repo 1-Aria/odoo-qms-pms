@@ -14,9 +14,16 @@
                 <field name="os_minutes" sum="Total"/>
                 <field name="nam" sum="Total"/>
                 <field name="em_gross" sum="Total"/>
+                <field name="em_net" sum="Total" optional="hide"/>
                 <field name="qty" sum="Total" optional="show"/>
                 <field name="bundle_minutes" sum="Total" optional="show"/>
                 <field name="idle_minutes" sum="Total" optional="show"/>
+                <field name="m1" optional="show"/>
+                <field name="gross_on_nam" optional="hide"/>
+                <field name="m3" optional="show"/>
+                <field name="m5" optional="show"/>
+                <field name="m7" optional="hide"/>
+                <field name="m8" optional="show"/>
                 <field name="os_over_paid" optional="hide"/>
                 <field name="period_id" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
@@ -50,9 +57,22 @@
                             <field name="os_minutes"/>
                             <field name="nam"/>
                             <field name="em_gross"/>
+                            <field name="em_net"/>
                             <field name="qty"/>
                             <field name="bundle_minutes"/>
                             <field name="idle_minutes"/>
+                        </group>
+                    </group>
+                    <group string="Ratios">
+                        <group>
+                            <field name="m1"/>
+                            <field name="gross_on_nam"/>
+                            <field name="m3"/>
+                        </group>
+                        <group>
+                            <field name="m5"/>
+                            <field name="m7"/>
+                            <field name="m8"/>
                         </group>
                     </group>
                     <notebook>
@@ -116,6 +136,7 @@
                 <field name="os_minutes" type="measure"/>
                 <field name="em_gross" type="measure"/>
                 <field name="idle_minutes" type="measure"/>
+                <field name="gross_on_nam" type="measure"/>
             </pivot>
         </field>
     </record>

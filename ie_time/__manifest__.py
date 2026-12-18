@@ -2,7 +2,7 @@
 {
     "name": "IE Time",
     "summary": "Industrial engineering time: off-standard grants, bundle minutes, worker-days and metrics",
-    "version": "18.0.2.0.0",
+    "version": "18.0.3.0.0",
     "author": "1-Aria",
     "website": "https://github.com/1-Aria/odoo-qms-pms",
     "license": "AGPL-3",
@@ -20,6 +20,7 @@
         "views/ie_period_views.xml",
         "views/ie_worker_day_views.xml",
         "views/mes_credit_views.xml",
+        "views/ie_report_views.xml",
         "views/ie_time_menus.xml",
     ],
     "installable": True,

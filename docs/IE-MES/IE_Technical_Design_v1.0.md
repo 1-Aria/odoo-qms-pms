@@ -135,7 +135,7 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | 1 | `mes_capture` | The capture parts of TC-CAP-01 to 05 (credits, repeats, conflicts, undo on the server, unscanned operations and credits by hand) and TC-EM-08 (credit date) pass as model tests, with arrival order not changing the outcome; the sync route answers `curl`. Done 2026-12-14 (75 tests) |
 | 2 | `mes_terminal` | Installed, routes checked with `curl` (done 2026-12-14). TC-CAP-04 (the undo on the device), TC-CAP-09, TC-CAP-10 and the manual terminal checks (§14.3) run when the terminal hardware is ready, in parallel with the IE modules, and do not block them (Peter, 2026-12-14). V5 runs with the simulation (§14.3) |
 | 3 | `ie_base` | Credits carry their booking, method, SAM and earned minutes; TC-EM-07, TC-CAP-06 (booking a late scan in the open period), TC-PER-03 (the start date), the refusal part of TC-EM-09 and the run cases TC-CO-01 to 07 pass. Done 2026-12-17 (steps 1–3.1; 55 tests; UI checked; module doc `docs/modules/ie_base.md`) |
-| 4 | `ie_time` | TC-TA-01 to 09, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass. The simulation (§14.3) is built with it |
+| 4 | `ie_time` | TC-TA-01 to 09, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass (M1 without deductions; TC-MET-01's 76.4% in `ie_quality`). The simulation (§14.3) is built with it. Done 2026-12-18 (steps 1–3, 47 tests; UI checked; module doc `docs/modules/ie_time.md`) |
 | 5 | `ie_quality` | TC-EM-01 to 06, 09 pass |
 | 6 | `ie_skill` | TC-SK-01 to 14 pass |
 | 7 | `ie_incentive` | TC-INC-01 to 12, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
@@ -776,6 +776,7 @@ The rebuild (TD-76, §6.4) computes it for every worker over the credits dated i
 | `nam` | Float | max(0, paid − OS) |
 | `em_production` | Float | Σ `ie_em_gross` of the worker's production credits with a method and `ie_date` = date |
 | `em_gross` | Float | `em_production`; `ie_quality` adds repair credits |
+| `em_net` | Float | `em_gross`; `ie_quality` subtracts the day's deductions. Stored, so M1 is a ratio of sums in SQL (`ie_time` step 3, 2026-12-18) |
 | `qty` | Float | pieces |
 | `bundle_minutes` | Float | Σ `ie_bundle_minutes` of credits with `credit_date` = date |
 | `idle_minutes` | Float | max(0, paid − OS − bundle minutes) |
@@ -809,6 +810,8 @@ Views over worker-days compute every ratio from grouped sums, never by averaging
 - M1, M3, M4, M5 and M7 from worker-days;
 - M6 pace from credits with bundle minutes;
 - M8 idle ratio from worker-days.
+- **On one row**, a ratio with a zero denominator is stored as 0 (a Float column holds no empty value); grouped ratios use `NULLIF` and stay empty.
+- **M5 by code** is shown as minutes by code: its denominator, paid minutes, belongs to the whole day, not to a code line.
 - **M6's numerator** counts only credits that have bundle minutes (2026-12-18): credits set by hand, moved, late or not yet ended have earned minutes but no bundle minutes, and would inflate pace.
 
 **The grant audit by line** (function map 8.9, spec §5.2): grants carry the requester and approver but no line, and the worker-day's code lines carry the line but not the people. The rebuild writes each grant's worker-day onto the grant, and its line with it, so one pivot shows code × requester or approver × line (`ie_time` step 3, 2026-12-18).
@@ -1232,3 +1235,4 @@ Data and configuration, not design:
 | 1.0 | 2026-12-18 | Review before `ie_time` step 2 (Peter, 2026-12-18). TD-59: credits moved to another worker get no bundle minutes (spec §9.2). TD-76: worker-days stop at yesterday; each worker rebuilt in its own savepoint, the scheduled job committing after each, the close keeping one savepoint. §6.5: M6's numerator counts only credits with bundle minutes; the rebuild writes each grant's worker-day and line for the grant audit (step 3). TD-48's background close and TD-51 (spec DEC-21a) agreed. §14.3: the simulation creates attendance and measures groups at the cap. §15: *Attendance Complete Through* set when payroll closes attendance, the IE close after it. New watch items TD-OPEN-16 (shares of credits without bundle minutes) and TD-OPEN-17 (groups at the cap). |
 | 1.0 | 2026-12-18 (step 1.1) | §6.1 concurrency: approval locks the worker-day's grants, not the worker's employee row, which would not stop a race under repeatable read. |
 | 1.0 | 2026-12-18 (later) | New TD-77 (Peter): grants by request and approval, after spec DEC-31's revision. §6.1 rewritten (states, the *Grant Approver* group, approve, refuse and send back, the paid-minutes check and caps per code, locking, access); §6.4 counts approved grants and adds `os_over_paid`; §10 close check for waiting requests; §5.1, §5.5 (`ie.leader_grant_limit` removed), §11 (8.9), §12, §15 and §17.2 updated; TD-31 and TD-32 notes in §0.2. |
+| 1.0 | 2026-12-18 (`ie_time` step 3 spec) | §6.4: a stored `em_net`, written as `em_gross` until `ie_quality` subtracts deductions, so M1's SQL never changes (a reviewer's point). §6.5: zero denominators on one row; M5 by code as minutes. |

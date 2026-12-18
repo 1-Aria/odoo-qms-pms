@@ -5,7 +5,10 @@ import logging
 from collections import defaultdict
 
 from odoo import api, fields, models
-from odoo.tools import float_compare
+from odoo.models import parse_read_group_spec
+from odoo.tools import SQL, float_compare
+
+from .ie_offstandard import IE_GRANT_ACTION
 
 _logger = logging.getLogger(__name__)
 
@@ -16,10 +19,22 @@ DAY_FLOATS = (
     "nam",
     "em_production",
     "em_gross",
+    "em_net",
     "qty",
     "bundle_minutes",
     "idle_minutes",
 )
+
+
+# The ratios (D11): field -> (numerator, denominator), as a percentage. Grouped, each is a ratio of sums.
+IE_RATIOS = {
+    "m1": ("em_net", "nam"),
+    "gross_on_nam": ("em_gross", "nam"),
+    "m3": ("em_gross", "paid_minutes"),
+    "m5": ("os_minutes", "paid_minutes"),
+    "m7": ("bundle_minutes", "nam"),
+    "m8": ("idle_minutes", "paid_minutes"),
+}
 
 
 def _differs(a, b):
@@ -56,9 +71,39 @@ class IeWorkerDay(models.Model):
     nam = fields.Float(string="NAM", digits=(16, 4), readonly=True, help="Net available minutes.")
     em_production = fields.Float(string="Production EM", digits=(16, 4), readonly=True)
     em_gross = fields.Float(string="Earned (Gross)", digits=(16, 4), readonly=True)
+    em_net = fields.Float(
+        string="Earned (Net)",
+        digits=(16, 4),
+        readonly=True,
+        help="Gross earned minutes less the day's defect deductions.",
+    )
     qty = fields.Float(string="Pieces", digits=(16, 4), readonly=True)
     bundle_minutes = fields.Float(string="Bundle Minutes", digits=(16, 4), readonly=True)
     idle_minutes = fields.Float(string="Idle", digits=(16, 4), readonly=True)
+    m1 = fields.Float(
+        string="M1 Efficiency %", digits=(16, 4), compute="_compute_ratios", store=True, aggregator="avg",
+        help="Net earned minutes ÷ net available minutes. Grouped: a ratio of sums.",
+    )
+    gross_on_nam = fields.Float(
+        string="Gross on NAM %", digits=(16, 4), compute="_compute_ratios", store=True, aggregator="avg",
+        help="Gross earned minutes ÷ net available minutes; by line, the line efficiency (M4).",
+    )
+    m3 = fields.Float(
+        string="M3 Overall %", digits=(16, 4), compute="_compute_ratios", store=True, aggregator="avg",
+        help="Gross earned minutes ÷ paid minutes.",
+    )
+    m5 = fields.Float(
+        string="M5 Off-Standard %", digits=(16, 4), compute="_compute_ratios", store=True, aggregator="avg",
+        help="Approved off-standard minutes ÷ paid minutes.",
+    )
+    m7 = fields.Float(
+        string="M7 Coverage %", digits=(16, 4), compute="_compute_ratios", store=True, aggregator="avg",
+        help="Bundle minutes ÷ net available minutes. A diagnostic.",
+    )
+    m8 = fields.Float(
+        string="M8 Idle %", digits=(16, 4), compute="_compute_ratios", store=True, aggregator="avg",
+        help="Idle minutes ÷ paid minutes. A diagnostic.",
+    )
     os_line_ids = fields.One2many(
         comodel_name="ie.worker.day.os", inverse_name="day_id", string="Off-Standard by Code", readonly=True
     )
@@ -69,6 +114,31 @@ class IeWorkerDay(models.Model):
     _sql_constraints = [
         ("employee_date_unique", "UNIQUE (employee_id, date)", "A worker has one worker-day per date."),
     ]
+
+    @api.depends(*{name for pair in IE_RATIOS.values() for name in pair})
+    def _compute_ratios(self):
+        """Each ratio of the row as a percentage; 0 when its denominator is 0 (a Float holds no empty value)."""
+        for day in self:
+            for field, (numerator, denominator) in IE_RATIOS.items():
+                day[field] = day[numerator] / day[denominator] * 100 if day[denominator] else 0.0
+
+    def _read_group_select(self, aggregate_spec, query):
+        """A ratio's group aggregate is a ratio of sums, never an average of the rows' ratios (D11)."""
+        fname, __, func = parse_read_group_spec(aggregate_spec)
+        if func == "avg" and fname in IE_RATIOS:
+            numerator, denominator = IE_RATIOS[fname]
+            return SQL(
+                "SUM(%s) / NULLIF(SUM(%s), 0) * 100",
+                self._field_to_sql(self._table, numerator, query),
+                self._field_to_sql(self._table, denominator, query),
+            )
+        return super()._read_group_select(aggregate_spec, query)
+
+    @api.model
+    def _ie_metrics(self, domain):
+        """The ratios over the worker-days of a domain, as ratios of sums: {field: value or False}."""
+        [row] = self._read_group(domain, [], [f"{field}:avg" for field in IE_RATIOS])
+        return dict(zip(IE_RATIOS, row))
 
     @api.depends("employee_id", "date")
     def _compute_display_name(self):
@@ -157,8 +227,10 @@ class IeWorkerDay(models.Model):
             )
         )
         last = min(period.date_to, yesterday)
+        day_ids = {}
         if not in_scope or last < period.date_from:
             Day.browse([day.id for day in existing.values()]).unlink()
+            self._ie_link_grants(employee, period, day_ids)
             return
         first = period.date_from
 
@@ -273,14 +345,28 @@ class IeWorkerDay(models.Model):
                 "nam": nam,
                 "em_production": em_gross,
                 "em_gross": em_gross,
+                "em_net": em_gross,
                 "qty": qty_by_day.get(date, 0.0),
                 "bundle_minutes": bundle,
                 "idle_minutes": max(0.0, paid - os_minutes - bundle),
             }
             os_values = {code.id: minutes for code, minutes in codes.items()}
-            self._ie_write_day(existing.pop(date, Day), vals, os_values, family_values)
+            day_ids[date] = self._ie_write_day(existing.pop(date, Day), vals, os_values, family_values).id
         if existing:
             Day.browse([day.id for day in existing.values()]).unlink()
+        self._ie_link_grants(employee, period, day_ids)
+
+    @api.model
+    def _ie_link_grants(self, employee, period, day_ids):
+        """Each grant of the worker in the period gets its worker-day, and so its line (D12)."""
+        Grant = self.env["ie.offstandard"].sudo().with_context(**{IE_GRANT_ACTION: True})
+        targets = defaultdict(lambda: Grant.browse())
+        for grant in Grant.search([("employee_id", "=", employee.id), ("period_id", "=", period.id)]):
+            day_id = day_ids.get(grant.date, False)
+            if grant.day_id.id != day_id:
+                targets[day_id] |= grant
+        for day_id, grants in targets.items():
+            grants.write({"day_id": day_id})
 
     @api.model
     def _ie_write_day(self, day, vals, os_values, family_values):
@@ -345,6 +431,11 @@ class IeWorkerDayOs(models.Model):
     )
     code_id = fields.Many2one(comodel_name="ie.offstandard.code", string="Code", readonly=True)
     minutes = fields.Float(digits=(16, 4), readonly=True)
+    employee_id = fields.Many2one(related="day_id.employee_id", string="Worker", store=True, index=True)
+    date = fields.Date(related="day_id.date", store=True, index=True)
+    line_id = fields.Many2one(related="day_id.line_id", string="Line", store=True)
+    period_id = fields.Many2one(related="day_id.period_id", string="IE Period", store=True)
+    company_id = fields.Many2one(related="day_id.company_id", store=True, index=True)
 
 
 class IeWorkerDayFamily(models.Model):

@@ -8,6 +8,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='ie_em_gross']" position="after">
                 <field name="ie_bundle_minutes" sum="Total" optional="show"/>
+                <field name="ie_pace" optional="hide"/>
                 <field name="ie_open" optional="hide"/>
             </xpath>
         </field>
@@ -20,6 +21,7 @@
         <field name="arch" type="xml">
             <xpath expr="//field[@name='ie_em_gross']" position="after">
                 <field name="ie_bundle_minutes"/>
+                <field name="ie_pace"/>
                 <field name="ie_open"/>
                 <field name="ie_group_key"/>
             </xpath>
