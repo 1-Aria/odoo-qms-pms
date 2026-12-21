@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_worker_day_view_list" model="ir.ui.view">
+        <field name="name">ie.worker.day.list.quality</field>
+        <field name="model">ie.worker.day</field>
+        <field name="inherit_id" ref="ie_time.ie_worker_day_view_list"/>
+        <field name="arch" type="xml">
+            <field name="em_net" position="before">
+                <field name="dd" sum="Total" optional="show"/>
+                <field name="defective_qty" sum="Total" optional="hide"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="ie_worker_day_view_form" model="ir.ui.view">
+        <field name="name">ie.worker.day.form.quality</field>
+        <field name="model">ie.worker.day</field>
+        <field name="inherit_id" ref="ie_time.ie_worker_day_view_form"/>
+        <field name="arch" type="xml">
+            <field name="em_net" position="before">
+                <field name="dd"/>
+                <field name="defective_qty"/>
+            </field>
+            <xpath expr="//field[@name='family_line_ids']/list/field[@name='nam_share']" position="after">
+                <field name="dd" sum="Total"/>
+                <field name="defective_qty" sum="Total"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

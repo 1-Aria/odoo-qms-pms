@@ -238,8 +238,16 @@ decides the implementation, business and technical, with Peter's confirmation.
   production or a real line until every workstream is ready, documented and approved; the v1 modules, the pipeline,
   data seeding and MES checks on test hardware run in parallel; extended functions (boards, bonus-return analysis,
   shop-floor screens) follow the v1 modules; the simulation is the stability gate; go-live (shadow mode) comes last.
-  **`ie_quality` module doc written** 2026-12-18 (`docs/modules/ie_quality.md`: step 0 = `ie_time` step 4 extension
-  points, then defects, repairs, quality figures; points P1–P4 for Peter); awaiting review.
+  **Defects are attributions on QC's inspection lines** (Peter, 2026-12-18; spec DEC-42, TD-78): no separate IE defect
+  records, the worker is the credit's current holder. Spec, rationale, function map, cases (70; calculator 49) and
+  technical design updated the same day. TD-OPEN-18: `mes_capture`'s plain row lock, to test. **`ie_quality` module doc
+  rewritten** 2026-12-21 (`docs/modules/ie_quality.md`; step 0 = `ie_time` step 4 extension points).
+  **`ie_time` step 4 and `ie_quality` step 1 done** 2026-12-21 (18 tests; 300 post-tests with `mes_capture` and
+  `qms_quality_control`; UI checked). **Repairs specified** 2026-12-21 (Peter's decisions in TD-79 and spec §6.5: only
+  defects that name an operation, the repairer always entered, QC decides on the repair itself, partly passed, results
+  corrected while the period is open): `ie_quality` step 2 (18 tests), on `ie_time` step 5 (repair minutes in the day's
+  and family's earned minutes, shares and line; 3 tests). Spec, function map, cases (70) and technical design updated the
+  same day. Next: the code of `ie_time` step 5, then `ie_quality` step 2.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 
@@ -583,6 +591,9 @@ the module doc named.
   worker's attendances are created: creating one makes Odoo recompute the validated overtime of the worker's
   attendances still awaiting approval back to their full overtime (`odoo/addons/hr_attendance/models/hr_attendance.py:498-510`).
   (`ie_time`, step 2)
+- `assertRaisesRegex` does not roll back: Odoo wraps only `assertRaises` in a savepoint
+  (`odoo/odoo/tests/common.py:485-513`), so records a refused block had already written stay for the rest of the
+  test. Use `assertRaises` and check the message on `caught.exception`. (`ie_quality`, step 1)
 - A field that a constraint or check requires must be on a form the user can reach. Tests that set it in
   code pass regardless: `l10n_vn_payroll` required `trial_date_end` for a probation clause from step 2,
   no view on the instance showed it, and a clause could not be saved from the form until step 12.1. A UI

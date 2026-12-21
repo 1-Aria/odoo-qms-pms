@@ -24,6 +24,7 @@ DAY_FLOATS = (
     "bundle_minutes",
     "idle_minutes",
 )
+FAMILY_FLOATS = ("em_gross", "qty", "bundle_minutes", "nam_share")
 
 
 # The ratios (D11): field -> (numerator, denominator), as a percentage. Grouped, each is a ratio of sums.
@@ -165,28 +166,78 @@ class IeWorkerDay(models.Model):
         jobs = []
         for company in periods.company_id:
             company_periods = periods.filtered(lambda period: period.company_id == company)
+            self._ie_run(isolate, company.name, self._ie_prepare, company_periods)
+            if commit:
+                self.env.cr.commit()
             for employee in self._ie_workers(company_periods):
                 jobs.append((employee, company_periods))
         Cron = self.env["ir.cron"]
         done = 0
         for employee, company_periods in jobs:
-            if isolate:
-                try:
-                    with self.env.cr.savepoint():
-                        self._ie_rebuild_worker(employee, company_periods)
-                except Exception:
-                    _logger.warning(
-                        "IE: rebuilding worker-days of %s failed; the next run redoes it",
-                        employee.name,
-                        exc_info=True,
-                    )
-            else:
-                self._ie_rebuild_worker(employee, company_periods)
+            self._ie_run(isolate, employee.name, self._ie_rebuild_worker, employee, company_periods)
             done += 1
             if commit:
                 Cron._notify_progress(done=done, remaining=len(jobs) - done)
                 self.env.cr.commit()
         return done
+
+    def _ie_run(self, isolate, name, method, *args):
+        """Run one part of the rebuild. Isolated, in its own savepoint: a failure is logged."""
+        if not isolate:
+            method(*args)
+            return
+        try:
+            with self.env.cr.savepoint():
+                method(*args)
+        except Exception:
+            _logger.warning(
+                "IE: rebuilding worker-days of %s failed; the next run redoes it", name, exc_info=True
+            )
+
+    # ------------------------------------------------------------------
+    # Extension points (step 4): later modules add their figures here
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _ie_prepare(self, periods):
+        """What must be up to date before a company's workers are listed and rebuilt."""
+
+    @api.model
+    def _ie_in_scope(self, employee, period):
+        """Whether the worker has worker-days in the period: a credit with a method booked in it."""
+        return bool(
+            self.env["mes.credit"]
+            .sudo()
+            .search_count(
+                [
+                    ("employee_id", "=", employee.id),
+                    ("ie_period_id", "=", period.id),
+                    ("ie_method_id", "!=", False),
+                ],
+                limit=1,
+            )
+        )
+
+    @api.model
+    def _ie_day_extras(self, employee, period, first, last):
+        """Further figures by date: {date: {"vals": {field: value}, "families": {id: {field: value}}}}.
+
+        A date or a family named here gets a day or a family line."""
+        return {}
+
+    @api.model
+    def _ie_finish_day(self, vals):
+        """Adjust a day's complete values before they are written, in place."""
+
+    @api.model
+    def _ie_day_float_fields(self):
+        """The day's figures: 0 when a rebuild gives none, compared to 4 decimals."""
+        return DAY_FLOATS
+
+    @api.model
+    def _ie_family_float_fields(self):
+        """The same for the family lines."""
+        return FAMILY_FLOATS
 
     @api.model
     def _ie_workers(self, periods):
@@ -216,19 +267,9 @@ class IeWorkerDay(models.Model):
         Day = self.sudo()
         Credit = self.env["mes.credit"].sudo()
         existing = {day.date: day for day in Day.search([("employee_id", "=", employee.id), ("period_id", "=", period.id)])}
-        in_scope = bool(
-            Credit.search_count(
-                [
-                    ("employee_id", "=", employee.id),
-                    ("ie_period_id", "=", period.id),
-                    ("ie_method_id", "!=", False),
-                ],
-                limit=1,
-            )
-        )
         last = min(period.date_to, yesterday)
         day_ids = {}
-        if not in_scope or last < period.date_from:
+        if last < period.date_from or not self._ie_in_scope(employee, period):
             Day.browse([day.id for day in existing.values()]).unlink()
             self._ie_link_grants(employee, period, day_ids)
             return
@@ -295,7 +336,8 @@ class IeWorkerDay(models.Model):
             return day_lines[nearest]
 
         through = period.attendance_through
-        dates = set(os_by_day) | set(em_by_day) | set(bm_by_day)
+        extras = self._ie_day_extras(employee, period, first, last)
+        dates = set(os_by_day) | set(em_by_day) | set(bm_by_day) | set(extras)
         dates |= {
             date
             for date, figures in attendance.items()
@@ -331,7 +373,15 @@ class IeWorkerDay(models.Model):
                     share = nam * fam_em / total_em
                 else:
                     share = 0.0
-                family_values[family.id] = (fam_em, fam_qty, fam_bm, share)
+                family_values[family.id] = {
+                    "em_gross": fam_em,
+                    "qty": fam_qty,
+                    "bundle_minutes": fam_bm,
+                    "nam_share": share,
+                }
+            extra = extras.get(date, {})
+            for family_id, values in extra.get("families", {}).items():
+                family_values.setdefault(family_id, {}).update(values)
             vals = {
                 "employee_id": employee.id,
                 "date": date,
@@ -350,6 +400,10 @@ class IeWorkerDay(models.Model):
                 "bundle_minutes": bundle,
                 "idle_minutes": max(0.0, paid - os_minutes - bundle),
             }
+            for field in self._ie_day_float_fields():
+                vals.setdefault(field, 0.0)
+            vals.update(extra.get("vals", {}))
+            self._ie_finish_day(vals)
             os_values = {code.id: minutes for code, minutes in codes.items()}
             day_ids[date] = self._ie_write_day(existing.pop(date, Day), vals, os_values, family_values).id
         if existing:
@@ -376,9 +430,10 @@ class IeWorkerDay(models.Model):
         os_commands = [
             {"code_id": code_id, "minutes": minutes} for code_id, minutes in sorted(os_values.items())
         ]
+        family_fields = self._ie_family_float_fields()
         family_commands = [
-            {"family_id": family_id, "em_gross": em, "qty": qty, "bundle_minutes": bm, "nam_share": share}
-            for family_id, (em, qty, bm, share) in sorted(family_values.items())
+            dict({field: values.get(field, 0.0) for field in family_fields}, family_id=family_id)
+            for family_id, values in sorted(family_values.items())
         ]
         if not day:
             day = self.sudo().create(vals)
@@ -388,9 +443,10 @@ class IeWorkerDay(models.Model):
                 Family.create([dict(line, day_id=day.id) for line in family_commands])
             return day
         changed = {}
+        day_floats = self._ie_day_float_fields()
         for key, value in vals.items():
             current = day[key]
-            if key in DAY_FLOATS:
+            if key in day_floats:
                 if _differs(current, value):
                     changed[key] = value
             elif hasattr(current, "id"):
@@ -407,13 +463,11 @@ class IeWorkerDay(models.Model):
             day.os_line_ids.unlink()
             if os_commands:
                 Os.create([dict(line, day_id=day.id) for line in os_commands])
-        current_family = {
-            line.family_id.id: (line.em_gross, line.qty, line.bundle_minutes, line.nam_share)
-            for line in day.family_line_ids
-        }
+        current_family = {line.family_id.id: line for line in day.family_line_ids}
         if current_family.keys() != family_values.keys() or any(
-            any(_differs(a, b) for a, b in zip(current_family[key], family_values[key]))
-            for key in family_values
+            _differs(current_family[command["family_id"]][field], command[field])
+            for command in family_commands
+            for field in family_fields
         ):
             day.family_line_ids.unlink()
             if family_commands:

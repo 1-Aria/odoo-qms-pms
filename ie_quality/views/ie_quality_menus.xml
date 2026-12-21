@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <menuitem id="menu_ie_quality"
+              name="Quality"
+              parent="ie_base.menu_ie_root"
+              sequence="17"/>
+    <menuitem id="menu_ie_defect_attribution"
+              name="Defects"
+              parent="menu_ie_quality"
+              action="action_ie_defect_attribution"
+              sequence="10"/>
+</odoo>

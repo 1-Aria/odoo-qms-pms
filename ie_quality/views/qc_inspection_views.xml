@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="qc_inspection_form_view" model="ir.ui.view">
+        <field name="name">qc.inspection.form.ie.attributions</field>
+        <field name="model">qc.inspection</field>
+        <field name="inherit_id" ref="quality_control_oca.qc_inspection_form_view"/>
+        <field name="arch" type="xml">
+            <field name="qms_reinspection" position="after">
+                <field name="ie_detection_point" readonly="state not in ('plan', 'draft', 'ready')"
+                       invisible="qms_reinspection"/>
+            </field>
+            <xpath expr="//page[field[@name='inspection_lines']]" position="after">
+                <page string="Defect Attributions" name="ie_attributions" invisible="qms_reinspection">
+                    <field name="ie_attribution_ids" readonly="state not in ('plan', 'draft', 'ready')">
+                        <list editable="bottom">
+                            <field name="bundle_domain" column_invisible="True"/>
+                            <field name="operation_domain" column_invisible="True"/>
+                            <field name="coupon" placeholder="Scan the coupon"/>
+                            <field name="inspection_line_id" options="{'no_open': True, 'no_create': True}"
+                                   domain="[('inspection_id', '=', parent.id)]"/>
+                            <field name="bundle_id" options="{'no_open': True, 'no_create': True}"
+                                   domain="bundle_domain or []"/>
+                            <field name="operation_id" options="{'no_open': True, 'no_create': True}"
+                                   domain="operation_domain or []"
+                                   required="responsibility == 'operator'"/>
+                            <field name="qty" sum="Total"/>
+                            <field name="responsibility"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
