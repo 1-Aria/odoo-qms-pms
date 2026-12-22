@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_repair_view_list" model="ir.ui.view">
+        <field name="name">ie.repair.list</field>
+        <field name="model">ie.repair</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <header>
+                    <button name="action_ie_pass" type="object" string="Pass"
+                            groups="quality_control_oca.group_quality_control_user"/>
+                    <button name="action_ie_fail" type="object" string="Fail"
+                            groups="quality_control_oca.group_quality_control_user"/>
+                </header>
+                <field name="result" widget="badge"
+                       decoration-info="result == 'pending'"
+                       decoration-success="result == 'pass'"
+                       decoration-danger="result == 'fail'"/>
+                <field name="ie_date"/>
+                <field name="inspection_id" optional="hide"/>
+                <field name="defect_code_id"/>
+                <field name="bundle_id"/>
+                <field name="operation_id"/>
+                <field name="qty" sum="Total"/>
+                <field name="employee_id"/>
+                <field name="line_id" optional="show"/>
+                <field name="create_uid" string="Recorded By" optional="show"/>
+                <field name="decided_by_id" optional="hide"/>
+                <field name="family_id" optional="hide" groups="ie_base.group_ie_user"/>
+                <field name="sam" optional="hide" groups="ie_base.group_ie_user"/>
+                <field name="em" sum="Total" groups="ie_base.group_ie_user"/>
+                <field name="ie_period_id" optional="hide" groups="ie_base.group_ie_user"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_repair_view_form" model="ir.ui.view">
+        <field name="name">ie.repair.form</field>
+        <field name="model">ie.repair</field>
+        <field name="arch" type="xml">
+            <form string="Repair" create="0">
+                <header>
+                    <button name="action_ie_pass" type="object" string="Pass" class="btn-primary"
+                            invisible="result != 'pending'"
+                            groups="quality_control_oca.group_quality_control_user"/>
+                    <button name="action_ie_partial" type="object" string="Partly Passed"
+                            invisible="result != 'pending'"
+                            groups="quality_control_oca.group_quality_control_user"/>
+                    <button name="action_ie_fail" type="object" string="Fail"
+                            invisible="result != 'pending'"
+                            groups="quality_control_oca.group_quality_control_user"/>
+                    <button name="action_ie_reset" type="object" string="Return to Pending"
+                            invisible="result == 'pending'"
+                            groups="quality_control_oca.group_quality_control_user"/>
+                    <field name="result" widget="statusbar" statusbar_visible="pending,pass"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Defect">
+                            <field name="attribution_id" invisible="1"/>
+                            <field name="inspection_id" options="{'no_open': True}"/>
+                            <field name="defect_code_id" options="{'no_open': True}"/>
+                            <field name="bundle_id" options="{'no_open': True}"/>
+                            <field name="operation_id" options="{'no_open': True}"/>
+                            <field name="line_id" options="{'no_open': True}"/>
+                        </group>
+                        <group string="Repair">
+                            <field name="badge" placeholder="Scan the badge" invisible="result != 'pending'"/>
+                            <field name="employee_id" readonly="result != 'pending'"
+                                   options="{'no_open': True, 'no_create': True}"/>
+                            <field name="qty" readonly="result != 'pending'"/>
+                            <field name="create_uid" string="Recorded By" readonly="1"
+                                   options="{'no_open': True}"/>
+                            <field name="decided_at" invisible="result == 'pending'"/>
+                            <field name="ie_date" invisible="result == 'pending'"/>
+                            <field name="decided_by_id" invisible="result == 'pending'"
+                                   options="{'no_open': True}"/>
+                            <field name="company_id" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Industrial Engineering" groups="ie_base.group_ie_user">
+                            <field name="family_id" options="{'no_open': True}"/>
+                            <field name="sam"/>
+                            <field name="em"/>
+                            <field name="ie_period_id" options="{'no_open': True}"/>
+                        </group>
+                    </group>
+                    <field name="note" readonly="result != 'pending'" placeholder="What was redone"/>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <!-- The Record Repair dialog on a defect -->
+    <record id="ie_repair_view_form_record" model="ir.ui.view">
+        <field name="name">ie.repair.form.record</field>
+        <field name="model">ie.repair</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <form string="Record Repair">
+                <group>
+                    <group>
+                        <field name="attribution_id" invisible="1"/>
+                        <field name="company_id" invisible="1"/>
+                        <field name="badge" placeholder="Scan the badge"/>
+                        <field name="employee_id" options="{'no_open': True, 'no_create': True}"/>
+                        <field name="qty"/>
+                    </group>
+                    <group>
+                        <field name="defect_code_id" options="{'no_open': True}"/>
+                        <field name="bundle_id" options="{'no_open': True}"/>
+                        <field name="operation_id" options="{'no_open': True}"/>
+                    </group>
+                </group>
+                <field name="note" placeholder="What was redone"/>
+                <footer>
+                    <button name="action_ie_pass" type="object" string="Record and Pass" class="btn-primary"
+                            groups="quality_control_oca.group_quality_control_user"/>
+                    <button special="save" string="Record" class="btn-secondary"/>
+                    <button special="cancel" string="Cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="ie_repair_view_search" model="ir.ui.view">
+        <field name="name">ie.repair.search</field>
+        <field name="model">ie.repair</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="bundle_id"/>
+                <field name="employee_id"/>
+                <field name="operation_id"/>
+                <field name="defect_code_id"/>
+                <field name="line_id"/>
+                <field name="inspection_id"/>
+                <filter name="pending" string="Pending" domain="[('result', '=', 'pending')]"/>
+                <filter name="passed" string="Passed" domain="[('result', '=', 'pass')]"/>
+                <filter name="failed" string="Failed" domain="[('result', '=', 'fail')]"/>
+                <separator/>
+                <filter name="not_counted" string="Not Counted Yet" domain="[('result', '!=', 'pending'), ('ie_date', '=', False)]"/>
+                <separator/>
+                <filter name="filter_date" string="Counted On" date="ie_date"/>
+                <group>
+                    <filter name="group_employee" string="Repaired By" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_code" string="Defect Code" context="{'group_by': 'defect_code_id'}"/>
+                    <filter name="group_operation" string="Operation" context="{'group_by': 'operation_id'}"/>
+                    <filter name="group_line" string="Line" context="{'group_by': 'line_id'}"/>
+                    <filter name="group_result" string="Result" context="{'group_by': 'result'}"/>
+                    <filter name="group_date" string="Counted On" context="{'group_by': 'ie_date'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_repair" model="ir.actions.act_window">
+        <field name="name">Repairs</field>
+        <field name="res_model">ie.repair</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_pending': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No repairs here</p>
+            <p>Record a repair on its defect, in the inspection or under Defect Follow-up. Quality control passes or fails it. The pieces that pass are credited to the repairer once the inspection is approved.</p>
+        </field>
+    </record>
+</odoo>

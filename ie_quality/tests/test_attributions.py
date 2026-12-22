@@ -24,12 +24,6 @@ class TestAttributions(IeQualityCommon):
         self._start(D(2026, 9, 1))
         self.november = self._period(D5)
 
-    def _credited(self, worker, day, operation=None, hour=9, line=None):
-        """A bundle of 20 whose operation (the side seam by default) the worker is credited with."""
-        bundle = self._bundle(line)
-        self._begin(worker, operation or self.op_side, bundle, self._local(day, hour))
-        return bundle
-
     def _big_bundle(self, worker, day):
         """280 pieces of side seam at 1.20: EM_g 336.0."""
         bundle = self._generate(self._mo(qty=280), mode="list", qty_list="280")
@@ -220,6 +214,27 @@ class TestAttributions(IeQualityCommon):
                 Attribution.create(dict(vals, coupon=unknown))
         in_form = Attribution.new(dict(vals, coupon="M999999999-1"))
         self.assertIn("warning", in_form._onchange_coupon())
+
+    def test_coupon_corrected_by_hand(self):
+        # scanned the side seam, then corrected to the sleeve hem: the correction stands
+        bundle = self._credited(self.worker_a, D4)
+        inspection = self._inspect(bundle.production_id, {self.question_seam: 3})
+        Attribution = self._as(self.qc_user)["ie.defect.attribution"]
+        vals = {"inspection_id": inspection.id, "inspection_line_id": self._line(inspection).id}
+        coupon = bundle._mes_coupon(self.op_side)
+        created = Attribution.create(
+            dict(vals, coupon=coupon, bundle_id=bundle.id, operation_id=self.op_hem_s.id)
+        )
+        self.assertEqual(created.operation_id.id, self.op_hem_s.id)
+        created.write({"coupon": coupon, "operation_id": self.op_hem_b.id})
+        self.assertEqual(created.operation_id.id, self.op_hem_b.id)
+        # a coupon alone still fills both
+        created.write({"coupon": coupon})
+        self.assertEqual(created.operation_id.id, self.op_side.id)
+        in_form = Attribution.new(dict(vals, coupon=coupon))
+        in_form._onchange_coupon()
+        self.assertFalse(in_form.coupon)
+        self.assertEqual(in_form.operation_id.id, self.op_side.id)
 
     def test_bundles_offered(self):
         own, backorder, other = self._bundle(), self._bundle(), self._bundle()

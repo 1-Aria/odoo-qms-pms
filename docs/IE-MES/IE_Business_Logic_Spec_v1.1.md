@@ -71,6 +71,8 @@
 | DEC-40 | **IE start date.** Each company using IE has a start date, the first day of a month, set when its IE parameters are created (§12).<br>• Periods run month by month from it, with no gaps (§11.1).<br>• Credits dated before it are outside IE.<br>• Runs starting within `[P 90]` days of it get no ramp (DEC-13). | Agreed 2026-12-15 |
 | DEC-41 | **Booking credits, and late credits.**<br>• **Booking:** a credit is booked when it reaches Odoo, on its credit date. When that date falls in a closed period, it is booked on the first day of the first open period (DEC-33). While its booking period is open, the booking follows changes to its credit date.<br>• **A late credit** counts in the period it is booked in. It keeps the SAM version in force on its credit date (§3.3), and the ramp of its run on that date, if any. It never adds a production day to a run (§8.1).<br>• **Changes:** a credit booked in a closed period cannot be moved, removed or re-dated. A late credit is booked in the open period, so it can be (§4.5).<br>• **SAM versions** cannot be dated in a closed period (§3.4). | Agreed 2026-12-15 |
 | DEC-42 | **Defects are attributions on QC's inspections** (§6.1, §6.2).<br>• **Entry:** QC records defects in its QMS inspections; from a failed inspection line it attributes pieces to bundle operations (bundle by coupon, operation, quantity, responsibility). Attribution is optional. One place of entry; IE only reads.<br>• **Counting:** attributions of inspections with a final result (success or failed), booked on the day the result became final. Locked once the inspection is confirmed; corrected by resetting it, which is refused when the attributions are booked in a closed period.<br>• **The worker is derived:** the current holder of the bundle operation's credit, recomputed while the period is open and frozen at the close. A moved credit takes its defects with it (amends §6.2 "as at entry").<br>• **Limits:** a line's attributions ≤ its failed quantity; a bundle operation's ≤ the bundle quantity. | Agreed 2026-12-18 (Peter); replaces IE's own defect records |
+| DEC-43 | **Every attributed defect ends in an outcome** (§6.7): its pieces are repaired, or closed without repair with QC's usage decision (accept, scrap, return to supplier, downgrade to seconds). A decision changes no IE figure and moves no stock. | Agreed 2026-12-21 (Peter) |
+| DEC-44 | **Quality analysis is QC's; IE keeps the worker's figures** (§6.6). Defects by code, checkpoint, severity and line, DHU and the Pareto are QMS's quality report, which takes each order's line from its bundles. Defects by operation are QC's, from the attributions, without workers. IE keeps what pay and skill read: deductions, repair credits, and the defect rate per worker and family, shown with skill. IE has no line defect rate of its own. | Agreed 2026-12-22 (Peter) |
 | DEC-37 | **Bundle time and idle time are analytics.** Idle time per worker-day = paid − granted − bundle minutes. It is reported per worker, line and day, and is the evidence leaders use when granting off-standard time. Neither enters pay. | Agreed 2026-12-11 |
 
 ### 0.2 Decisions of v0.6 no longer in force
@@ -380,8 +382,8 @@ An attribution that would exceed either limit is rejected with an error, and not
 **A repair record has:** the attribution it repairs, the repairer, the quantity, the result (pending, pass or fail) and the result date.
 - **Only with an operation** (2026-12-21). The attribution must name its operation, whatever the responsibility: the credit is that operation's SAM. QC therefore names the operation on every defect whose repair means redoing one. A defect without an operation has no repair record, and nobody is credited.
 - **The repairer** is the worker who made the defect or someone else. They are always entered, never assumed.
-- **Recorded** by line leaders or QC as pending, once the inspection is confirmed; **the result is set by QC** after re-inspection, on the repair itself, once the inspection's result is final.
-- **The result date** is the day QC sets the result.
+- **Recorded** by line leaders or QC as pending, once the inspection is confirmed; **the result is set by QC** after re-inspection, on the repair itself. QC does not wait for the inspection's approval.
+- **The result date** is the day QC sets the result, or the day the inspection's result became final when that is later. A repair therefore never counts before its defect.
 - **Quantity:** an attribution's pending and passed repairs together may not exceed its quantity. A failed repair frees its pieces.
 - **Pass:** a **repair credit** to the repairer of quantity × the attribution's SAM, dated on the result date.
 - **Fail:** no credit. The failure is counted as a repairer diagnostic, and the pieces stay open for another repair.
@@ -390,11 +392,34 @@ An attribution that would exceed either limit is rejected with an error, and not
 - **The same defect found again on a repaired piece** means the repair failed: QC corrects its result, and does not attribute the piece again. A defect that was overlooked before is a new finding, attributed as any other.
 - **Own defects:** repairing your own defect nets to zero. The deduction and the credit cancel; the time spent is your own.
 - **No off-standard time:** repair takes none.
+- **Pieces nobody will repair** are closed with a usage decision (§6.7).
 
 ### 6.6 Quality figures
-- **Defect rate** per worker and family = attributed defective quantity ÷ credited pieces. Credited pieces are those of production credits: repaired pieces are not counted, so repairing does not lower the rate.
-- **By line:** the line's defect rate, from all attributions on its bundles, with or without a worker.
-- **Breakdowns:** defects by operation, code and detection point; failed repairs by repairer.
+**IE keeps the worker's figures** (DEC-44):
+- **Defect rate** per worker and family = attributed defective quantity ÷ credited pieces. Credited pieces are those of production credits: repaired pieces are not counted, so repairing does not lower the rate. It is a skill criterion (§9.3) and is shown with skill.
+- **Failed repairs by repairer.**
+
+**Quality analysis is QC's,** in QMS:
+- **Defects by code, checkpoint, severity and line,** DHU and the defect Pareto: QMS's quality report. The line of an inspected order is the line its bundles were sewn on.
+- **Defects by operation:** from the attributions, without workers, beside QC's defect follow-up (§6.7).
+- **A line's quality** is judged there, not by an IE rate: one figure per line, not two.
+
+### 6.7 The outcome of a defect (DEC-43)
+**Every attributed defect stays listed with its status,** once its inspection is confirmed:
+
+| Status | Meaning |
+|--------|---------|
+| Open | Some pieces have neither a repair nor a decision |
+| Under repair | The remaining pieces have a repair waiting for QC's result |
+| Repaired | All pieces passed |
+| Closed | The pieces not repaired have a usage decision |
+
+- **The usage decision** is QC's: accept, scrap, return to supplier or downgrade to seconds. It covers all the defect's pieces that were not repaired.
+- **It changes no IE figure.** The deduction stays, also when the piece is accepted as it is: the operation was not done right the first time. A defect recorded by mistake is corrected on the inspection (§6.1).
+- **It moves no stock.** Scrap and downgrades are booked in inventory.
+- **It can be changed or removed** at any time, since no figure depends on it.
+- **Serious or repeated problems** are raised as nonconformities in QMS, whose decisions use the same list.
+- **Failed lines without an attribution** are not followed here (§6.1).
 
 ---
 
@@ -895,3 +920,5 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 1.1 | 2026-12-18 (later) | **Grants by request and approval** (Peter, 2026-12-18), after `ie_time` step 1's UI check showed a line leader changing a production manager's grant within the leaders' own limit. DEC-31 revised: line leaders request, a grant approver approves or refuses, only approved grants count and are locked; approval refused beyond the day's paid minutes or a code's cap per worker-day set by the IE; the 60-minute leader limit and limits by role removed. DEC-33: waiting requests block the close. §2 (OS), §4.2, §5.2, §7.1, §11.2, §12 (leader grant limit removed) and FLAG-TECH-23 updated. |
 | 1.1 | 2026-12-18 (QC attributions) | **Defects as attributions on QC's inspections** (Peter, 2026-12-18). New DEC-42: QC records defects in its QMS inspections and attributes failed pieces to bundle operations by coupon; IE reads them; only inspections with a final result count, booked on the day the result became final; the worker is the credit's current holder, frozen at the close (amends §6.2's "as at entry"); limits per inspection line and per bundle operation. §1.2, §4.5, §6.1–6.6, DEC-05's status, §13 and FLAG-TECH-21 updated. |
 | 1.1 | 2026-12-21 | **Repair rules completed** (Peter, 2026-12-21), before `ie_quality` step 2; technical design TD-79. §6.5: only defects that name an operation can be repaired; the repairer is always entered; when a repair is recorded and decided; the result date; partly passed; correcting a result; the same defect found again is a failed repair. §6.1: an inspection with repairs is not reset or cancelled. §6.6, §9.3: repaired pieces do not count in defect rates. §11.2: pending repairs do not block the close. DEC-05's status updated. |
+| 1.1 | 2026-12-21 (outcomes) | New DEC-43 and §6.7 (Peter, after `ie_quality` step 2's UI check): every attributed defect ends repaired, or closed with a usage decision that changes no figure; technical design TD-80. §6.5: QC sets a repair's result without waiting for the inspection's approval; it counts from the approval. |
+| 1.1 | 2026-12-22 | **Quality analysis is QC's** (Peter): new DEC-44; §6.6 rewritten. IE keeps the worker and family defect rate (a skill criterion) and failed repairs by repairer; defects by code, checkpoint, line and operation, DHU and the Pareto are QMS's; IE's line defect rate is dropped. |

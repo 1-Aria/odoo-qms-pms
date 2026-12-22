@@ -1,3 +1,3 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-from . import ie_defect_attribution, ie_worker_day, qc_inspection
+from . import ie_defect_attribution, ie_repair, ie_worker_day, qc_inspection, qms_disposition

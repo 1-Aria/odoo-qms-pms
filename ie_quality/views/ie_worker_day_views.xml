@@ -7,6 +7,7 @@
         <field name="inherit_id" ref="ie_time.ie_worker_day_view_list"/>
         <field name="arch" type="xml">
             <field name="em_net" position="before">
+                <field name="em_repair" sum="Total" optional="hide"/>
                 <field name="dd" sum="Total" optional="show"/>
                 <field name="defective_qty" sum="Total" optional="hide"/>
             </field>
@@ -19,10 +20,12 @@
         <field name="inherit_id" ref="ie_time.ie_worker_day_view_form"/>
         <field name="arch" type="xml">
             <field name="em_net" position="before">
+                <field name="em_repair"/>
                 <field name="dd"/>
                 <field name="defective_qty"/>
             </field>
             <xpath expr="//field[@name='family_line_ids']/list/field[@name='nam_share']" position="after">
+                <field name="em_repair" sum="Total"/>
                 <field name="dd" sum="Total"/>
                 <field name="defective_qty" sum="Total"/>
             </xpath>

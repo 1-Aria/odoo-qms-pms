@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_defect_close_view_form" model="ir.ui.view">
+        <field name="name">ie.defect.close.form</field>
+        <field name="model">ie.defect.close</field>
+        <field name="arch" type="xml">
+            <form string="Close Without Repair">
+                <p>What becomes of the pieces that were not repaired. The deduction stays, and no stock moves: book scrap and seconds in inventory.</p>
+                <group>
+                    <field name="attribution_ids" widget="many2many_tags" readonly="1" force_save="1"/>
+                    <field name="disposition_id" options="{'no_open': True, 'no_create': True}"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Close Without Repair" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -220,7 +220,13 @@ class IeWorkerDay(models.Model):
 
     @api.model
     def _ie_day_extras(self, employee, period, first, last):
-        """Further figures by date: {date: {"vals": {field: value}, "families": {id: {field: value}}}}.
+        """Further figures of the worker's days from ``first`` to ``last``: {date: {key: …}}, with the keys:
+
+        - "vals": {field: value}, further fields of the day;
+        - "families": {family id: {field: value}}, further fields of its family lines, never em_gross;
+        - "earned": {(family id, line id): minutes}, earned minutes besides the credits' (D13). They enter
+          the day's and the family's em_gross, the shares of a day without bundle minutes and the choice
+          of the day's line.
 
         A date or a family named here gets a day or a family line."""
         return {}
@@ -321,7 +327,16 @@ class IeWorkerDay(models.Model):
             if credit.ie_family_id:
                 fam[credit.credit_date][credit.ie_family_id][2] += credit.ie_bundle_minutes
 
-        # The line of each day with credits: the most earned minutes (D5, spec §7.2)
+        # Earned minutes besides the credits' (D13), before the lines and the shares are worked out
+        extras = self._ie_day_extras(employee, period, first, last)
+        further_by_day = defaultdict(float)
+        for date, extra in extras.items():
+            for (family_id, line_id), minutes in extra.get("earned", {}).items():
+                further_by_day[date] += minutes
+                line_em[date][self.env["mrp.workcenter"].sudo().browse(line_id)] += minutes
+                fam[date][self.env["ie.family"].sudo().browse(family_id)][0] += minutes
+
+        # The line of each day with earned minutes: the most of them (D5, spec §7.2)
         day_lines = {
             date: max(lines.items(), key=lambda item: (item[1], -item[0].id))[0]
             for date, lines in line_em.items()
@@ -336,7 +351,6 @@ class IeWorkerDay(models.Model):
             return day_lines[nearest]
 
         through = period.attendance_through
-        extras = self._ie_day_extras(employee, period, first, last)
         dates = set(os_by_day) | set(em_by_day) | set(bm_by_day) | set(extras)
         dates |= {
             date
@@ -358,7 +372,8 @@ class IeWorkerDay(models.Model):
             codes = os_by_day.get(date, {})
             os_minutes = sum(codes.values())
             nam = max(0.0, paid - os_minutes)
-            em_gross = em_by_day.get(date, 0.0)
+            em_production = em_by_day.get(date, 0.0)
+            em_gross = em_production + further_by_day.get(date, 0.0)
             bundle = bm_by_day.get(date, 0.0)
             families = fam.get(date, {})
             total_bm = sum(values[2] for values in families.values())
@@ -393,7 +408,7 @@ class IeWorkerDay(models.Model):
                 "os_minutes": os_minutes,
                 "os_over_paid": float_compare(os_minutes, paid, precision_digits=4) > 0,
                 "nam": nam,
-                "em_production": em_gross,
+                "em_production": em_production,
                 "em_gross": em_gross,
                 "em_net": em_gross,
                 "qty": qty_by_day.get(date, 0.0),

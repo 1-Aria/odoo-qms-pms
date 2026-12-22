@@ -4,9 +4,13 @@ from odoo import fields, models
 from odoo.exceptions import UserError
 from odoo.tools import float_compare
 
-from .ie_defect_attribution import DERIVED_NOTHING, DETECTION_POINTS
-
-FINAL_STATES = ("success", "failed")
+from .ie_defect_attribution import (
+    CONFIRMED_STATES,
+    DERIVED_NOTHING,
+    DETECTION_POINTS,
+    FINAL_STATES,
+    NO_DECISION,
+)
 
 
 class QcInspection(models.Model):
@@ -22,10 +26,14 @@ class QcInspection(models.Model):
         inverse_name="inspection_id",
         string="Defect Attributions",
     )
+    ie_repair_ids = fields.One2many(
+        comodel_name="ie.repair", inverse_name="inspection_id", string="Repairs", readonly=True
+    )
 
     def write(self, vals):
         if "state" in vals:
             self._ie_check_booked_open()
+            self._ie_check_repairs(vals["state"])
         res = super().write(vals)
         if "state" in vals:
             self._ie_book_attributions()
@@ -104,8 +112,24 @@ class QcInspection(models.Model):
                     )
                 )
 
+    def _ie_check_repairs(self, state):
+        """An inspection with repairs only moves on to its final result (D11)."""
+        inspections = self.sudo()
+        # Touched first, so that a repair recorded at the same time is not missed.
+        inspections.ie_attribution_ids._ie_touch()
+        for inspection in inspections:
+            if inspection.ie_attribution_ids.repair_ids and not (
+                inspection.state == "waiting" and state in FINAL_STATES
+            ):
+                raise UserError(
+                    self.env._("This inspection has repairs: delete them before correcting it.")
+                )
+
     def _ie_book_attributions(self):
-        """Book the attributions on the day the result became final; unbook them otherwise (D7)."""
+        """Book the attributions on the day the result became final; unbook them otherwise (D7).
+
+        The repairs already decided are booked with them (D10). An inspection that is no longer
+        confirmed loses its defects' usage decisions (D14)."""
         Period = self.env["ie.period"]
         Credit = self.env["mes.credit"]
         for inspection in self.sudo():
@@ -119,7 +143,11 @@ class QcInspection(models.Model):
                 vals = {"ie_date": date, "ie_period_id": period.id}
                 if not period:
                     vals.update(DERIVED_NOTHING)
+                if inspection.state not in CONFIRMED_STATES:
+                    vals.update(NO_DECISION)
                 attribution._ie_system_write(vals)
+            repairs = inspection.ie_attribution_ids.repair_ids
+            repairs.filtered(lambda repair: repair.result != "pending")._ie_book()
 
 
 class QcInspectionLine(models.Model):

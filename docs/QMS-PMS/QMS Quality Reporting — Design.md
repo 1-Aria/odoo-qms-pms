@@ -34,7 +34,7 @@ Pareto.
 | Defect code and severity frozen on the inspection line | In (in `qms_quality_control`) | A Pareto must group by them, and must not change when a checklist is edited |
 | Work centre from the production order | In | Q2 |
 | Fabric section: roll acceptance, points per 100 m², fabric defect Pareto, shade, bands | In, §8.1 | `qms_fabric_inspection` exists, so the data does |
-| Operator and operation dimension | Out — possible future addition, §8.2 | Deferred; nothing in this design depends on it |
+| Operator and operation dimension | Taken up outside this module, §8.2 (2026-12-22) | The operation from IE's defect attributions; the operator stays IE's |
 | AQL lot acceptance | Out | Its own design: sample plans and accept/reject numbers |
 | A ratio column (DHU, FTR) in the pivot | Out for v1 | §6; an SQL-view report if it becomes necessary |
 
@@ -191,7 +191,7 @@ tolerance refuses confirmation — is a small addition to `qms_quality_control`.
 | D1 | **No checkpoint or profile model.** Checkpoints are OCA trigger lines on product categories; the report groups by test (§2) |
 | D2 | **Defects counted on inspection lines,** not on nonconformity items (§4) |
 | D3 | **Capture fields live in `qms_quality_control`;** the report module adds only what serves reporting (§5) |
-| D4 | **Work centre derived, never entered.** From the production order's work orders, when they all use one work centre. A routing with several work centres per order (cutting → sewing → finishing) leaves it empty; the known extension is a *quality line* flag on the work centre choosing which one an inspection is charged to |
+| D4 | **Work centre derived, never entered.** From the production order's work orders, when they all use one work centre. A routing with several work centres per order (cutting → sewing → finishing) leaves it empty; the known extension is a *quality line* flag on the work centre choosing which one an inspection is charged to. **Amended 2026-12-22:** where an order has bundles (`mes_capture`), the line its bundles were sewn on comes first, when they share one; `qms_quality_report_mes` adds it. Work orders exist on few orders and carry the BoM's planned work centre |
 | D5 | **The defect code and its severity are snapshots** on the line, read when the line is answered |
 | D6 | **OCA's `success` is reported as *defect-free*,** not as *passed*. Lot acceptance in the garment sense is AQL's, out of scope |
 | D7 | **Pieces inspected is the sample size when entered, otherwise `qty`** — a stored compute over an entered `qms_qty_sampled`, so OCA's later rewrites of `qty` reach it until someone samples; defective pieces and the re-inspection flag are entered |
@@ -239,7 +239,10 @@ Rolls banded but not scored — the rest of a sample — count in Shade Analysis
 Analysis. Leftover rolls on an inspection switched to a plain test are excluded by the roll-inspection
 term, as `qms_fabric_inspection` excludes them from the verdict.
 
-### 8.2 Operator and operation — a possible future addition
+### 8.2 Operator and operation — taken up (2026-12-22)
+
+**Taken up by the IE-MES suite** (IE spec DEC-42, DEC-44; technical design TD-81): QC attributes failed pieces to bundle operations by coupon (`ie_quality`). QC reads defects by operation in a pivot beside its defect follow-up, without workers. The operator stays IE's: deductions, repair credits and the worker's defect rate. This report gains the bundles' line through `qms_quality_report_mes` (D4); it gains no operation grouping, since the attributions are a separate grain from inspection lines. The text below is the idea as first stated.
+
 
 Attributing a defect to the operation and operator that caused it is standard in apparel quality
 (the operation bulletin and its defect library), and is **deferred**: not part of this design, and
@@ -305,3 +308,5 @@ on them.
 | Fabric section described in outline | Its analyses, fields and domains (§8.1) | `qms_fabric_inspection` exists |
 | — | The skipped-measurement residue stated (§6) | A consequence of D12 |
 | The snapshot depends on `success`, `question_type`, `qualitative_value`, `test_line` | Without `test_line` — amended Oct 7, at `qms_quality_control` step 7 | Deleting a question would have wiped its lines' codes |
+| Work centre from the work orders only (D4) | The bundles' line first, through `qms_quality_report_mes` — amended Dec 22 | Few orders have work orders, and theirs is the planned work centre |
+| Operator and operation deferred (§8.2) | Taken up by the IE-MES suite's attributions — Dec 22 | Bundles now say which operation and line |

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <!-- Without noupdate: it runs at every upgrade and creates the decision only when it is missing. -->
+    <function model="qms.disposition" name="_ie_ensure_downgrade"/>
+</odoo>

@@ -41,6 +41,16 @@ class TestWorkerDays(IeTimeCommon):
 
         return patch.object(Day, "_ie_rebuild_worker", failing)
 
+    def _earning(self, worker, day, earned):
+        """The worker's day gets further earned minutes, as a later module would add them (D13)."""
+
+        def extras(model, employee, period, first, last):
+            if employee == worker and first <= day <= last:
+                return {day: {"earned": earned}}
+            return {}
+
+        return patch.object(self.registry["ie.worker.day"], "_ie_day_extras", extras)
+
     def test_normal_day(self):
         # TC-TA-01
         a = self.worker_a
@@ -183,6 +193,70 @@ class TestWorkerDays(IeTimeCommon):
         self.assertAlmostEqual(self._day(b, D6).bundle_minutes, 0)
         self.assertAlmostEqual(by_earned[self.fam_placket].nam_share, 480 * 28 / 46, places=3)
         self.assertAlmostEqual(by_earned[self.fam_hem].nam_share, 480 * 18 / 46, places=3)
+
+    def test_earned_extras_shares(self):
+        # placket 28.0 and sleeve hem 18.0 on line 1, started together and never ended: no bundle minutes.
+        # With 54.0 more in seams on line 2, the NAM (480) is shared by all 100.0 earned minutes
+        b = self.worker_b
+        bundle = self._bundle(self.line_1)
+        self._begin(b, self.op_1, bundle, self._local(D6, 15, 0))
+        self._begin(b, self.op_hem_s, bundle, self._local(D6, 15, 1))
+        self._rebuild(self.november)
+        before = self._day(b, D6)
+        self.assertAlmostEqual(before.em_gross, 46.0)
+        self.assertEqual(before.line_id, self.line_1)
+        with self._earning(b, D6, {(self.fam_seam.id, self.line_2.id): 54.0}):
+            self._rebuild(self.november)
+        day = self._day(b, D6)
+        self.assertAlmostEqual(day.bundle_minutes, 0)
+        self.assertAlmostEqual(day.em_production, 46.0)
+        self.assertAlmostEqual(day.em_gross, 100.0)
+        self.assertAlmostEqual(day.qty, 40)
+        self.assertEqual(day.line_id, self.line_2)
+        lines = {line.family_id: line for line in day.family_line_ids}
+        self.assertAlmostEqual(lines[self.fam_placket].nam_share, 134.4, places=3)
+        self.assertAlmostEqual(lines[self.fam_hem].nam_share, 86.4, places=3)
+        self.assertAlmostEqual(lines[self.fam_seam].nam_share, 259.2, places=3)
+        self.assertAlmostEqual(lines[self.fam_seam].em_gross, 54.0)
+        self.assertAlmostEqual(lines[self.fam_seam].qty, 0)
+
+    def test_earned_extras_bundle_minutes(self):
+        # the shares follow bundle minutes: the further family has earned minutes and no share
+        a = self.worker_a
+        bundle = self._bundle(self.line_1)
+        self._begin(a, self.op_1, bundle, self._local(D5, 8, 0))
+        self._finish(a, self.op_1, bundle, self._local(D5, 9, 0))
+        earned = {
+            (self.fam_hem.id, self.line_1.id): 10.0,
+            (self.fam_placket.id, self.line_1.id): 2.0,
+        }
+        with self._earning(a, D5, earned):
+            self._rebuild(self.november)
+        day = self._day(a, D5)
+        self.assertAlmostEqual(day.em_production, 28.0)
+        self.assertAlmostEqual(day.em_gross, 40.0)
+        self.assertAlmostEqual(day.bundle_minutes, 60)
+        self.assertAlmostEqual(day.idle_minutes, 420)
+        lines = {line.family_id: line for line in day.family_line_ids}
+        # added to the credits' minutes of the same family, not in their place
+        self.assertAlmostEqual(lines[self.fam_placket].em_gross, 30.0)
+        self.assertAlmostEqual(lines[self.fam_placket].nam_share, 480, places=3)
+        self.assertAlmostEqual(lines[self.fam_hem].em_gross, 10.0)
+        self.assertAlmostEqual(lines[self.fam_hem].nam_share, 0)
+
+    def test_earned_extras_only(self):
+        # a day without credits: its line is the further minutes' line, not the nearest credit's
+        a = self.worker_a
+        self._begin(a, self.op_side, self._bundle(self.line_1), self._local(D4, 9, 0))
+        with self._earning(a, D5, {(self.fam_hem.id, self.line_2.id): 12.0}):
+            self._rebuild(self.november)
+        self.assertEqual(self._day(a, D4).line_id, self.line_1)
+        day = self._day(a, D5)
+        self.assertEqual(day.line_id, self.line_2)
+        self.assertAlmostEqual(day.em_production, 0)
+        self.assertAlmostEqual(day.em_gross, 12.0)
+        self.assertEqual(day.family_line_ids.family_id, self.fam_hem)
+        self.assertAlmostEqual(day.family_line_ids.nam_share, 480, places=3)
 
     def test_scope(self):
         b = self.worker_b

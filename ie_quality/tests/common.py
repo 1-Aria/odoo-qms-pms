@@ -75,6 +75,12 @@ class IeQualityCommon(IeTimeCommon):
             yield
         self.assertRegex(str(caught.exception), pattern)
 
+    def _credited(self, worker, day, operation=None, hour=9, line=None):
+        """A bundle of 20 whose operation (the side seam by default) the worker is credited with."""
+        bundle = self._bundle(line)
+        self._begin(worker, operation or self.op_side, bundle, self._local(day, hour))
+        return bundle
+
     def _inspect(self, record, failed, point="inline", **vals):
         """A ready inspection of a record, answered: ``failed`` maps the failed questions to their pieces."""
         inspection = self.env["qc.inspection"].create(
@@ -140,3 +146,22 @@ class IeQualityCommon(IeTimeCommon):
         attribution = self._attribute(inspection, bundle, operation, qty, **vals)
         self._conclude(inspection, day)
         return attribution
+
+    def _repair(self, attribution, worker, qty, user=None):
+        """A repair recorded by a line leader (by default), returned in the test's environment."""
+        repair = self._as(user or self.ie_leader)["ie.repair"].create(
+            {"attribution_id": attribution.id, "employee_id": worker.id, "qty": qty}
+        )
+        return repair.with_env(self.env)
+
+    def _decide(self, repair, result, day=None):
+        """The QC user's "pass" or "fail"; set on ``day``."""
+        getattr(self._qc(repair), f"action_ie_{result}")()
+        if day:
+            repair._ie_action_write({"decided_at": self._utc(self._local(day, 15))})
+            repair._ie_book()
+
+    def _found(self, worker=None, qty=3, day=D(2026, 11, 5), line=None):
+        """The usual defect: 3 side seams of worker A, sewn on 4 November and found on the 5th."""
+        bundle = self._credited(worker or self.worker_a, D(2026, 11, 4), line=line)
+        return self._defect(bundle, self.op_side, qty, day)

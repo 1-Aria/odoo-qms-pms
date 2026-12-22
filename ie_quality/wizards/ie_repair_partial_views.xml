@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_repair_partial_view_form" model="ir.ui.view">
+        <field name="name">ie.repair.partial.form</field>
+        <field name="model">ie.repair.partial</field>
+        <field name="arch" type="xml">
+            <form string="Partly Passed">
+                <p>The passed pieces are credited to the repairer. The others count as a failed repair and can be repaired again.</p>
+                <group>
+                    <field name="repair_id" force_save="1" options="{'no_open': True}"/>
+                    <field name="repair_qty"/>
+                    <field name="qty_passed"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

@@ -296,7 +296,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 ### TC-EM-04 · Defects not attributable to a worker
 **Spec:** §6.1, §6.2, §6.6 · **Type:** Rule · **Priority:** P2
 - **Given / Then:**
-  - **An attribution with responsibility *material*:** no worker deduction; the bundle's line counts it in its defect rate.
+  - **An attribution with responsibility *material*:** no worker deduction; QC's analysis counts it on the bundle's line (DEC-44).
   - **A final-audit defect with no attribution:** it stays in QMS's quality report and enters no IE figure.
   - **Responsibility *operator* on an operation nobody is credited for:** attributed to the line. When a supervisor later credits the operation by hand, its worker takes the deduction at the next rebuild of the open period.
 
@@ -306,7 +306,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 - **Then:** DD = **8.5**.
 
 ### TC-EM-06 · Repair credit
-**Spec:** §6.5, DEC-05 · **Type:** Calc + Rule · **Priority:** P1
+**Spec:** §6.5, §6.7, DEC-05, DEC-43 · **Type:** Calc + Rule · **Priority:** P1
 - **Given:** B repairs the 3 pieces of TC-EM-01's attribution, recorded as pending by the line leader; QC re-inspects them and sets the result.
 - **Then:**
   - **Pass:** B gets a repair credit of 3 × 1.20 = **3.6**, dated the result date. A's DD stays **3.6**.
@@ -315,11 +315,12 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
   - **Two pending repairs** of the same 3 pieces: the second is refused while the first is pending.
   - **Variant, A repairs it:** A's deduction and credit net to **0.0**.
   - **Variant, 2 of the 3 pieces pass:** B is credited 2 × 1.20 = 2.4. The third piece counts as one failed repair and stays open.
-  - **Before the inspection is approved:** the repair can be recorded, but gets no result.
+  - **Before the inspection is approved:** QC passes the repair on 5 November and the supervisor approves the inspection on 6 November. Nothing counts on the 5th; A's deduction and B's credit are both dated the 6th.
   - **A defect without an operation** (a *material* flaw, for example): no repair can be recorded. With side seam named, nobody is deducted and the repairer is credited at 1.20 per piece.
   - **Corrected:** QC returns the passed repair to pending and fails it: B's credit is gone at the next rebuild. Refused once the month of the result is closed.
   - **The inspection** cannot be reset or cancelled while it has a repair.
   - **Defect rate:** B's repaired pieces are not among B's credited pieces.
+  - **Closed without repair:** 2 of the 3 pieces are repaired and QC closes the third as scrap. The defect is *closed*; A's DD stays 3.6 and B's credit 2.4. While it is closed, no repair can be recorded on it.
   - No off-standard time results in any case.
 
 ### TC-EM-07 · SAM versions
@@ -862,3 +863,5 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 1.1 | 2026-12-18 | Spec DEC-31 revised (Peter, 2026-12-18): grants by request and approval. **TC-TA-01, 02** requested and approved (same figures). **TC-TA-03** rewritten: request and approval, waiting and refused requests counting nothing, locking, the approver's own entry; now P1. **TC-TA-04**: approval refused above paid minutes, the NAM floor when attendance comes in shorter. **TC-TA-07**: requests and sending back refused in a closed period. **New:** TC-TA-08 (a cap per code), TC-TA-09 (waiting requests hold up the close). TC-PER-01, TC-PER-02, F4 (no leader limit; caps per code) and Appendix A updated. **69 cases** (26 P1, 43 P2); the calculator computes or checks 48. |
 | 1.1 | 2026-12-18 (QC attributions) | Spec DEC-42 (Peter): defects as attributions on QC's inspections. **TC-EM-01, 02** told through inspections (same figures). **TC-EM-03**: attributions, plus the line's limit. **TC-EM-04**: *material* counted in the line's rate; a final-audit defect without attribution in no IE figure; a later credit by hand takes the deduction. **TC-EM-06**: only QC sets the result; pending repairs reserve their pieces. **TC-EM-09 reversed:** the defect follows the credit to Y. **New TC-EM-10** (P1): only final results count, booked on the day they became final; locked, corrected by reset; refused in a closed month. **70 cases** (27 P1, 43 P2); the calculator computes or checks 49. |
 | 1.1 | 2026-12-21 | Spec §6.5 completed (Peter): **TC-EM-06** gains the partly passed repair (2.4), the result only after the inspection's approval, defects without an operation, correcting a result, the inspection held by its repairs, and the defect rate. The other figures are unchanged. Still **70 cases** (27 P1, 43 P2); the calculator computes or checks 49, unchanged. |
+| 1.1 | 2026-12-21 (outcomes) | Spec DEC-43, §6.7 and §6.5 (Peter): **TC-EM-06** changes the repair decided before the inspection's approval (it now counts from the approval) and gains a defect closed without repair. No calculated figure changes; still **70 cases**, 49 computed or checked. |
+| 1.1 | 2026-12-22 | Spec DEC-44 (Peter): **TC-EM-04**'s material defect is counted in QC's analysis, not in an IE line rate. No figure changes; still 70 cases, 49 computed or checked. |

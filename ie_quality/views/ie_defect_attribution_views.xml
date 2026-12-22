@@ -21,6 +21,11 @@
                 <field name="sam" optional="hide"/>
                 <field name="k_def" optional="hide"/>
                 <field name="dd" sum="Total"/>
+                <field name="repaired_qty" sum="Total" optional="show"/>
+                <field name="failures" sum="Total" optional="hide"/>
+                <field name="open_qty" sum="Total" optional="hide"/>
+                <field name="status" optional="show"/>
+                <field name="disposition_id" optional="show" options="{'no_open': True}"/>
                 <field name="detection_point" optional="show"/>
                 <field name="ie_period_id" optional="hide" options="{'no_open': True}"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
@@ -55,6 +60,9 @@
                 <filter name="counted" string="Counted" domain="[('ie_date', '!=', False)]"/>
                 <filter name="not_counted" string="Not Counted Yet" domain="[('ie_date', '=', False)]"/>
                 <separator/>
+                <filter name="not_finished" string="Not Finished" domain="[('status', 'in', ('open', 'repair'))]"/>
+                <filter name="failed_repairs" string="With Failed Repairs" domain="[('failures', '>', 0)]"/>
+                <separator/>
                 <filter name="operator" string="Operator" domain="[('responsibility', '=', 'operator')]"/>
                 <filter name="other" string="Not the Operator" domain="[('responsibility', '!=', 'operator')]"/>
                 <separator/>
@@ -66,6 +74,8 @@
                     <filter name="group_employee" string="Worker" context="{'group_by': 'employee_id'}"/>
                     <filter name="group_point" string="Detection Point" context="{'group_by': 'detection_point'}"/>
                     <filter name="group_responsibility" string="Responsibility" context="{'group_by': 'responsibility'}"/>
+                    <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="group_disposition" string="Usage Decision" context="{'group_by': 'disposition_id'}"/>
                     <filter name="group_date" string="Booking Date" context="{'group_by': 'ie_date'}"/>
                 </group>
             </search>
@@ -79,6 +89,124 @@
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No defects attributed yet</p>
             <p>QC attributes the failed pieces of an inspection to bundle operations, on the inspection itself. They count once its result is final.</p>
+        </field>
+    </record>
+
+    <!-- Defect Follow-up: every defect of a confirmed inspection and what becomes of it, for quality control
+         and line leaders. Without the worker, whom quality control does not see. -->
+    <record id="ie_defect_attribution_view_list_follow_up" model="ir.ui.view">
+        <field name="name">ie.defect.attribution.list.follow.up</field>
+        <field name="model">ie.defect.attribution</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_ie_close" type="object" string="Close Without Repair" groups="quality_control_oca.group_quality_control_user"/>
+                </header>
+                <field name="inspection_id" options="{'no_open': True}"/>
+                <field name="inspection_state" optional="hide"/>
+                <field name="defect_code_id" options="{'no_open': True}"/>
+                <field name="bundle_id" options="{'no_open': True}"/>
+                <field name="operation_id" options="{'no_open': True}"/>
+                <field name="responsibility"/>
+                <field name="line_id" options="{'no_open': True}" optional="show"/>
+                <field name="qty" sum="Total"/>
+                <field name="repaired_qty" sum="Total"/>
+                <field name="open_qty" sum="Total"/>
+                <field name="status" widget="badge"
+                                   decoration-warning="status == 'open'"
+                                   decoration-info="status == 'repair'"
+                                   decoration-success="status == 'repaired'"
+                                   decoration-muted="status == 'closed'"/>
+                <field name="disposition_id" options="{'no_open': True}"/>
+                <field name="failures" optional="hide"/>
+                <button name="action_ie_record_repair" type="object" string="Record Repair"
+                        class="btn-secondary" invisible="status != 'open' or not operation_id"
+                        groups="ie_base.group_ie_line_leader,quality_control_oca.group_quality_control_user"/>
+                <button name="action_ie_close" type="object" string="Close Without Repair"
+                        class="btn-secondary" invisible="status != 'open'" groups="quality_control_oca.group_quality_control_user"/>
+                <button name="action_ie_reopen" type="object" string="Reopen"
+                        class="btn-secondary" invisible="status != 'closed'" groups="quality_control_oca.group_quality_control_user"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_defect_attribution_view_search_follow_up" model="ir.ui.view">
+        <field name="name">ie.defect.attribution.search.follow.up</field>
+        <field name="model">ie.defect.attribution</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="coupon" operator="="/>
+                <field name="bundle_id"/>
+                <field name="operation_id"/>
+                <field name="defect_code_id"/>
+                <field name="line_id"/>
+                <field name="inspection_id"/>
+                <filter name="not_finished" string="Not Finished" domain="[('status', 'in', ('open', 'repair'))]"/>
+                <filter name="open" string="Open" domain="[('status', '=', 'open')]"/>
+                <filter name="repair" string="Under Repair" domain="[('status', '=', 'repair')]"/>
+                <filter name="repaired" string="Repaired" domain="[('status', '=', 'repaired')]"/>
+                <filter name="closed" string="Closed" domain="[('status', '=', 'closed')]"/>
+                <separator/>
+                <filter name="other" string="Not the Operator" domain="[('responsibility', '!=', 'operator')]"/>
+                <filter name="failed_repairs" string="With Failed Repairs" domain="[('failures', '>', 0)]"/>
+                <group>
+                    <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="group_disposition" string="Usage Decision" context="{'group_by': 'disposition_id'}"/>
+                    <filter name="group_responsibility" string="Responsibility" context="{'group_by': 'responsibility'}"/>
+                    <filter name="group_line" string="Line" context="{'group_by': 'line_id'}"/>
+                    <filter name="group_code" string="Defect Code" context="{'group_by': 'defect_code_id'}"/>
+                    <filter name="group_operation" string="Operation" context="{'group_by': 'operation_id'}"/>
+                    <filter name="group_inspection" string="Inspection" context="{'group_by': 'inspection_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Defects by operation for quality control (D13): no worker, no deduction. -->
+    <record id="ie_defect_attribution_view_pivot_follow_up" model="ir.ui.view">
+        <field name="name">ie.defect.attribution.pivot.follow.up</field>
+        <field name="model">ie.defect.attribution</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <pivot string="Defects by Operation">
+                <field name="defect_code_id" type="row"/>
+                <field name="operation_id" type="col"/>
+                <field name="qty" type="measure"/>
+                <field name="open_qty" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="ie_defect_attribution_view_graph_follow_up" model="ir.ui.view">
+        <field name="name">ie.defect.attribution.graph.follow.up</field>
+        <field name="model">ie.defect.attribution</field>
+        <field name="priority">20</field>
+        <field name="arch" type="xml">
+            <graph string="Defects by Operation" type="bar" order="desc">
+                <field name="operation_id"/>
+                <field name="qty" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_ie_defect_follow_up" model="ir.actions.act_window">
+        <field name="name">Defect Follow-up</field>
+        <field name="res_model">ie.defect.attribution</field>
+        <field name="view_mode">list,pivot,graph</field>
+        <field name="view_ids" eval="[
+            Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('ie_defect_attribution_view_list_follow_up')}),
+            Command.create({'view_mode': 'pivot', 'view_id': ref('ie_defect_attribution_view_pivot_follow_up')}),
+            Command.create({'view_mode': 'graph', 'view_id': ref('ie_defect_attribution_view_graph_follow_up')}),
+        ]"/>
+        <field name="search_view_id" ref="ie_defect_attribution_view_search_follow_up"/>
+        <field name="domain">[('inspection_id.state', 'in', ('waiting', 'success', 'failed'))]</field>
+        <field name="context">{'search_default_not_finished': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No unfinished defects</p>
+            <p>The defects quality control attributed to bundles appear here once their inspection is confirmed, until their pieces are repaired or closed with a usage decision. Scan a coupon into the search to find its defects.</p>
         </field>
     </record>
 </odoo>

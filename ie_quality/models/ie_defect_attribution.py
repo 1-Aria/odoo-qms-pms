@@ -1,13 +1,16 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tools import SQL, float_compare
 
 # The context key under which the booking and the rebuild write (with elevated rights only).
 IE_ATTRIBUTION_REFRESH = "ie_attribution_refresh"
 # Inspection states in which QC edits attributions.
 EDITABLE_STATES = ("plan", "draft", "ready")
+# States whose result is final, and those in which repairs can be recorded.
+FINAL_STATES = ("success", "failed")
+CONFIRMED_STATES = ("waiting", *FINAL_STATES)
 DETECTION_POINTS = [
     ("inline", "Inline"),
     ("end_of_line", "End of Line"),
@@ -23,7 +26,11 @@ DERIVED_NOTHING = {
     "k_def": 0.0,
     "dd": 0.0,
 }
-SYSTEM_FIELDS = {*BOOKING_FIELDS, *DERIVED_NOTHING}
+# The usage decision, written only by its actions (D14).
+NO_DECISION = {"disposition_id": False, "disposition_by_id": False, "disposition_at": False}
+SYSTEM_FIELDS = {*BOOKING_FIELDS, *DERIVED_NOTHING, *NO_DECISION}
+# Dispositions that do not end a defect: its repair and QC's result say the same.
+NOT_CLOSING_CODES = ("accept_rework", "reinspect")
 
 
 class IeDefectAttribution(models.Model):
@@ -48,7 +55,9 @@ class IeDefectAttribution(models.Model):
     )
     detection_point = fields.Selection(related="inspection_id.ie_detection_point", store=True)
     coupon = fields.Char(
-        store=False, help="Scan the bundle's coupon: it fills the bundle and the operation."
+        store=False,
+        search="_search_coupon",
+        help="Scan the bundle's coupon: it fills the bundle and the operation.",
     )
     bundle_domain = fields.Binary(compute="_compute_bundle_domain", exportable=False)
     operation_domain = fields.Binary(compute="_compute_operation_domain", exportable=False)
@@ -109,6 +118,56 @@ class IeDefectAttribution(models.Model):
         copy=False,
         help="Pieces × SAM × the defect factor, in minutes; 0 without a worker.",
     )
+    # From the repairs (D11)
+    repair_ids = fields.One2many(
+        comodel_name="ie.repair", inverse_name="attribution_id", string="Repairs"
+    )
+    repaired_qty = fields.Float(
+        string="Repaired",
+        digits="Product Unit of Measure",
+        compute="_compute_repairs",
+        store=True,
+        help="Pieces whose repair passed.",
+    )
+    failures = fields.Integer(string="Failed Repairs", compute="_compute_repairs", store=True)
+    # The outcome (D14)
+    disposition_id = fields.Many2one(
+        comodel_name="qms.disposition",
+        string="Usage Decision",
+        readonly=True,
+        copy=False,
+        ondelete="restrict",
+        help="What became of the pieces that were not repaired. It changes no figure and moves no stock.",
+    )
+    disposition_by_id = fields.Many2one(
+        comodel_name="res.users", string="Decided By", readonly=True, copy=False
+    )
+    disposition_at = fields.Datetime(string="Decided On", readonly=True, copy=False)
+    open_qty = fields.Float(
+        string="Open Pieces",
+        digits="Product Unit of Measure",
+        compute="_compute_repairs",
+        store=True,
+        help="Pieces with neither a pending or passed repair nor a usage decision.",
+    )
+    closed_qty = fields.Float(
+        string="Closed Pieces",
+        digits="Product Unit of Measure",
+        compute="_compute_repairs",
+        store=True,
+        help="Pieces not repaired, covered by the usage decision.",
+    )
+    status = fields.Selection(
+        selection=[
+            ("open", "Open"),
+            ("repair", "Under Repair"),
+            ("repaired", "Repaired"),
+            ("closed", "Closed"),
+        ],
+        compute="_compute_repairs",
+        store=True,
+        index=True,
+    )
 
     _sql_constraints = [
         ("qty_positive", "CHECK (qty > 0)", "The attributed pieces must be positive."),
@@ -118,6 +177,13 @@ class IeDefectAttribution(models.Model):
             "An operator's defect needs its operation.",
         ),
     ]
+
+    @api.depends("bundle_id", "operation_id", "defect_code_id")
+    def _compute_display_name(self):
+        for attribution in self:
+            defect = attribution.sudo()
+            names = (defect.bundle_id.name, defect.operation_id.name, defect.defect_code_id.name)
+            attribution.display_name = " · ".join(name for name in names if name) or self.env._("New")
 
     # ------------------------------------------------------------------
     # Entry (D3)
@@ -150,10 +216,10 @@ class IeDefectAttribution(models.Model):
     def _onchange_coupon(self):
         if not self.coupon:
             return None
+        coupon, self.coupon = self.coupon, False
         try:
-            bundle, operation = self._ie_parse_coupon(self.coupon)
+            bundle, operation = self._ie_parse_coupon(coupon)
         except UserError as error:
-            self.coupon = False
             return {"warning": {"title": self.env._("Coupon"), "message": str(error)}}
         self.bundle_id = bundle.id
         self.operation_id = operation.id
@@ -161,12 +227,15 @@ class IeDefectAttribution(models.Model):
 
     @api.model
     def _ie_entry_vals(self, vals):
-        """The values a user enters, with a coupon read into its bundle and operation."""
+        """The values a user enters, with a coupon read into its bundle and operation.
+
+        A bundle or an operation given with the coupon stands: it was corrected after the scan."""
         vals = dict(vals)
         coupon = vals.pop("coupon", False)
         if coupon:
             bundle, operation = self._ie_parse_coupon(coupon)
-            vals.update(bundle_id=bundle.id, operation_id=operation.id)
+            vals.setdefault("bundle_id", bundle.id)
+            vals.setdefault("operation_id", operation.id)
         return vals
 
     @api.model_create_multi
@@ -186,7 +255,9 @@ class IeDefectAttribution(models.Model):
             return super().write(vals)
         vals = self._ie_entry_vals(vals)
         if SYSTEM_FIELDS & vals.keys():
-            raise UserError(self.env._("The booking and the deduction of a defect are computed."))
+            raise UserError(
+                self.env._("The booking, the deduction and the usage decision of a defect are not entered.")
+            )
         self._ie_check_editable()
         res = super().write(vals)
         if "inspection_id" in vals:
@@ -200,6 +271,127 @@ class IeDefectAttribution(models.Model):
     def unlink(self):
         self._ie_check_editable()
         return super().unlink()
+
+    # ------------------------------------------------------------------
+    # Repairs (D11)
+    # ------------------------------------------------------------------
+
+    @api.depends("qty", "disposition_id", "repair_ids.qty", "repair_ids.result")
+    def _compute_repairs(self):
+        for attribution in self:
+            pieces = {"pending": 0.0, "pass": 0.0, "fail": 0.0}
+            failures = 0
+            for repair in attribution.repair_ids:
+                pieces[repair.result] += repair.qty
+                failures += repair.result == "fail"
+            decided = bool(attribution.disposition_id)
+            open_qty = 0.0 if decided else attribution.qty - pieces["pending"] - pieces["pass"]
+            attribution.repaired_qty = pieces["pass"]
+            attribution.failures = failures
+            attribution.open_qty = open_qty
+            attribution.closed_qty = attribution.qty - pieces["pass"] if decided else 0.0
+            if float_compare(open_qty, 0.0, precision_digits=4) > 0:
+                attribution.status = "open"
+            elif pieces["pending"]:
+                attribution.status = "repair"
+            else:
+                attribution.status = "closed" if decided else "repaired"
+
+    @api.model
+    def _search_coupon(self, operator, value):
+        """The defects of a scanned coupon's bundle and operation; none for an unknown coupon."""
+        if operator not in ("=", "like", "ilike", "=like", "=ilike") or not isinstance(value, str):
+            raise UserError(self.env._("Defects can only be searched by a whole coupon."))
+        try:
+            bundle, operation = self._ie_parse_coupon(value)
+        except UserError:
+            return [(0, "=", 1)]
+        return [("bundle_id", "=", bundle.id), ("operation_id", "=", operation.id)]
+
+    def _ie_touch(self):
+        """Update the rows without changing them, so that a concurrent change fails and is retried.
+
+        As for the bundles (TD-78): a plain lock would still read the older snapshot."""
+        if not self:
+            return
+        self.env.flush_all()
+        for attribution_id in sorted(self.ids):
+            self.env.cr.execute(
+                SQL("UPDATE ie_defect_attribution SET id = id WHERE id = %s", attribution_id)
+            )
+
+    def action_ie_record_repair(self):
+        """A new repair of this defect, in a dialog."""
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Record Repair"),
+            "res_model": "ie.repair",
+            "view_mode": "form",
+            "views": [(self.env.ref("ie_quality.ie_repair_view_form_record").id, "form")],
+            "target": "new",
+            "context": {"default_attribution_id": self.id, "default_qty": self.open_qty},
+        }
+
+    # ------------------------------------------------------------------
+    # The usage decision (D14)
+    # ------------------------------------------------------------------
+
+    def _ie_check_qc(self):
+        if not (
+            self.env.su
+            or self.env.user.has_group("quality_control_oca.group_quality_control_user")
+        ):
+            raise AccessError(
+                self.env._("Only quality control users can decide what becomes of a defect.")
+            )
+
+    def _ie_check_closable(self):
+        """Only defects of confirmed inspections with open pieces and no repair in progress close."""
+        _ = self.env._
+        for attribution in self.sudo():
+            if attribution.inspection_id.state not in CONFIRMED_STATES:
+                raise UserError(_("Confirm the inspection before closing its defects."))
+            if any(repair.result == "pending" for repair in attribution.repair_ids):
+                raise UserError(_("Set the result of the pending repairs first."))
+            if attribution.status != "open":
+                raise UserError(_("These defects have no open pieces."))
+
+    def action_ie_close(self):
+        """Ask for the usage decision of the defects' open pieces."""
+        self._ie_check_qc()
+        self._ie_check_closable()
+        return {
+            "type": "ir.actions.act_window",
+            "name": self.env._("Close Without Repair"),
+            "res_model": "ie.defect.close",
+            "view_mode": "form",
+            "target": "new",
+            "context": {"default_attribution_ids": [(6, 0, self.ids)]},
+        }
+
+    def _ie_close(self, disposition):
+        """Give the defects their usage decision, all or none."""
+        self._ie_check_qc()
+        self._ie_touch()
+        self._ie_check_closable()
+        if not disposition or disposition.code in NOT_CLOSING_CODES:
+            raise UserError(self.env._("Choose a decision that ends the defect."))
+        self._ie_system_write(
+            {
+                "disposition_id": disposition.id,
+                "disposition_by_id": self.env.uid,
+                "disposition_at": fields.Datetime.now(),
+            }
+        )
+
+    def action_ie_reopen(self):
+        """Remove the usage decision."""
+        self._ie_check_qc()
+        if any(not attribution.disposition_id for attribution in self):
+            raise UserError(self.env._("Only closed defects can be reopened."))
+        self._ie_system_write(NO_DECISION)
+        return True
 
     # ------------------------------------------------------------------
     # Checks

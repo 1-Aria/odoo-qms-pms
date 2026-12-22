@@ -216,6 +216,7 @@ Repair credit to the repairer = repaired quantity × the attribution's SAM, when
   - **QC's record, QC's rules.** Attributions follow the inspection: QC's rights, its procedure, its lock when confirmed, its reset to correct. IE only reads them.
   - **Final results only.** A failed inspection waits for supervisor approval; until then its deductions count nothing, so a disputed result never reaches pay.
   - **Attribution is optional.** A defect nobody can trace to a bundle stays QC data. Guessing a worker would be unfair; leaving it out costs no one.
+- **Quality analysis stays with QC (DEC-44).** QC already reports defects by code, checkpoint and line in QMS. An IE line rate beside it would give two figures for one line and two arguments about which is right. IE keeps what only IE can say, whose work and in which family, because pay and skill read it; QC gains what bundles add, the real line and the operation.
 - **The worker follows the credit (DEC-42).** A supervisor moves a credit to correct who did the work, so the defect goes with it. Earned minutes and the deduction stay together: moving a credit to shed a defect sheds its earned minutes too. Like every figure, it follows while the month is open and freezes at the close.
 - **Booked on the day the result became final.** Closed months are never reopened. A defect found next month reduces next month, and an inspection booked in a closed month can no longer be reset or cancelled.
 - **SAM versions per method.** A credit uses the version in force on the day the work was done, also when it arrives after its month closed. A change applies to open months only, and no version is dated in a closed month.
@@ -232,7 +233,7 @@ Repair credit to the repairer = repaired quantity × the attribution's SAM, when
 
 ### 5.4 Edge checks
 - **More pieces than possible:** an attribution that would take a line above its failed quantity, or a bundle operation above the bundle's quantity, is rejected.
-- **Material or cutting defects:** responsibility is not the operator's, so there is no deduction; the line's defect rate still counts them.
+- **Material or cutting defects:** responsibility is not the operator's, so there is no deduction; QC's analysis still counts them on the bundle's line.
 - **An untraceable final-audit defect** has no attribution: it stays in QMS's quality report and enters no IE figure.
 - **An operation nobody holds a credit for:** the attribution goes to the line. If a supervisor later credits the operation by hand, its worker takes the deduction at the next rebuild.
 - **A credit moved after the defect was found:** the deduction moves to the new holder.
@@ -636,3 +637,4 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | 1.1 | 2026-12-18 | Spec DEC-31 revised (Peter): grants requested by line leaders and approved by production management, only approved grants counting, the paid-minutes check and caps per code instead of limits by role; waiting requests hold up the close (DEC-33). Symbols, §1, §3.2, §3.4, §4.1–4.4, §10.1–10.2, §12, §13, §14 and §15 updated. No figures change. |
 | 1.1 | 2026-12-18 (QC attributions) | Spec DEC-42 (Peter): defects as attributions on QC's inspections, the worker the credit's current holder, booking on the day the result became final. §5.1–5.4 rewritten for them (one entry, QC's rules, final results only, optional attribution, the worker following the credit), §13 (moving a credit to shed a defect), §14 (IE's own defect records and attribution at entry set aside). No figures change. |
 | 1.1 | 2026-12-16 | §5.3: why families group skill that carries over and stay a short list (spec §3.1, 2026-12-16). |
+| 1.1 | 2026-12-22 | Spec DEC-44 (Peter): §5.3 gains why quality analysis stays with QC; §5.4's material defects are counted in QC's analysis, not in an IE line rate. |

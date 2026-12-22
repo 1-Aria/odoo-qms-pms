@@ -160,6 +160,7 @@ is a supporting integration outside the phases.
 | `maintenance_security_user_menu` | Restores core's maintenance menu visibility for internal users, which `maintenance_security` narrows |
 | `maintenance_sla_garment` | A starting SLA configuration for a garment plant: stage flow, targets, priority grid |
 | `zalo_oa_garment` | Zalo notification templates and rules for garment maintenance and quality, in Vietnamese |
+| `qms_quality_report_mes` | The quality report's work centre from the line the order's bundles were sewn on; auto-installs with `qms_quality_report` and `mes_capture` (IE TD-81) |
 
 ---
 
@@ -247,7 +248,15 @@ decides the implementation, business and technical, with Peter's confirmation.
   defects that name an operation, the repairer always entered, QC decides on the repair itself, partly passed, results
   corrected while the period is open): `ie_quality` step 2 (18 tests), on `ie_time` step 5 (repair minutes in the day's
   and family's earned minutes, shares and line; 3 tests). Spec, function map, cases (70) and technical design updated the
-  same day. Next: the code of `ie_time` step 5, then `ie_quality` step 2.
+  same day. **`ie_time` step 5 and `ie_quality` step 2 done** 2026-12-21 (50 and 36 tests; 321 post-tests with `mes_capture`
+  and `qms_quality_control`; UI checked). **Step 2.1 specified** the same day from the UI check (spec DEC-43, §6.7; TD-80, TD-79
+  amended): every defect ends repaired or closed with a usage decision, one list *Defect Follow-up*, QC works in the
+  inspection, repair results before the approval, the coupon fix. **Step 2.1 done** 2026-12-22 (44 tests; 329 post-tests; UI
+  checked). **Quality analysis is QC's** (Peter, 2026-12-22; spec DEC-44, TD-81): no IE line rate; the worker and family
+  defect rate goes to `ie_skill`; `ie_quality` step 3 shrinks to defects by operation (a pivot on the follow-up); a bridge
+  `qms_quality_report_mes` gives QMS's report the bundles' line. **`ie_quality` step 3 and `qms_quality_report_mes` done**
+  2026-12-22 (45 and 3 tests; 21 with `qms_quality_report`; UI checked): **`ie_quality` complete.** Next: `ie_skill`, its
+  module doc first.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

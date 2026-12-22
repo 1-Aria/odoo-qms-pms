@@ -10,4 +10,25 @@
               parent="menu_ie_quality"
               action="action_ie_defect_attribution"
               sequence="10"/>
+    <menuitem id="menu_ie_defect_follow_up"
+              name="Defect Follow-up"
+              parent="menu_ie_quality"
+              action="action_ie_defect_follow_up"
+              sequence="20"/>
+    <menuitem id="menu_ie_repair"
+              name="Repairs"
+              parent="menu_ie_quality"
+              action="action_ie_repair"
+              sequence="30"/>
+    <!-- Quality control users do not see the Industrial Engineering menu. -->
+    <menuitem id="menu_qc_defect_follow_up"
+              name="Defect Follow-up"
+              parent="quality_control_oca.qc_inspection_menu_parent"
+              action="action_ie_defect_follow_up"
+              sequence="50"/>
+    <menuitem id="menu_qc_repair"
+              name="Repairs"
+              parent="quality_control_oca.qc_inspection_menu_parent"
+              action="action_ie_repair"
+              sequence="60"/>
 </odoo>
