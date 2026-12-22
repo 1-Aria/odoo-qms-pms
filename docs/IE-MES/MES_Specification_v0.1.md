@@ -55,6 +55,7 @@
 | MES-24 | **The terminal runs in a kiosk browser** on `/mes/`, with no app installation: the service worker alone makes it start and work offline. Scanners are USB (HID) and read both 1D and 2D codes, so they read coupons in either symbology and the terminal's setup QR; there is no camera scanning (Peter, 2026-12-14). | Agreed 2026-12-14 |
 | MES-25 | **After a refusal** of the network or the token, a terminal stops sending, keeps scanning into its queue, shows "Terminal not authorised: call a supervisor", and tries again every 10 minutes and at once when a setup code is scanned. | Agreed 2026-12-14 |
 | MES-23 | **The coupon symbology is a company setting:** Code 128 by default, QR as the alternative. The coupon's content is the same either way, and the pilot decides which to use (`Bundle Tickets — Design Note v0.1.md` §6.2, §9). | Agreed 2026-12-12 |
+| MES-26 | **Repair scans** (IE DEC-45). A worker repairing defective pieces presses *Repair* on the terminal, or scans the printed `MES-REPAIR` card, then scans the coupon of the operation to redo. Odoo credits the repair when QC has cleared those pieces for repair; otherwise the scan goes to the review list. The same worker's next scan of that coupon finishes the repair. The terminal cannot know what is cleared, so it records the scan and Odoo judges it. | Agreed 2026-12-22 (Peter) |
 
 ---
 
@@ -65,20 +66,21 @@ MES turns physical work into records IE can trust: **this worker started (and fi
 
 ### 1.2 v1 scope
 - **Bundles and tickets:** generating bundles from an MO, printing tickets with one coupon per operation.
-- **Terminals:** identifying the worker, recording start and finish scans, confirming them, working offline, syncing.
+- **Terminals:** identifying the worker, recording start and finish scans, repair scans (MES-26), confirming them, working offline, syncing.
 - **Odoo side:**
   - receiving scans and turning them into credits;
   - the review list, manual credits and reassignment;
   - the terminal register and its sync monitoring.
 
 ### 1.3 Not in v1
-- **Entering at terminals:** off-standard grants, defects, repairs, maintenance requests. All of these are done in Odoo.
+- **Entering at terminals:** off-standard grants, defects, repair results, maintenance requests. All of these are done in Odoo. Repairs themselves are scanned (MES-26); QC sets their results in Odoo.
 - **Showing workers their figures** (pieces, earned minutes, progress), and line boards and real-time alerts. These come later, with IE's real-time phase.
 - **Leader and QC functions at terminals.**
 - **Piece pay, and cutting-room capture.**
 
 ### 1.4 What IE needs (IE spec §4)
 - A credit per bundle operation: worker, bundle, operation, date.
+- Repair credits for pieces QC has cleared for repair, with the same start and finish times (MES-26).
 - The start time and, when scanned, the finish time.
 - The review list for conflicts and unscanned operations.
 - Manual credits and reassignment, with who and when.
@@ -142,7 +144,7 @@ MES turns physical work into records IE can trust: **this worker started (and fi
                                                                    IE
 ```
 
-- **One way for data.** The terminal sends scan events and undo events (MES-12). Nothing else.
+- **One way for data.** The terminal sends scan events, repair scans among them (MES-26), and undo events (MES-12). Nothing else.
 - **Replies.** Odoo answers with:
   - an acknowledgement per event;
   - its server time, for the clock offset;
@@ -209,6 +211,7 @@ Every terminal works the same way (MES-03, MES-04):
 - **Finish:** when the bundle is done, the worker scans the same coupon again. This is encouraged, never required (MES-08).
 - **Repeats:** a repeat within `[P 30 s]` of the start is an accidental double scan and is ignored.
 - **No more scans after a finish:** a scan of a coupon the worker has already finished is ignored; there is no resume.
+- **Repair** (MES-26): to repair defective pieces, the worker presses *Repair*, or scans the `MES-REPAIR` card, then scans the coupon of the operation to redo. Only the next coupon is a repair; the terminal then returns to normal scanning. The same worker's next scan of that coupon, with or without the card, finishes the repair. No quantity is typed: the repair covers the pieces QC cleared.
 - **Nothing else:** no pause, nothing at breaks or shift end, no quantities.
 
 ### 5.3 What the worker sees
@@ -223,6 +226,9 @@ From the reference set, at once, whether online or not:
 | Coupon not in the set | "Unknown ticket, saved for checking" | Warning tone, amber |
 | Coupon of a cancelled bundle | "Bundle cancelled, saved for checking" | Warning, amber |
 | Started by someone else on this terminal | "Started by *name*, saved for checking" | Warning, amber |
+| *Repair* pressed or `MES-REPAIR` scanned | "Repair: scan the ticket" | Short beep, amber, until the coupon |
+| Repair start | "*Name* — Repair: *style · operation*, saved for checking" (Odoo decides whether the pieces are cleared) | Beep, amber |
+| Repair finish | "*Name* — Repair finished: *operation*" | Beep, green |
 | Coupon with no worker identified | "Scan your badge first" | Error tone, red; not saved |
 
 - **Every scan with a worker is saved,** whatever the screen says (MES-06). Odoo makes the final judgement (§6).
@@ -272,8 +278,12 @@ When a scan arrives, Odoo applies the rules of IE spec §4.3. Summary:
 | Unknown badge or coupon, cancelled bundle | Review list |
 | Undo of a scan (MES-12) | The scan is dropped, along with its credit or finish |
 | A scan dated in a closed IE period | Credited on the first day of the open period |
+| Repair scan (MES-26), with pieces of that operation cleared for repair | Repair start: a repair credit to the worker for the cleared pieces, waiting for QC's result |
+| Repair scan with nothing cleared, or of pieces an earlier repair scan of another worker holds | Review list |
+| The same worker's next scan of a coupon they started a repair on | Finish of the repair |
 
 - **Order:** scans are applied in each worker's scan-time order, whatever order they arrive in.
+- **Repairs** follow the same rules: the earliest repair scan of cleared pieces holds them, whatever order the scans arrive in. Which pieces are cleared is IE's answer (IE spec §6.5): a defect of a confirmed inspection that names the operation, with pieces open. A repair credit never takes the place of the operation's production credit.
 - **Records:** every event is kept with what Odoo did with it.
 
 ---
@@ -283,11 +293,12 @@ When a scan arrives, Odoo applies the rules of IE spec §4.3. Summary:
 **It holds:**
 - scans that conflict with another worker's credit;
 - unknown badges and coupons, scans of cancelled bundles and scans with an unverified clock;
+- repair scans with nothing cleared for repair, or of pieces another worker's earlier repair scan holds (MES-26);
 - unscanned operations: once a bundle's last OB operation is credited, or its MO is done, each of its operations with no credit.
 
 **Supervisors, in the back office, can:**
 - move a credit to another worker;
-- credit an operation by hand;
+- credit an operation by hand, or a repair of cleared pieces;
 - dismiss an item with a note.
 
 **Every action** records who did it and when.
@@ -382,6 +393,7 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 | Single scan only | 2026-10-21 | Bundle time included waits, idle time invisible; kept as the fallback when a finish is missing (MES-08) |
 | Leader command cards (leader badge → card with a reason and minutes → worker badge) | 2026-10-21, same day | Grants became a plain back-office screen; any later scan form is MES configuration |
 | A CLEAR card to remove a worker from a bundle | 2026-10-21, same day | Credit moves are a back-office action by an authorised user |
+| Repairs recorded in Odoo by line leaders or QC, with no time (IE, 2026-12-21) | 2026-12-22 | Repairs had earned minutes but no time, which distorted family efficiency; they are scanned like production instead (MES-26) |
 | A breakdown button that starts OS-01 and a maintenance call | Single-scan note R-9 | No maintenance link (MES-10) |
 | Refusing a scan at the station, in real time | TD v0.3 §4.4 | Offline capture: Odoo judges on arrival; the terminal warns from its reference set |
 | Server time for prompt scans, device time only for queued ones | TD-08 | One rule: device time corrected by the learned offset |
@@ -432,3 +444,4 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 | 0.1 | 2026-12-14 | **No terminal modes** (Peter). MES-03, MES-04 and MES-11 revised: one rule for every terminal, the identity staying until another badge, the terminal's idle time or the day change; the idle time is set per terminal; the shared mode's clearing after each coupon is dropped. §5.1 rewritten, §5.3 and §8.4 updated, OPEN-M2 reworded. |
 | 0.1 | 2026-12-14 (step 2) | OPEN-M6 closed by Peter: an MO's cancel keeps earned credits (§4.1); bundles of MOs done within 7 days stay in the reference set. |
 | 0.1 | 2026-12-14 (terminal) | `mes_terminal`'s questions agreed by Peter: MES-12 amended (undo by button and the `MES-UNDO` command card); MES-24 (kiosk browser, no installation, 1D/2D HID scanners, no camera); MES-25 (refusal pause); §5.3 finish message without the standard minutes; the Vietnamese screen texts of the module doc. |
+| 0.1 | 2026-12-22 (repairs) | **MES-26** (Peter, IE DEC-45): repair scans with the *Repair* key or the `MES-REPAIR` card, then the coupon; the next scan of it finishes the repair; Odoo credits cleared pieces and sends the rest to the review list. §1.2–1.4, §3, §5.2, §5.3, §6, §7 and §10 updated. |

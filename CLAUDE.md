@@ -168,7 +168,7 @@ is a supporting integration outside the phases.
 
 Industrial Engineering for garment sewing lines. Per worker per month, IE produces two things:
 - a **suggested efficiency bonus**: excess minutes, output above a threshold;
-- a **skill certification**: qualified operation families and one grade.
+- a **skill certification**: one grade, decided by the IE, from the operation families the worker has proven.
 
 Payroll decides what both are worth. **MES** is the shop-floor capture that feeds IE: bundles under the
 MO, terminals where workers scan a bundle when they start it (and finish it), offline first. Claude
@@ -255,8 +255,17 @@ decides the implementation, business and technical, with Peter's confirmation.
   checked). **Quality analysis is QC's** (Peter, 2026-12-22; spec DEC-44, TD-81): no IE line rate; the worker and family
   defect rate goes to `ie_skill`; `ie_quality` step 3 shrinks to defects by operation (a pivot on the follow-up); a bridge
   `qms_quality_report_mes` gives QMS's report the bundles' line. **`ie_quality` step 3 and `qms_quality_report_mes` done**
-  2026-12-22 (45 and 3 tests; 21 with `qms_quality_report`; UI checked): **`ie_quality` complete.** Next: `ie_skill`, its
-  module doc first.
+  2026-12-22 (45 and 3 tests; 21 with `qms_quality_report`; UI checked): **`ie_quality` complete.**
+  **2026-12-22 review before `ie_skill`** (Peter), through spec, rationale, function map, cases (70; calculator 49), MES
+  specification and technical design, one at a time: **skill revised** (spec DEC-29 revised, TD-83): families are data,
+  *proven* or *below*, with no approval; not working in a family never lowers it; the IE decides the **grade**, proposed
+  at every close while the profile differs, each rejection with its reason, every decision kept; inactivity after 180 days
+  without credits; a family is evaluated only with credited production pieces; no grades by hand at the start. **Repairs
+  scanned** (spec DEC-45, MES-26, TD-82): the *Repair* key or `MES-REPAIR` card, then the coupon; a repair credit for
+  the pieces cleared for repair, timed like any bundle, counting once QC passes it; `ie.repair` becomes its allocation to
+  defects. Watch items OPEN-17 / TD-OPEN-19 (repair time against the SAM). Next: the repair rework (`mes_capture`,
+  `mes_terminal`, `ie_quality`, `ie_time` by kind, `ie_base`'s inactivity parameter), each step doc first; then
+  `ie_skill`'s module doc.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 
@@ -286,8 +295,8 @@ decides the implementation, business and technical, with Peter's confirmation.
   2. `mes_terminal`: the offline web app at `/mes`;
   3. `ie_base`: master data (machine types, families on one machine type, methods, product types), SAM versions, IE fields on credits, production runs, periods, parameters;
   4. `ie_time`: grants, bundle minutes, worker-days;
-  5. `ie_quality`: defects and repair;
-  6. `ie_skill`: qualifications and grades;
+  5. `ie_quality`: defects, clearance for repair, repair results;
+  6. `ie_skill`: family results and grade decisions;
   7. `ie_incentive`: threshold, leeway, excess, the monthly record, the payroll read.
 
   Later: `ie_line`, `ie_valuation`, `ie_realtime`.

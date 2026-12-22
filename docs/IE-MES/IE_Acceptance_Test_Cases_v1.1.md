@@ -68,10 +68,10 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 
 ### F3 · Workers
 
-| Worker | Qualified at the period's start | Grade |
+| Worker | Proven at the period's start | Approved grade |
 |--------|---------------------------------|-------|
 | A, steady | Seam join, Hemming | G2 |
-| B, learner | Hemming. Sleeve setting not qualified, with no earlier earned minutes in it | G1 |
+| B, learner | Hemming. Sleeve setting not proven, with no earlier earned minutes in it | G1 |
 | C, floater | Placket, Collar, Sleeve, Pocket, Cuff setting, Hemming (2 Grade A). Also runs the buttonhole machine (not skill-evaluated) | G4 |
 
 ### F4 · Parameter set P1 (spec §12)
@@ -80,7 +80,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 |-----------|-------|-----------|-------|
 | θ, θ_floor | 0.70, 0.30 | k_def | 1.0 |
 | k_learn, leeway cap | 1.20, 2,400 minutes per family | Efficiency criterion, defect-rate limit | 80%, 1.5% |
-| Minimum volume, window | 600 minutes, 60 days | Failures to lose, lapse | 2, 180 days |
+| Minimum volume, window | 600 minutes, 60 days | Inactivity | 180 days without credits |
 | Grades | G4 ≥ 6 (≥ 2 A); G3 ≥ 4 (≥ 1 A); G2 ≥ 2 | Ramp R1 / R2 / R3 | 0.75, 0.90 / 0.500, 0.6875, 0.875 / 0.40, 0.55, 0.70, 0.85, 0.95 |
 | Default class, repeat window, return window, run break | R1, 90 days, 365 days, 2 production days | Bundle-time cap, combined-scan gap | 3 × standard, 2 min |
 | Repeat-scan window, undo window | 30 s, 60 s | Grant caps per code | none at the start; TC-TA-08 sets 120 on OS-03 |
@@ -96,7 +96,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 2. Time | TC-TA-01 … 09 | 5.5, 5.7, 6.1, 7.6, 8.9, 10.2 |
 | 3. Earned minutes, defects, repair, SAM | TC-EM-01 … 10 | 2.2, 2.3, 5.6, 6.2, 7.5 |
 | 4. Metrics | TC-MET-01 … 03 | 6.3, 8.10 |
-| 5. Skill | TC-SK-01 … 14 | 6.4, 6.5, 7.7 |
+| 5. Skill | TC-SK-01 … 14 | 6.4, 6.5, 7.7, 8.11 |
 | 6. Bonus | TC-INC-01 … 12 | 6.6, 6.7, 7.1–7.3 |
 | 7. Ramp-up | TC-CO-01 … 07 | 4.5, 8.8 |
 | 8. Periods and payroll | TC-PER-01 … 03, TC-PAY-01 … 02 | 7.8, 10.1–10.3 |
@@ -306,21 +306,23 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 - **Then:** DD = **8.5**.
 
 ### TC-EM-06 · Repair credit
-**Spec:** §6.5, §6.7, DEC-05, DEC-43 · **Type:** Calc + Rule · **Priority:** P1
-- **Given:** B repairs the 3 pieces of TC-EM-01's attribution, recorded as pending by the line leader; QC re-inspects them and sets the result.
+**Spec:** §4.2, §4.3, §6.5, §6.7, DEC-05, DEC-43, DEC-45 · **Type:** Calc + Rule · **Priority:** P1
+- **Given:** TC-EM-01's attribution: 3 of A's side seams (SAM 1.20), the inspection confirmed, the 3 pieces open. On 6 November B scans the *Repair* card and the bundle's side-seam coupon at 09:00, repairs the pieces and scans the coupon again at 09:09. QC re-inspects them and sets the result.
 - **Then:**
-  - **Pass:** B gets a repair credit of 3 × 1.20 = **3.6**, dated the result date. A's DD stays **3.6**.
-  - **Fail:** no credit. One failed repair is counted against B, and the pieces stay open for another repair.
-  - **Only QC** sets the result; the line leader cannot.
-  - **Two pending repairs** of the same 3 pieces: the second is refused while the first is pending.
-  - **Variant, A repairs it:** A's deduction and credit net to **0.0**.
-  - **Variant, 2 of the 3 pieces pass:** B is credited 2 × 1.20 = 2.4. The third piece counts as one failed repair and stays open.
-  - **Before the inspection is approved:** QC passes the repair on 5 November and the supervisor approves the inspection on 6 November. Nothing counts on the 5th; A's deduction and B's credit are both dated the 6th.
-  - **A defect without an operation** (a *material* flaw, for example): no repair can be recorded. With side seam named, nobody is deducted and the repairer is credited at 1.20 per piece.
-  - **Corrected:** QC returns the passed repair to pending and fails it: B's credit is gone at the next rebuild. Refused once the month of the result is closed.
+  - **The scan:** a repair credit to B for the **3** open pieces, waiting for QC's result. Nobody types a quantity.
+  - **Pass:** B's repair credit counts 3 × 1.20 = **3.6**, and its **9** bundle minutes count in B's day, in seam join. A's DD stays **3.6**.
+  - **Fail:** no earned minutes; the 9 minutes still count in B's day. One failed repair is counted against B, and the pieces are open for another repair.
+  - **Only QC** sets the result.
+  - **Not cleared:** a repair scan of a coupon whose defect names no operation, whose inspection is not confirmed, or whose pieces are all repaired, under repair or closed goes to the **review list**. So does a second worker's repair scan of the same pieces after B's.
+  - **Variant, A repairs it:** A's deduction and credit net to **0.0**, and A's 9 minutes lower A's side-seam efficiency.
+  - **Variant, 2 of the 3 pieces pass:** B's credit counts 2 × 1.20 = 2.4. The third piece counts as one failed repair and is open again.
+  - **Before the inspection is approved:** QC passes the repair on 5 November and the supervisor approves the inspection on 6 November. Nothing counts on the 5th; A's deduction and B's credit both count on the 6th.
+  - **A defect without an operation** (a *material* flaw, for example) cannot be repaired here. With side seam named, nobody is deducted and the repairer is credited at 1.20 per piece.
+  - **Set by hand:** a supervisor credits the repair to B by hand: no bundle minutes; it counts once QC passes it.
+  - **Corrected:** QC returns the passed repair to pending and fails it: B's earned minutes are gone at the next rebuild. Refused once the month it counts in is closed.
   - **The inspection** cannot be reset or cancelled while it has a repair.
   - **Defect rate:** B's repaired pieces are not among B's credited pieces.
-  - **Closed without repair:** 2 of the 3 pieces are repaired and QC closes the third as scrap. The defect is *closed*; A's DD stays 3.6 and B's credit 2.4. While it is closed, no repair can be recorded on it.
+  - **Closed without repair:** 2 of the 3 pieces are repaired and QC closes the third as scrap. The defect is *closed*; A's DD stays 3.6 and B's credit 2.4. While it is closed, a repair scan of it goes to the review list.
   - No off-standard time results in any case.
 
 ### TC-EM-07 · SAM versions
@@ -425,7 +427,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | NAM_f | **7,813.6** | **4,366.4** |
 | Efficiency | **80.6%** | **59.6%** |
 | Defect rate | 0% | **2.11%** |
-| Result | Stays qualified | Not proposed: below 80% and above 1.5% |
+| Result | **Proven** | **Below**: under 80% and above 1.5% |
 
 - The family shares add back to B's NAM, and their weighted efficiency is B's M1 of **73.1%**.
 
@@ -453,7 +455,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
   - Buttonholing: 3,400 EM in 4,000 bundle minutes.
 - **Then:**
   - Collar setting's share = **60.0%**, NAM_collar = **7,200**, efficiency **62.5%**.
-  - Buttonholing gets no qualification, but its 40% share is not counted towards collar setting.
+  - Buttonholing is never proven, but its 40% share is not counted towards collar setting.
 
 ### TC-SK-05 · A day with credits but no bundle time
 **Spec:** §9.2 · **Type:** Calc · **Priority:** P2
@@ -465,62 +467,71 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 - **Given:** NAM 480, a whole day of an ungranted meeting, no credits.
 - **Then:** No family gets any of that day's time, and skill figures are unaffected. The day still counts for the bonus.
 
-### TC-SK-07 · Minimum volume
+### TC-SK-07 · Minimum volume, and repairs alone
 **Spec:** §9.3 · **Type:** Calc + Rule · **Priority:** P2
-- **Given:** In the window, the worker has only **500** EM in seam join, at 40% efficiency if qualified, or 90% if not.
-- **Then:** No evaluation. The state is kept, with no warning and no proposal.
+- **Given / Then:**
+  - In the window, the worker has only **500** EM in seam join, at 40% efficiency or at 90% → **not evaluated**: the family's result is kept, whatever it was.
+  - In the window, the worker has 900 EM in hemming, all from repair credits, and no credited production pieces → **not evaluated**: the defect rate cannot be judged.
 
-### TC-SK-08 · Upgrade proposed, then confirmed by the IE
-**Spec:** §9.4, §9.6, DEC-29 · **Type:** Rule · **Priority:** P1
-- **Given:** At the October close, B's sleeve setting shows 83% efficiency and a 1.0% defect rate on 1,200 EM.
+### TC-SK-08 · Upgrade proposed every month, decided by the IE
+**Spec:** §9.4–9.7, DEC-29 · **Type:** Rule · **Priority:** P1
+- **Given:** B, approved G1, proven in hemming. At the October close, B's sleeve setting shows 83% efficiency and a 1.0% defect rate on 1,200 EM.
 - **Then:**
-  - B is **proposed**, not yet qualified.
-  - **The IE confirms on 5 November:** B is qualified in sleeve setting for **all of November**. The leeway stops for that family in November, and B's grade for November counts it.
-  - **The IE does not confirm before the November close:** the proposal lapses. The November evaluation proposes again if the criteria still hold.
-  - **The IE rejects it:** the same as not confirming.
+  - **Sleeve setting is proven**, with no approval. B's profile counts two proven families, so its grade is **G2**: an upgrade to G2 is **proposed** for November.
+  - **The leeway** on sleeve setting stops from November, since the family is proven by November's first day, whatever the IE decides.
+  - **The IE approves on 5 November:** B is **G2 for all of November**.
+  - **The IE rejects on 5 November, with a reason:** B stays G1 in November. At the November close, if sleeve setting is still proven, G2 is **proposed again**, and a new rejection needs its own reason. Both decisions stay in B's history, with who decided, when and why.
+  - **No decision before the November close:** B stays G1 in November, and G2 is proposed again for December.
 
-### TC-SK-09 · Downgrade grace
-**Spec:** §9.4 · **Type:** Rule · **Priority:** P2
-- **Given:** Qualified in hemming. Evaluation 1: 75% efficiency, 1.0% defect rate. Evaluation 2, the next month: 76%, 1.0%. Volume is enough both times.
-- **Then:** After evaluation 1: still qualified, with a **warning**. After evaluation 2: **not qualified**.
+### TC-SK-09 · Downgrade proposed, decided by the IE
+**Spec:** §9.4, §9.6 · **Type:** Rule · **Priority:** P2
+- **Given:** A, approved G2, proven in seam join and hemming. At the November close, hemming shows 75% efficiency and a 1.0% defect rate, with enough volume.
+- **Then:**
+  - **Hemming is below.** A's profile counts one proven family, so its grade is G1: a downgrade to **G1** is proposed. A stays **G2** until the IE decides.
+  - **The IE rejects it, with a reason** (a new, difficult style that month): A stays G2 in December. If hemming is still below at the December close, the downgrade is proposed again.
+  - **At the December close hemming shows 82%:** proven again, the profile's grade is G2 again, and nothing is proposed.
+  - **The IE approves the downgrade:** A is G1 for the whole month it is approved in.
 
-### TC-SK-10 · Lapse
+### TC-SK-10 · No work in a family, and inactivity
+**Spec:** §9.4, §9.7 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - C, proven in collar setting, works only on hemming for a year: collar setting **stays proven**, and C's grade does not change.
+  - A worker with no credits at all for **179** days up to a period's last day → still active.
+  - **180** days → **inactive**: every family result starts again at *not yet*, the history is kept, and the approved grade returns to **G1** without a decision.
+  - Back at work, the worker is graded like a new worker: proposals as families are proven again, or a grade by hand after a test.
+
+### TC-SK-11 · The defect rate gates a family
 **Spec:** §9.4 · **Type:** Rule · **Priority:** P2
 - **Given / Then:**
-  - Qualified, **179** days without EM_g in the family → still qualified.
-  - **180** days → lapses.
-  - Coming back means qualifying again, by proposal and confirmation.
-
-### TC-SK-11 · The defect rate gates qualification
-**Spec:** §9.4 · **Type:** Rule · **Priority:** P2
-- **Given / Then:**
-  - Not qualified, 96% efficiency, 2.0% defect rate → **not proposed**.
-  - Qualified, the same figures → still qualified, with a **warning**.
+  - Not proven, 96% efficiency, 2.0% defect rate → **below**.
+  - Proven, the same figures → **below**; a downgrade is proposed if the profile's grade changes.
 
 ### TC-SK-12 · Grades
 **Spec:** §9.5 · **Type:** Rule (checked by the calculator) · **Priority:** P2
 
-| Worker | Qualified skill-evaluated families | Grade A | Grade |
-|--------|-----------------------------------|---------|-------|
+| Worker | Proven skill-evaluated families | Grade A | Profile's grade |
+|--------|---------------------------------|---------|-----------------|
 | A | Seam join, Hemming | 0 | **G2** |
 | B | Hemming (sleeve setting not yet) | 0 | **G1** |
 | C | 6: Placket, Collar, Sleeve, Pocket, Cuff, Hemming; buttonholing ignored | 2 | **G4** |
 | C without Hemming | 5 | 2 | **G3** |
 | 4 families, 1 Grade A, all on one machine type | 4 | 1 | **G3** (there is no machine-class rule) |
-| Qualified in Buttonholing and Hemming only | 1 (buttonholing does not count) | 0 | **G1** |
+| Proven in Buttonholing and Hemming only | 1 (buttonholing does not count) | 0 | **G1** |
 
-### TC-SK-13 · The manual path
-**Spec:** §9.4 · **Type:** Rule · **Priority:** P2
-- **Given / Then:**
-  - On 8 November an IE records a test that qualifies C in collar setting, with a reason → it applies from 1 November, the open period, and is recorded with the IE and the reason.
-  - An IE removing a qualification by hand works the same way.
-
-### TC-SK-14 · One state per period
+### TC-SK-13 · A grade by hand
 **Spec:** §9.6 · **Type:** Rule · **Priority:** P2
 - **Given / Then:**
-  - The November record shows the qualifications set at the October close, plus November's confirmed upgrades and hand settings.
-  - Those apply to the whole of November, and payroll sees one grade per worker for it.
-  - Nothing confirmed after November closes changes November.
+  - On 8 November an IE sets C's grade to G3 after a test, with a reason → C is G3 for all of November, recorded with the IE, the date and the reason.
+  - Lowering a grade by hand works the same way.
+  - **Two open months:** on 3 December, with November not yet closed, an IE approves a proposal or sets a grade → it applies to **December**. Closing November afterwards does not overwrite it.
+  - **The start:** nobody is graded by hand at the start; every worker is G1 at the first shadow period.
+
+### TC-SK-14 · One grade per period
+**Spec:** §9.7 · **Type:** Rule · **Priority:** P2
+- **Given / Then:**
+  - November's grade is the approved grade at November's close: the October grade, changed only by decisions made in November.
+  - It applies to the whole of November, and payroll sees one grade per worker for it.
+  - Nothing decided after November closes changes November.
 
 ---
 
@@ -530,8 +541,8 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 **Spec:** §10 · **Type:** Calc · **Priority:** P1
 - **Given:**
   - A = 26 × 480 = 12,480; grants 450 (waiting 300, breakdown 150).
-  - Family X, qualified: 9,000 pieces × 0.80.
-  - Family Y, not qualified, no earlier EM: 1,500 pieces × 1.20.
+  - Family X, proven: 9,000 pieces × 0.80.
+  - Family Y, not proven, no earlier EM: 1,500 pieces × 1.20.
   - Defects: 50 pieces in family X. No ramp days.
 - **Then:**
 
@@ -554,7 +565,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 - **Given:**
   - A = 12,480 normal + 1,200 approved overtime = **13,680**.
   - Grants 400 (OS-03 150, OS-01 250).
-  - Side seam, qualified: 7,800 pieces in normal time and 950 in overtime, SAM 1.20.
+  - Side seam, proven: 7,800 pieces in normal time and 950 in overtime, SAM 1.20.
   - Defects 30 pieces.
 - **Then:**
 
@@ -575,8 +586,8 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 **Spec:** §10.1 · **Type:** Calc · **Priority:** P1
 - **Given:**
   - A 12,480; grants 300.
-  - Hemming, qualified: 6,300 EM.
-  - Sleeve setting, not qualified, no earlier EM: 2,660 EM.
+  - Hemming, proven: 6,300 EM.
+  - Sleeve setting, not proven, no earlier EM: 2,660 EM.
   - DD 56.
 - **Then:**
 
@@ -597,15 +608,15 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 - **Given:**
   - A 12,480; grants 250.
   - Collar 1,500 × 1.80; placket 1,600 × 1.60; buttonhole 1,200 × 1.70; sleeve 700 × 1.40.
-  - Qualified everywhere it applies; defects 10 collar pieces.
+  - Proven everywhere it applies; defects 10 collar pieces.
 - **Then:**
   - NAM **12,230**, EM_g **8,280**, IM **8,262**, TM **8,561**.
   - C is **299** short, so X = **0**, never negative.
-  - C's grade G4 and qualifications are still reported for payroll's skill pay.
+  - C's approved grade G4 is still reported for payroll's skill pay.
 
 ### TC-INC-05 · The leeway carries across periods
 **Spec:** §10.1, DEC-07 · **Type:** Calc · **Priority:** P2
-- **Given:** Last month the worker earned 2,000 EM in sleeve setting while not qualified. This month, still not qualified, 1,500 EM.
+- **Given:** Last month the worker earned 2,000 EM in sleeve setting while not proven. This month, still not proven, 1,500 EM.
 - **Then:**
   - The leeway applies to the remaining 400: LW = **80.0**, and the family's IM = **1,580.0**.
   - Had the full 2,400 already been used, the leeway would be **0**.
@@ -616,7 +627,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 
 | Worker performing as expected | Established style | New R2 style, day 1 |
 |-------------------------------|-------------------|---------------------|
-| Qualified | 80% against a 70% bar: **+10.0** points | 40% against a **35.0%** bar: **+5.0** points |
+| Proven | 80% against a 70% bar: **+10.0** points | 40% against a **35.0%** bar: **+5.0** points |
 | Learner (factor 1.20) | **58.3%** × 1.20 = **70.0%**: at the bar | **29.2%** × 1.20 = **35.0%**: at the bar |
 
 ### TC-INC-07 · The daily threshold factor
@@ -674,9 +685,9 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 ### TC-INC-12 · Who gets the leeway
 **Spec:** §10.1 · **Type:** Rule · **Priority:** P2
 - **Given / Then:**
-  - No leeway on qualified families.
+  - No leeway on families proven by the period's first day.
   - No leeway on families that are not skill-evaluated (buttonholing).
-  - Leeway on a skill-evaluated family where the worker is not qualified in the period, as it stands after any upgrade confirmed in that period (TC-SK-08).
+  - Leeway on a skill-evaluated family not proven by the period's first day. A family proven at a close loses its leeway from the next period, with no approval (TC-SK-08).
 
 ---
 
@@ -750,7 +761,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 - **Given / Then:**
   - **Refused** while the month has not ended, an earlier month is open, attendance is not complete through the month's last day, or a grant request dated in the month is waiting (TC-TA-09).
   - **Not blocked** by open review items: they are listed, and the close goes ahead.
-  - **The close** makes the worker-days and monthly records final, evaluates skill (proposals for the IE, downgrades, lapses), sets the next period's qualifications and grades, and locks the period.
+  - **The close** makes the worker-days and monthly records final, evaluates the families, proposes grade changes for the IE, applies inactivity, and locks the period.
 
 ### TC-PER-02 · After close
 **Spec:** §11.3 · **Type:** Rule · **Priority:** P2
@@ -785,8 +796,8 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | TM | **9,296.00** |
 | X | **1,168.00** |
 | M1 / M2 | **78.8%** / **78.8%** |
-| Qualifications in force | Seam join, Hemming |
-| Grade | G2 |
+| Proven families | Seam join, Hemming |
+| Approved grade | G2 |
 | Mode, payable | live, true (shadow: false, TC-INC-11) |
 
 - The record contains **no money**, and payroll's figures carry 2 decimals.
@@ -823,19 +834,19 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | TC-TA-07 Nightly pause job | — | Nothing to pause |
 | TC-TA-08 Bundle across lunch | TC-CAP-08 (b) | Calendar breaks taken out |
 | TC-EM-01 to 05, 07 | TC-EM-01 to 05, 07 | Same |
-| TC-EM-06 Repair is neutral | TC-EM-06 | Repair credit on pass (DEC-05) |
+| TC-EM-06 Repair is neutral | TC-EM-06 | Repair scanned and timed, counting on QC's pass (DEC-05, DEC-45) |
 | TC-EM-08 Date from the finish | TC-EM-08 | Date from the start scan (DEC-26) |
 | TC-EM-09 Reassignment | TC-EM-09 | Credit moved by a supervisor; defects stay |
 | TC-MET-01, 03 | TC-MET-01, 03 | M8 idle ratio added |
 | TC-MET-02 Sloppy scanning | TC-MET-02 | Missing finish scans |
-| TC-SK-01 | TC-SK-01 | Qualification instead of levels |
+| TC-SK-01 | TC-SK-01 | Family results instead of levels |
 | TC-SK-02 Minimum volume | TC-SK-07 | |
-| TC-SK-03 Downgrade grace | TC-SK-09 | |
-| TC-SK-04 Dormancy | TC-SK-10 | One lapse instead of one level per 180 days |
+| TC-SK-03 Downgrade grace | TC-SK-09 | Downgrades proposed and decided by the IE (DEC-29 revised) |
+| TC-SK-04 Dormancy | TC-SK-10 | Inactivity after 180 days without any credits; no lapse per family |
 | TC-SK-05 Level O | — | No expert level (DEC-29); the defect-rate gate is TC-SK-11 |
 | TC-SK-06 Tiers | TC-SK-12 | Grades without machine classes |
 | TC-SK-07 Not-skill-evaluated share | TC-SK-04 | |
-| TC-SK-08 Fixed for the period | TC-SK-14 | Plus confirmation (TC-SK-08) |
+| TC-SK-08 Fixed for the period | TC-SK-14 | One approved grade per period (TC-SK-08) |
 | TC-INC-01 to 04 | TC-INC-01 to 04 | No multiplier; leeway factor 1.20; §10.5 example |
 | TC-INC-05, 06 | TC-INC-05, 06 | Leeway 1.20 |
 | TC-INC-07 to 09 | TC-INC-07 to 09 | Same |
@@ -847,7 +858,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | TC-CO-04 Fitting, TC-CO-05 Observed r(d) | TC-CO-05 | No fitting; curves read on the run's first day; report only |
 | TC-CO-06 Override | TC-CO-04 | |
 | TC-BAL-01 to 03, TC-RT-01 to 05, TC-SF-01 | — | Deferred (DEC-34) |
-| TC-PAY-01 | TC-PAY-01 | Qualifications and grade; no multiplier |
+| TC-PAY-01 | TC-PAY-01 | Approved grade and proven families; no multiplier |
 
 ---
 
@@ -865,3 +876,4 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 1.1 | 2026-12-21 | Spec §6.5 completed (Peter): **TC-EM-06** gains the partly passed repair (2.4), the result only after the inspection's approval, defects without an operation, correcting a result, the inspection held by its repairs, and the defect rate. The other figures are unchanged. Still **70 cases** (27 P1, 43 P2); the calculator computes or checks 49, unchanged. |
 | 1.1 | 2026-12-21 (outcomes) | Spec DEC-43, §6.7 and §6.5 (Peter): **TC-EM-06** changes the repair decided before the inspection's approval (it now counts from the approval) and gains a defect closed without repair. No calculated figure changes; still **70 cases**, 49 computed or checked. |
 | 1.1 | 2026-12-22 | Spec DEC-44 (Peter): **TC-EM-04**'s material defect is counted in QC's analysis, not in an IE line rate. No figure changes; still 70 cases, 49 computed or checked. |
+| 1.1 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45 (Peter). **TC-SK-07 to 14 rewritten:** families proven or below as data; repairs alone do not make a family evaluated; upgrades and downgrades proposed every close and decided by the IE, rejections with reasons; no lapse per family; inactivity after 180 days; a grade by hand applies to the month it is made in; no grades by hand at the start. **TC-SK-01, 04** wording. **TC-EM-06:** the repair scanned and timed, scans not cleared to the review list, a repair set by hand. **TC-INC-01 to 06, 12**, TC-PER-01, TC-PAY-01, F3, F4 and Appendix A: *proven* and *approved grade*. Still **70 cases**; the calculator's skill rules are rewritten to match and it computes or checks 49. |

@@ -92,11 +92,11 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | # | Function | Description | Spec |
 |---|----------|-------------|------|
 | 5.1 | **Bundles and tickets** *(rev.)* | Bundles are records under the MO, generated at cutting (quantity, shade, line). Each bundle prints one ticket per section, with one coupon per OB operation, in Code 128 or QR. One worker per bundle operation, credited the whole quantity; nobody types quantities. | §4.1, DEC-25; MES §4 |
-| 5.2 | **Start and finish scans** *(rev.)* | The start scan credits the worker. The finish scan (the same coupon again) is encouraged, never required. No pause or resume. Undo of the last scan within 60 s. | §4.2, DEC-26; MES §5 |
+| 5.2 | **Start and finish scans** *(rev.)* | The start scan credits the worker. The finish scan (the same coupon again) is encouraged, never required. No pause or resume. Undo of the last scan within 60 s. A *Repair* card before a coupon makes the scan a repair of the pieces cleared for repair (5.6). | §4.2, DEC-26, DEC-45; MES §5 |
 | 5.3 | **Terminals, offline** *(new)* | One rule for every terminal: a badge holds until another badge, the terminal's idle time or the day change; terminals used by one person or shared. Scans are queued on the device and synced when online, idempotently. Clock offset; a small reference set for confirmation. Manual transfer as a last resort. | MES §5, MES-03 to MES-06, MES-11 to MES-14 |
 | 5.4 | **Judging scans and the review list** *(new)* | Odoo applies the rules on arrival: the earlier scan wins; conflicts, unknown codes and unscanned operations go to a review list. Supervisors move credits, credit by hand or dismiss. It never blocks the close. | §4.3–4.5, DEC-27, DEC-33; MES §6–7 |
 | 5.5 | **Off-standard grants** *(rev.)* | Minutes per worker and date, with a code and a note. Line leaders request; a grant approver (production management) approves or refuses, with a reason. Only approved grants count, and they are locked. Approval refused beyond the day's paid minutes or a code's cap per worker-day, where the IE has set one. Several workers at once. | §5.2, DEC-31 |
-| 5.6 | **Defects, repair, outcomes** *(rev.)* | Defects are recorded in QC's inspections (QMS). From a failed inspection line, QC attributes pieces to bundle operations by scanning their coupons, with a responsibility; IE reads attributions of inspections with a final result. The deduction goes to the worker who currently holds the credit, on the day the result became final. Limited to the line's failed quantity and the bundle quantity. A repair, recorded by a line leader or QC on a defect that names its operation, is credited to the repairer for the pieces QC passes; the rest count as a failed repair. QC can correct a result while its month is open. Pieces nobody will repair are closed with a usage decision (accept, scrap, return to supplier, downgrade to seconds), which changes no figure. Every attributed defect keeps a status until it is repaired or closed; QC works in the inspection, line leaders in a follow-up list. | §6, DEC-05, DEC-42, DEC-43 |
+| 5.6 | **Defects, repair, outcomes** *(rev.)* | Defects are recorded in QC's inspections (QMS). From a failed inspection line, QC attributes pieces to bundle operations by scanning their coupons, with a responsibility; IE reads attributions of inspections with a final result. The deduction goes to the worker who currently holds the credit, on the day the result became final. Limited to the line's failed quantity and the bundle quantity. A repair is scanned like production: the *Repair* card and the coupon of a defect cleared for repair (it names its operation, its inspection is confirmed, pieces are open) give the scanner a repair credit, timed by its scans, which counts for the pieces QC passes; the rest count as a failed repair. QC can correct a result while its month is open. Pieces nobody will repair are closed with a usage decision (accept, scrap, return to supplier, downgrade to seconds), which changes no figure. Every attributed defect keeps a status until it is repaired or closed; QC works in the inspection, line leaders in a follow-up list. | §6, DEC-05, DEC-42, DEC-43, DEC-45 |
 | 5.7 | **Paid minutes from attendance** *(rev.)* | Normal plus approved overtime minutes per worker-day, the clock payroll pays. Provisional from the calendar until attendance is complete. | §5.1, DEC-32 |
 
 ## 6. Figures and skill
@@ -106,8 +106,8 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 6.1 | **Time accounting** *(rev.)* | Per worker-day: paid minutes, approved grants by code, net available minutes, bundle minutes, idle minutes. | §5, §7.1 |
 | 6.2 | **Earned minutes** | Gross = Σ credits × SAM (production and repair). Net = gross − defect deductions. | §2, §6.3 |
 | 6.3 | **Metrics** *(rev.)* | Efficiency, incentive efficiency, overall and line efficiency, off-standard ratio, plus the diagnostics pace, coverage and idle ratio. All are ratios of sums. | §7.3 |
-| 6.4 | **Skill: family efficiency and qualifications** *(rev.)* | Family efficiency on the attended clock, with available time shared per worker-day by bundle time. A qualification per skill-evaluated family: proposed by the data, confirmed by the IE. Downgrade after two failures; lapse after 180 days. IE test or hand setting as the manual path. | §9.2–9.4, DEC-28, DEC-29 |
-| 6.5 | **Worker grade** *(rev.)* | One grade, G1–G4, from the number of qualified families and how many are Grade A. Replaces tiers. | §9.5 |
+| 6.4 | **Skill: family efficiency and results** *(rev.)* | Family efficiency on the attended clock, with available time shared per worker-day by bundle time, repairs included. Each skill-evaluated family with enough work and credited pieces in the window is *proven* or *below*, as data, with no approval. Not working in a family keeps its result. | §9.2–9.4, DEC-28, DEC-29 |
+| 6.5 | **Worker grade** *(rev.)* | The profile's grade, G1–G4, from the number of proven families and how many are Grade A. The approved grade is the IE's decision: an upgrade or downgrade is proposed at every close while the two differ, each rejection gives its reason, and every decision is kept. A grade by hand at any time, with a reason. Inactive after 180 days without credits: the profile starts again and the grade returns to G1. No grades by hand at the start. Replaces tiers. | §9.5–9.8, DEC-29 |
 | 6.6 | **Shadow mode** | Everything is computed and nothing is payable. Calibration data, skill history, projected bonus volume. | §14, DEC-16 |
 | 6.7 | **Parameters** | Every `[P]` configurable and dated, read on the period's first day (pay, skill) or the run's first day (ramp). | §12, DEC-21 |
 
@@ -116,12 +116,12 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | # | Function | Description | Spec |
 |---|----------|-------------|------|
 | 7.1 | **Individual scheme and scope** | On the worker's own output. In scope = anyone with a credit or deduction in the period. A line share stays a later option. | DEC-01, DEC-14 |
-| 7.2 | **Learner leeway** *(rev.)* | One factor (1.20) on earned minutes in families not yet qualified, up to 2,400 minutes per family over the worker's history. | §10.1, DEC-07 |
+| 7.2 | **Learner leeway** *(rev.)* | One factor (1.20) on earned minutes in families not yet proven, up to 2,400 minutes per family over the worker's history. | §10.1, DEC-07 |
 | 7.3 | **Threshold and excess** | Threshold = Σ θ_day × NAM, with θ lowered on ramp days. Excess = max(0, IM − threshold) over the month. | §10.2–10.3 |
 | 7.5 | **Defect deduction** | From the credited worker, at the credit's SAM, on the detection date. | §6.3 |
 | 7.6 | **Off-standard protection** | Approved grants are excluded from available time. | §5.3 |
-| 7.7 | **Skill certification for payroll** *(rev.)* | Qualifications and grade per worker per period. Payroll decides any skill pay. | §9, §11.4 |
-| 7.8 | **Payroll feed** *(rev.)* | One closed monthly record per worker: time, earned minutes, leeway, threshold, excess, metrics, qualifications and grade, mode and payable flag. No money. Payroll pulls closed periods only. | §11.4–11.5, DEC-36 |
+| 7.7 | **Skill certification for payroll** *(rev.)* | The approved grade per worker per period, with the proven families behind it. Payroll decides any skill pay. | §9, §11.4 |
+| 7.8 | **Payroll feed** *(rev.)* | One closed monthly record per worker: time, earned minutes, leeway, threshold, excess, metrics, the approved grade and proven families, mode and payable flag. No money. Payroll pulls closed periods only. | §11.4–11.5, DEC-36 |
 
 ## 8. Analytics (v1 reports)
 
@@ -130,11 +130,11 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 8.1 | **Pace against standard** | Pace per operation and family from bundle time, to check SAMs and methods. | §7.3 |
 | 8.3 | **Lost-time analysis** | Approved grants by code, line and worker. | §5.2, §7.3 |
 | 8.4 | **Quality figures** *(rev.)* | IE: the defect rate per worker and family, shown with skill (8.11); failed repairs by repairer. QC's, in QMS: defects by code, checkpoint, severity and line, DHU and the Pareto in the quality report, with the line the bundles were sewn on; defects by operation, without workers, beside the defect follow-up. No IE line defect rate. | §6.6, DEC-44 |
-| 8.6 | **Incentive health** *(v1 light)* | Projected bonus volume, the share of qualified workers above threshold, incentive efficiency on ramp days against normal days, for the shadow-mode checks. | §14 |
+| 8.6 | **Incentive health** *(v1 light)* | Projected bonus volume, the share of graded workers above threshold, incentive efficiency on ramp days against normal days, for the shadow-mode checks. | §14 |
 | 8.8 | **Changeover report** *(rev.)* | Class mix and overrides per line and month, each run labelled new, return, repeat or start; each finished run's observed efficiency against its curve. | §8.2–8.3 |
 | 8.9 | **Grant audit** *(rev.)* | Approved grants by code, requester, approver and line, as a share of paid time; refused requests by requester; days whose approved grants exceed paid minutes. | §5.2 |
 | 8.10 | **Idle-time analysis** *(rev.; was a later addition)* | Idle minutes per worker, line and day: paid − granted − bundle time. The evidence for grants and line balancing. | §7.3, DEC-37 |
-| 8.11 | **Skill review** *(new)* | Proposed qualifications for the IE to confirm; warnings and lapses; grade changes. | §9.4 |
+| 8.11 | **Skill review** *(rev.)* | Grade proposals for the IE to approve or reject, with the family figures behind them (efficiency, defect rate, volume); the history of proposals and decisions with their reasons; inactive workers; the skill matrix of family results. | §9.4–9.7 |
 | 8.12 | **Capture monitoring** *(new)* | Review list volume and age; coverage and finish-scan share by line; terminals not synced. | §4.4; MES §8.4 |
 
 ## 9. Real-time monitoring
@@ -146,7 +146,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | # | Function | Description | Spec |
 |---|----------|-------------|------|
 | 10.1 | **Periods** | Calendar months from the company's IE start date, without gaps; open or closed, shadow or live by a dated parameter. Credits dated before the start are outside IE. | §11.1, DEC-40 |
-| 10.2 | **Close** | When the month has ended, earlier months are closed, attendance is complete and no grant request for the month is waiting. Makes figures final, evaluates skill, proposes upgrades, locks. Never blocked by review items. | §11.2, DEC-31, DEC-33, DEC-36 |
+| 10.2 | **Close** | When the month has ended, earlier months are closed, attendance is complete and no grant request for the month is waiting. Makes figures final, evaluates the families, proposes grade changes, applies inactivity, locks. Never blocked by review items. | §11.2, DEC-31, DEC-33, DEC-36 |
 | 10.3 | **Late items** | Scans, defects and repairs dated in a closed month are booked in the open month. A late credit keeps the SAM and ramp of the day the work was done. Credits booked in a closed month cannot be moved or removed. No reopening. | §4.3, §4.5, §11.3, DEC-41 |
 
 ---
@@ -159,7 +159,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | Manufacturing (MRP) | → IE | MOs, styles' OBs, lines; bundles generated from MOs |
 | Attendance (`hr_attendance_day`) | → IE | Paid minutes per worker-day; expected minutes for provisional days |
 | Quality (QMS) | → IE | Defect codes; attributions on inspections with a final result (spec §6.1) |
-| Payroll | ← IE | The closed monthly record: excess minutes, qualifications, grade, figures |
+| Payroll | ← IE | The closed monthly record: excess minutes, the approved grade, figures |
 | Valuation (`mrp_bom_conversion_cost`) | — | Independent in v1; IE's SAM may supply its minutes later |
 | Maintenance | — | No link (DEC-35) |
 
@@ -194,7 +194,9 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 5.1 "Bundle = MO" | v1.0 | Bundles became records under the MO (DEC-25) |
 | Pause channel and approvals of the off-standard bucket | v0.3 TD / v1.0 | Grants replace it (DEC-31) |
 | 7.4 Tier multiplier | v1.0 | Skill is certified separately; the multiplier would pay skill twice (DEC-30) |
-| ILUO levels (four per family) and tiers by machine class, with machine principles | v1.0 | One qualification per family and one grade (DEC-29). Machine types stay (DEC-38) |
+| ILUO levels (four per family) and tiers by machine class, with machine principles | v1.0 | One result per family and one grade (DEC-29). Machine types stay (DEC-38) |
+| IE confirmation of each family's qualification, the two-strike downgrade, the lapse after 180 days without work in a family | v1.1, 2026-12-22 | Families are data; the IE decides the grade, on proposals repeated every month (DEC-29 revised) |
+| Repairs recorded on a form | v1.1, 2026-12-22 | Repairs scanned and timed like production (DEC-45) |
 | Eligibility flag (minimum attendance) | v1.0 | Payroll reads attendance itself (DEC-39, recorded 2026-12-12) |
 | 9.3 Breakdown call to maintenance | TD v0.3 | No maintenance link (DEC-35) |
 | Familiarity score, automatic ramp-profile fitting | v1.0 | Difficulty on the style and familiarity bands from the line's runs (DEC-13, 2026-12-15); curves adjusted by the IE. A construction score may later be reported beside the IE's class, never deciding it |
@@ -227,3 +229,4 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 1.1 | 2026-12-21 | Spec §6.5 completed (Peter): 5.6, repairs only on defects that name an operation, partly passed repairs, correcting a result. |
 | 1.1 | 2026-12-21 (outcomes) | Spec DEC-43 (Peter): 5.6, every attributed defect ends repaired or closed with a usage decision. |
 | 1.1 | 2026-12-22 | Spec DEC-44 (Peter): 8.4, quality analysis is QC's; IE keeps the worker and family defect rate and failed repairs by repairer. |
+| 1.1 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45 (Peter): 5.2 and 5.6 (repairs scanned and timed), 6.4 (family results as data), 6.5 (the approved grade, proposals every close, rejections with reasons, inactivity), 7.2, 7.7, 7.8, 8.6, 8.11 (skill review rebuilt), 10.2, the payroll interface; the removed table records per-family confirmation and lapses, and repairs on a form. |

@@ -5,7 +5,7 @@
 **Supersedes:** `Archive/IE_Framework_Rationale_v0.6.md`, kept as history. There is no v1.0: the spec's v1.0 lasted a day, and this rationale explains v1.1.
 **Purpose:** Explains what the framework is, why its parts fit together and how the numbers add up, for human review. Where v1.1 departs from v0.6, it says what changed and why.
 
-> **About the numbers.** All figures come from one fictional running example (§2) and are illustrative. Parameter values (the 70% threshold, the leeway factor and cap, the ramp curves, the qualification criteria) are the spec's starting values `[P]`, to be calibrated in shadow mode. They are not proposals. Every figure here was checked by script. Currency is VND.
+> **About the numbers.** All figures come from one fictional running example (§2) and are illustrative. Parameter values (the 70% threshold, the leeway factor and cap, the ramp curves, the skill criteria) are the spec's starting values `[P]`, to be calibrated in shadow mode. They are not proposals. Every figure here was checked by script. Currency is VND.
 
 **How each section reads:** **Formula** → **Worked numbers** → **Why this form** → **Edge checks**.
 
@@ -26,7 +26,7 @@
 
 IE answers two questions about each worker, every month:
 1. **How much did they produce above a fair threshold?** → the **efficiency bonus suggestion** (excess minutes X).
-2. **Which kinds of operation can they do well?** → the **skill certification** (qualified families and one grade).
+2. **Which kinds of operation can they do well?** → the **skill certification** (one grade, approved by the IE, from the families they have proven).
 
 Payroll decides what both are worth (DEC-08). Everything is measured in **standard minutes**, so output, time and skill can be compared and added without conversion.
 
@@ -34,7 +34,7 @@ Payroll decides what both are worth (DEC-08). Everything is measured in **standa
  STANDARDS ───► CAPTURE ───────► TIME ─────────► FIGURES ─────────► OUTPUTS
  methods,       bundles under    paid minutes     earned minutes,    excess minutes X
  families,      the MO; start    from attendance; defects, repairs;  (bonus suggestion)
- SAM versions   (+ finish) scans grants of        efficiency per     qualifications +
+ SAM versions   (+ finish) scans grants of        efficiency per     proven families +
                                  off-standard     family; ramp-up    grade (skill)
                                                                          │
  diagnostics: pace, coverage, idle time, lost time, defects ◄────────────┘
@@ -87,9 +87,9 @@ Payroll decides what both are worth (DEC-08). Everything is measured in **standa
 
 ### 2.2 The cast
 - **Line 1:** 30 workers, 480 paid minutes a day (08:00–12:00 and 13:00–17:00; lunch unpaid).
-- **Worker A, "the steady one":** qualified in Seam join and Hemming. Works side seam all month, with some overtime.
-- **Worker B, "the learner":** qualified in Hemming. This month B also starts sleeve setting, a family new to them.
-- **Worker C, "the floater":** qualified in six families (Placket, Collar and Sleeve setting from this style; Pocket, Cuff setting and Hemming from others), two of them Grade A. C also runs the buttonhole machine. C is moved around the line all month.
+- **Worker A, "the steady one":** proven in Seam join and Hemming, graded G2. Works side seam all month, with some overtime.
+- **Worker B, "the learner":** proven in Hemming, graded G1. This month B also starts sleeve setting, a family new to them.
+- **Worker C, "the floater":** proven in six families (Placket, Collar and Sleeve setting from this style; Pocket, Cuff setting and Hemming from others), two of them Grade A. C also runs the buttonhole machine. C is moved around the line all month.
 
 ---
 
@@ -195,22 +195,28 @@ EM_g  = Σ credits (bundle quantity × SAM in force on the credit's date)
 DD    = Σ attributed quantity × SAM of the credit × k_def       booked on the day the inspection's result became final
          to the worker who currently holds the credit
 EM_n  = EM_g − DD
-Repair credit to the repairer = repaired quantity × the attribution's SAM, when re-inspection passes
+Repair credit to the repairer = repaired quantity × the operation's SAM, scanned and timed, counting once QC passes it
 ```
 
 ### 5.2 Worked numbers: Worker A's day (continued)
 - 14 side-seam bundles of 20 pieces = 280 pieces → **EM_g = 336.0**.
 - QC's inline inspection finds 3 defective pieces from A's side seam of *yesterday*. On the failed inspection line, QC scans the bundle's coupon and attributes the 3 pieces to side seam, responsibility *operator*. The supervisor approves the inspection today → **DD = 3.6**, booked today.
 - **EM_n = 332.4.**
-- Worker B repairs those 3 pieces and the repair passes → B gets a **repair credit of 3.6**. Had A repaired them, A's deduction and credit would cancel.
+- Worker B scans the *Repair* card and the side-seam coupon, repairs the 3 pieces in 9 minutes and scans the coupon again. QC passes the repair → B gets a **repair credit of 3.6**, and the 9 minutes are bundle time in B's side-seam family. Had A repaired them, A's deduction and credit would cancel, and A's 9 minutes would lower A's side-seam efficiency.
 
 ### 5.3 Why this form
 - **Earned minutes stay pure (DEC-10).** Pieces × SAM, never adjusted for pay. Costing, line efficiency and planning see the real output; pay adjustments live only in the leeway and the threshold.
 - **Proportional deduction.** A defect on a 1.80-minute collar costs more than one on a 0.60-minute shoulder join, which matches the value of the work.
 - **Only good output counts (DEC-05).** The deduction takes back the defective pieces; the repair credit gives them back to whoever made them good.
-  - Repairing your own defect nets to zero, and your time is your own.
+  - Repairing your own defect nets to zero, and the time it takes lowers your efficiency. Repair is corrective: the worker who made the defect is expected to repair it.
   - Repairing someone else's earns you the pieces.
   - This matches "only QC-passed output counts", a common practice in Vietnamese factories, and needs no off-standard time for repair.
+- **Repairs are scanned like production (DEC-45).** Repair is part of the line's work, not a side record.
+  - **It has time.** A repair recorded on a form earned minutes but no time, so its family looked better than it was, and on a mixed day the worker's other families absorbed the repair time. Scanned, it takes its share of the day like any bundle.
+  - **Large repairs** are a long bundle, not an awkward form.
+  - **One path.** The SAM, the day it counts, the family and line, and the bundle time come from the same rules as every credit. The only new check is that the pieces were cleared for repair: a confirmed inspection, a defect naming its operation, pieces still open.
+  - **QC still decides.** A repair counts once QC passes it: the pieces failed once already, so they are rechecked anyway.
+  - **No repair SAM.** A repair may take longer or shorter than the operation. Shadow mode measures it, now that repairs are timed, before anyone guesses a factor (OPEN-17). Covering someone else's slow repairs is a floor problem the system makes visible, not one it creates.
 - **Defects are attributions on QC's inspections (DEC-42).**
   - **One entry.** QC already records each defect's code and failed quantity in its QMS inspections, for the quality report. A separate IE record would make QC key the same defect twice, and the two counts would drift apart. QC adds what only IE needs, which bundle operation and whose responsibility, on the inspection line it is already filling in.
   - **QC's record, QC's rules.** Attributions follow the inspection: QC's rights, its procedure, its lock when confirmed, its reset to correct. IE only reads them.
@@ -240,7 +246,8 @@ Repair credit to the repairer = repaired quantity × the attribution's SAM, when
 - **An inspection waiting for approval** counts nothing yet; once approved, its deductions are booked on that day.
 - **Correcting an attribution:** QC resets the inspection, corrects and confirms it again; the figures follow. In a closed month the reset is refused.
 - **Automatic-machine work** (buttonholes) is deducted the same way: quality applies to all work.
-- **A failed repair** earns nothing and is counted against the repairer as a diagnostic. The pieces stay open for another try.
+- **A failed repair** earns nothing and is counted against the repairer as a diagnostic. Its time still counts in the repairer's day. The pieces stay open for another try.
+- **A repair scan with nothing cleared** goes to the review list, like an unknown coupon.
 
 ---
 
@@ -282,7 +289,7 @@ Only the diagnostics move, and low coverage or unusual idle patterns show the sc
 
 ---
 
-## 7. Skill: family efficiency, qualifications and the grade
+## 7. Skill: family efficiency, proven families and the grade
 
 ### 7.1 Formula
 Per worker-day:
@@ -296,15 +303,16 @@ efficiency_f  = (Σ EM_g,f − Σ DD_f) ÷ Σ NAM_f
 defect rate_f = defective pieces attributed in f ÷ pieces credited in f
 ```
 
-**Qualification:**
-- **Proposed** when efficiency_f ≥ `[P 80%]` and defect rate_f ≤ `[P 1.5%]`, with volume ≥ `[P 600]` minutes. It becomes **qualified** once the IE confirms it.
-- **Lost** after `[P 2]` consecutive evaluations below the criteria, or after `[P 180]` days without work in the family.
+**Family result** (data, no approval):
+- **Proven** when efficiency_f ≥ `[P 80%]` and defect rate_f ≤ `[P 1.5%]`, with volume ≥ `[P 600]` minutes and credited pieces in the family.
+- **Below** when evaluated and under either criterion. Not working in a family keeps its last result.
+- **Inactive** after `[P 180]` days without any credits: the profile starts again, and the grade returns to G1.
 
-**Grade:**
+**Grade:** the profile's grade from the proven families; the **approved grade**, which pay reads, is the IE's decision on proposals made at every close while the two differ.
 
 | Grade | Rule |
 |-------|------|
-| G4 | ≥ 6 qualified families, ≥ 2 Grade A |
+| G4 | ≥ 6 proven families, ≥ 2 Grade A |
 | G3 | ≥ 4, ≥ 1 Grade A |
 | G2 | ≥ 2 |
 | G1 | otherwise |
@@ -321,13 +329,13 @@ B's NAM = 12,480 − 300 = 12,180. For simplicity, every day has the same mix, s
 | NAM_f | 7,813.6 | 4,366.4 |
 | **Efficiency** | 6,300 ÷ 7,813.6 = **80.6%** | 2,604 ÷ 4,366.4 = **59.6%** |
 | Defect rate | 0% | 40 ÷ 1,900 = **2.11%** |
-| Result | Stays qualified | Not qualified: still learning, so the leeway continues (§8) |
+| Result | Proven | Below: still learning, so the leeway continues (§8) |
 
 - **The time split is a redistribution, not a change.** The two families' NAM_f add back to 12,180. Their weighted efficiency is B's overall M1 of 73.1%.
 - **Grades:**
-  - **A** is qualified in Seam join and Hemming, so **G2**.
-  - **B** is qualified in Hemming only, so **G1**. Qualifying in sleeve setting later would make B G2.
-  - **C** is qualified in six families, two of them Grade A, so **G4**. C's buttonhole work counts in output and pay, never in the grade.
+  - **A** is proven in Seam join and Hemming, so **G2**.
+  - **B** is proven in Hemming only, so **G1**. Once sleeve setting is proven, B's profile reads G2 and a G2 upgrade is proposed at the close.
+  - **C** is proven in six families, two of them Grade A, so **G4**. C's buttonhole work counts in output and pay, never in the grade.
 
 ### 7.3 Why this form
 **Efficiency on the attended clock, not pace (DEC-28).**
@@ -350,10 +358,13 @@ The total stays 435: inflating one family costs another. A worker gains nothing 
 - Collar's share is 60%, so NAM_collar = 7,200 and its efficiency is **62.5%**.
 - Leaving buttonholing out of the total would have inflated collar setting.
 
-**IE confirms upgrades (DEC-29).**
-- **Why a confirmation.** Skill is now paid separately from output, so a wrong qualification would pay directly. The old skill multiplier only paid together with output, which limited the damage. Separate skill pay removes that safety, so a person confirms what the data proposes.
-- **Practice:** factories grade operators by test and by efficiency together.
-- **Downgrades follow the rules,** with one evaluation of grace, so a single bad month never costs a qualification.
+**The IE decides the grade, not each family (DEC-29, revised 2026-12-22).**
+- **Control where the money is.** Pay reads the grade. Approving each family for each worker would be hundreds of decisions a month, none of which pays by itself; grade changes are a handful.
+- **Why a person at all.** Skill pay is separate from output, so a wrong grade pays directly. The data proposes; the IE, who knows the workers, decides. Practice is the same: factories grade operators by test and by efficiency together.
+- **Families are data.** A family is proven or below by the criteria. If the data meets the criteria, nothing else disqualifies the family; what remains to judge is the grade it leads to.
+- **Not working in a family is not losing it.** A worker moved to easier operations has been given other work, not lost a skill. Only performing below the criteria lowers a family, and then a person decides whether the grade follows. One bad month never costs a grade unless someone decides it should.
+- **Proposed every month, rejected with a reason every time.** A worker who meets the criteria keeps being put forward, so a rejection cannot quietly become permanent; each one is made again, with its reason, and the history shows who decided what and why. That is fairness to the worker and proof for the company.
+- **Inactivity** is the only decay: after 180 days without any work, the profile starts again, as for a new worker. Coming back is graded on new data or by a test.
 
 **One grade, no levels per family (DEC-29).**
 - Practice is one grade per operator, from the operations they can do.
@@ -361,10 +372,12 @@ The total stays 435: inflating one family costs another. A worker gains nothing 
 
 ### 7.4 Edge checks
 - **Too little volume** (under 600 minutes in the window): no evaluation, nothing changes. A few bundles cannot promote or demote anyone.
-- **One bad evaluation:** a warning. The second in a row removes the qualification.
-- **180 days without work in a family:** the qualification lapses. Coming back means qualifying again.
+- **Only repairs in a family:** the repairs add to the volume and the efficiency, but without credited pieces the defect rate cannot be judged, so the family is not evaluated on them alone.
+- **One bad month in a proven family:** the family turns *below*, and a downgrade may be proposed. The IE can reject it, with a reason, and is asked again next month if the data still says so.
+- **No work in a family for a year:** the family stays proven; the worker keeps their grade.
+- **No work at all for 180 days:** inactive. The profile starts again and the grade returns to G1.
 - **A day with no production** (a whole day of meetings, not granted) gives no family any time. It lowers the bonus, but not skill: it says nothing about skill.
-- **The first shadow month:** nobody is qualified yet, so everyone is G1 and the leeway applies widely. The IE can record known skills by test to start from real grades.
+- **The first shadow month:** nobody is proven yet, so everyone is G1 and the leeway applies widely. Nobody is graded by hand at the start: shadow mode gives the data time to propose grades. A grade by hand stays available at any time.
 
 ---
 
@@ -372,7 +385,7 @@ The total stays 435: inflating one family costs another. A worker gains nothing 
 
 ### 8.1 Formula
 ```
-LW_f   = (k_learn − 1) × min( EM_g,f this month , allowance left in f )    families not yet qualified
+LW_f   = (k_learn − 1) × min( EM_g,f this month , allowance left in f )    families not yet proven
 θ_day  = max( θ_floor , θ × [ Σ_k s_k r_k + (1 − Σ_k s_k) ] )             lower on ramp days (§9)
 TM     = Σ_days θ_day × NAM_day
 IM     = EM_n + LW
@@ -391,7 +404,7 @@ X      = max(0, IM − TM)                                                   ove
 | DD | 30 × 1.20 = 36 | 40 × 1.40 = 56 | 10 × 1.80 = 18 |
 | **EM_n** | **10,464** | **8,904** | **8,262** |
 | M1 | 78.8% | 73.1% | 67.6% |
-| LW | 0 (qualified) | 0.20 × min(2,660, 2,400) = **480** | 0 |
+| LW | 0 (proven) | 0.20 × min(2,660, 2,400) = **480** | 0 |
 | **IM** | **10,464** | **9,384** | **8,262** |
 | TM = 0.70 × NAM | 9,296 | 8,526 | 8,561 |
 | **X** | **1,168** | **858** | **0** (299 short) |
@@ -410,13 +423,13 @@ X      = max(0, IM − TM)                                                   ove
 - **The threshold scales with NAM.** Granted stops lower the bar automatically: C's threshold is 8,561, not a fixed number.
 - **No skill multiplier (DEC-30).** X is output alone. Skill is certified separately, and payroll decides whether skill pays and how. Paying skill both as a skill pay and through a multiplier would pay for the same thing twice.
 - **One leeway factor, one cap (DEC-07).**
-  - **The factor** credits 20% extra on the first 2,400 earned minutes in a family the worker has not yet qualified in. The cap counts across months and never resets.
-  - **One factor replaces** factors by level (I 1.25, L 1.10) and caps by grade. The level distinction stopped mattering once levels became a single qualification.
+  - **The factor** credits 20% extra on the first 2,400 earned minutes in a family the worker has not yet proven. The cap counts across months and never resets.
+  - **One factor replaces** factors by level (I 1.25, L 1.10) and caps by grade. The level distinction stopped mattering once levels became a single result per family.
   - **The cap is in earned minutes, not hours,** so it never depends on how time is split between families.
 
 ### 8.4 Edge checks
 - **Below threshold:** X = 0, never negative. A bad month costs the bonus, never base pay.
-- **Qualifying in the middle of a month:** once the IE confirms the upgrade, it applies to the whole open month, so the leeway stops for that family that month.
+- **Proving a family:** the leeway stops from the next month, with no approval: it is an allowance for learning, and the data shows the learning is done.
 - **The cap carries over:** 2,000 minutes used last month leaves 400. At 1,500 earned minutes this month, the leeway is 0.20 × 400 = **80**.
 - **Not-skill-evaluated families** get no leeway: there is nothing to learn on an automatic machine.
 
@@ -487,7 +500,7 @@ Under the earlier rule every return after 90 days got the full 495.2 minutes, ho
 
 | Worker performing as expected | Established style | New R2 style, day 1 (bar 35%) |
 |-------------------------------|-------------------|-------------------------------|
-| Qualified | 80% against a 70% bar: **+10 points** | 40% against 35%: **+5 points** |
+| Proven | 80% against a 70% bar: **+10 points** | 40% against 35%: **+5 points** |
 | Learner (factor 1.20) | 58.3% × 1.20 = 70%: **at the bar** | 29.2% × 1.20 = 35%: **at the bar** |
 
 ### 9.4 Edge checks
@@ -507,8 +520,8 @@ Under the earlier rule every return after 90 days got the full 495.2 minutes, ho
 ### 10.1 What happens at month end
 1. **Attendance** for the month is complete, and **every grant request** for the month is approved or refused.
 2. **The IE closes the period.** Open review items are listed but do not block it.
-3. **The close** makes the worker-days and monthly records final. It evaluates skill and proposes upgrades for the IE to confirm in the new month, and sets the qualifications and grade for the next month.
-4. **Payroll reads** each worker's closed record: X, the grade and qualifications, and the figures behind them. It decides what to pay.
+3. **The close** makes the worker-days and monthly records final. It evaluates the families and proposes grade changes for the IE to decide in the new month.
+4. **Payroll reads** each worker's closed record: X, the approved grade, and the figures behind them. It decides what to pay.
 
 ### 10.2 Why this form
 - **Data problems never block pay (DEC-33).** A forgotten scan, a conflict or a late upload makes a figure less complete, but it never holds up the close or payroll.
@@ -561,10 +574,12 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | An unfair SAM | Worker | Amendment rules; ratchet guarded |
 | Unpredictable earnings | Worker | Reachable threshold, linear, monthly |
 | Versatility that does not show in output | Worker | Grade reported for skill pay |
-| Paying for defective work | Company | Deduction; repair credit only when it passes |
+| Paying for defective work | Company | Deduction; repair credit only when QC passes it |
+| Losing a grade for being given other work | Worker | Not working in a family never lowers it |
+| A grade held back without reason | Worker | Proposed every month while the data supports it; each rejection gives its reason |
 | Gaming with scan times | Company | Pay and skill on the attended clock; scans only share time |
 | Generous grants | Company | Approval by production management, within paid minutes and the codes' caps; monthly audit by requester and approver |
-| A wrong skill upgrade | Company | IE confirms each upgrade |
+| A wrong grade | Company | The IE decides every grade change |
 | Fake quantities | Company | One worker per bundle operation, whole quantity |
 | Untested parameters | Both | Shadow mode |
 | Hidden waiting and line problems | Both | Idle time, lost time by code |
@@ -581,6 +596,8 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Scanning a coupon for work not done | Someone else's scan conflicts, which puts it on the review list. Defects found later fall on the scanner. |
 | Moving a credit to shed a defect | The defect moves with the credit, and so do its earned minutes. Nothing is gained. |
 | Not scanning work done | No credit for it. The worker loses. |
+| A repair scan for pieces not cleared | Review list. Clearance comes from QC's inspection, not from the worker. |
+| Avoiding hard families to keep a grade | Nothing to gain: not working in a family never lowers it, and only proven work raises the grade. |
 | Asking leaders for generous grants | Leaders only request. Production management approves, within paid minutes and the codes' caps, and the audit shows requests and approvals by person. |
 | Holding work back for a better day | Pointless: the month is computed as a whole. |
 
@@ -599,6 +616,10 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Bundle time cut to attendance intervals (v0.6 option B) | Interval arithmetic, a calendar fallback and an exception, only to refine shares that calendar breaks already handle |
 | A hard 60-minute grant cap | Made long non-production work impossible to protect. Caps per code keep a cap where it states policy |
 | Grants approved by entry, with limits by role (v1.1 until 2026-12-18) | A leader could change a manager's grant and the limit counted only leaders' grants; minutes that become money were decided without anyone above the line |
+| IE confirmation of each family, a two-strike downgrade and a lapse after 180 days without work in a family (v1.1 until 2026-12-22) | Hundreds of decisions without pay at stake, and a worker given other work lost what they could still do. The IE decides the grade instead |
+| Repairs recorded on a form (v1.1 2026-12-21 to 2026-12-22) | Repairs earned minutes without time, which distorted family efficiency; large repairs fitted badly. Scanned like production instead |
+| A separate repair SAM | A guess before any data; shadow mode measures repair time first (OPEN-17) |
+| Grades set by hand at the start | Not needed: shadow mode gives the data time; a grade by hand stays available |
 | Four levels per family (ILUO) and tiers by machine class | More rules without better answers; families imply machine diversity, since each belongs to one machine type |
 | No machine types or product types (the design review's summary) | Nothing would tie a family to a machine, so the grade could stop reflecting machine range; reports, ramp overrides and later plateaus need the product type. Restored (DEC-38) |
 | A skill multiplier on the bonus | Pays skill twice once skill pay exists; hid floaters' skill when their output was low |
@@ -617,12 +638,13 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 
 1. **Scanning discipline.** Coverage and the share of bundles with a finish, by line. Review-list volume and how quickly supervisors clear it.
 2. **Grants.** By code, line, requester and approver, against idle time. Many grants without idle, or idle without grants, both need a look. Refused requests by requester; long grants by code, to decide which codes need a cap and at what.
-3. **Threshold reachability.** The share of qualified workers with X > 0 in a normal month.
+3. **Threshold reachability.** The share of graded workers with X > 0 in a normal month.
 4. **Leeway sizing.** Whether the leeway roughly offsets the learning loss, without becoming a windfall.
 5. **Ramp curves.** Observed curves against the classes, separately for new runs, returns and repeats, so the steps for returns can be checked; the class mix and overrides per line.
-6. **Skill.** Proposed upgrades against what the IE and leaders know of the workers; confirmations and rejections; how grades settle over the first months.
+6. **Skill.** Grade proposals against what the IE and leaders know of the workers; approvals, rejections and their reasons; how grades settle over the first months.
 7. **SAM accuracy.** Pace by family and operation in the first months.
 8. **Defect attribution.** Disputes mean QC's operation coding or the defect codes need attention.
+9. **Repair time.** Repair pace against the SAM by operation, and who repairs whose defects (OPEN-17).
 
 ---
 
@@ -638,3 +660,4 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | 1.1 | 2026-12-18 (QC attributions) | Spec DEC-42 (Peter): defects as attributions on QC's inspections, the worker the credit's current holder, booking on the day the result became final. §5.1–5.4 rewritten for them (one entry, QC's rules, final results only, optional attribution, the worker following the credit), §13 (moving a credit to shed a defect), §14 (IE's own defect records and attribution at entry set aside). No figures change. |
 | 1.1 | 2026-12-16 | §5.3: why families group skill that carries over and stay a short list (spec §3.1, 2026-12-16). |
 | 1.1 | 2026-12-22 | Spec DEC-44 (Peter): §5.3 gains why quality analysis stays with QC; §5.4's material defects are counted in QC's analysis, not in an IE line rate. |
+| 1.1 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45 (Peter): §7 rewritten (families proven or below as data; the IE decides the grade on proposals made every month, rejections with reasons; no lapse per family; inactivity; no grades by hand at the start); §5 repairs scanned and timed, why, and their edge checks; §1, §2, §8 (leeway on families not yet proven, stopping the next month), §10, §12–15 carried through. |

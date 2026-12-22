@@ -48,9 +48,11 @@
 | TD-76 | **Bundle minutes and worker-days are rebuilt for every open period on a timer** (`ie_time`), not from `write_date` watermarks or a queue of changes.<br>• **Why:** a watermark misses a source that commits after a run with an older `write_date`, and a deleted attendance leaves none. A queue needs hooks on every source (credits, grants, attendance, the completeness date) and misses any dependency outside them: a credit on D+1 changes D's bundle minutes; leaves, holidays and calendars change paid minutes. A full rebuild needs no hooks and corrects itself on every run.<br>• **How:** a scheduled job rebuilds all open periods, writing only what changed; nightly to start, hourly once the simulation (§14.3) shows it is quick enough. A change of the completeness date, *Recompute Period* and the close trigger it at once; the close rebuilds its own period.<br>• **The cost:** figures up to one run old, which monthly figures and next-day grants do not need to beat.<br>• Enrichment and runs keep their flags (TD-71, TD-75).<br>• **Added 2026-12-18 (Peter): worker-days stop at yesterday** (company-local). Today's day would read the calendar's full expected minutes, all idle, until the next run.<br>• **Added 2026-12-18 (Peter): one worker at a time.** The rebuild writes bundle minutes onto credits that syncs (late finishes) and the enrichment job also write, so one transaction for everything would lose the whole run to a single conflict. Each worker is rebuilt in its own savepoint; a failure rolls back that worker only, is logged, and the next run redoes it. Called by the scheduled job, the rebuild commits after each worker and reports progress through `ir.cron._notify_progress` (`odoo/odoo/addons/base/models/ir_cron.py:734`); the framework itself commits only between calls of a job (`:390-445`). Tests and the close never commit: the close keeps its single savepoint, all or nothing, and isolates no worker: a worker who fails during the close raises, so the close rolls back and the period returns to open with the message (a reviewer's point, adopted 2026-12-18), since a closed period has no next run. | Agreed 2026-12-17; yesterday and one worker at a time 2026-12-18 |
 | TD-77 | **Grants by request and approval** (spec DEC-31 revised 2026-12-18), replacing limits by role.<br>• **States:** `requested`, `approved`, `refused` on `ie.offstandard`, with who decided and when, and a refusal reason. Only approved grants count; approved and refused grants are locked; an approver can send one back while its period is open.<br>• **The approver** is a group of its own, `ie_time.group_ie_grant_approver`, implying the line leader. Not `mrp.group_mrp_manager`, which IE engineers hold (TD-73), and not implied by the IE manager: approval is production management's decision.<br>• **Checks at approval:** the day's approved grants within the worker's paid minutes (final up to the completeness date, else the calendar's expected minutes, TD-60), and within the code's cap per worker-day (`ie.offstandard.code.max_minutes`, 0 = none). Worker-days flag days whose grants exceed paid minutes once attendance is in.<br>• **The close** refuses while a grant dated in the period is `requested`.<br>• **Removed:** `limited`, the leader limit and the parameter `ie.leader_grant_limit` (dropped from `ie_base`'s catalogue in its next version; a created one stays, unused).<br>• **Why:** `ie_time` step 1's UI check (2026-12-18) showed a line leader editing a production manager's grant, and the limit counting only leaders' grants, so a worker-day passed 60 minutes. | Agreed 2026-12-18 |
 | TD-78 | **Defects as attributions on QC's inspection lines** (spec DEC-42), replacing IE's own `ie.defect`.<br>• **Model:** `ie.defect.attribution` on `qc.inspection.line`, in `ie_quality`, which bridges `qms_quality_control` and `mes_capture`; it depends on `ie_time`, `qms_quality_control` and `quality_control_mrp_oca`.<br>• **States:** editable while the inspection is `draft` or `ready`; counted when `success` or `failed`; booked on the local date of `date_done` (not `date`, the plan date); reset and cancel refused while booked in a closed period.<br>• **Derived:** credit, worker (the current holder), family, SAM, `k_def` and the deduction are written by the rebuild for open periods and frozen by the close, so the central list can be grouped by them.<br>• **Limits under concurrency:** the bundles' rows are touched (`UPDATE … SET id = id`) before the checks, since a plain `FOR UPDATE` does not refresh a repeatable-read snapshot.<br>• **Entry:** a coupon field on the attribution row; a keyboard-wedge 2D scanner or typing; `barcodes.barcode_events_mixin` can be added later. | Agreed 2026-12-18 |
-| TD-79 | **Repairs** (spec §6.5, DEC-05), completing TD-25 and TD-26.<br>• **The repairer** is the worker who made the defect or someone else; always entered, by badge or name, never filled in.<br>• **When:** recorded once the inspection is confirmed; its result set from then on too, and booked on the later of the day it is set and the day the inspection's result became final, so a repair is never booked before its defect (amended 2026-12-21; first only once the inspection was final).<br>• **The result** is set by QC on the repair itself, with no re-inspection record in QMS. Its date is the day it is set, not typed.<br>• **Partly passed:** the passed pieces pass, the rest become a failed repair.<br>• **An operation is needed:** without one there is no SAM to credit, so no repair is recorded. With one, the responsibility does not matter.<br>• **Corrections:** QC returns a result to pending while its period is open. An inspection with repairs cannot be cancelled, reset or approved again until they are deleted.<br>• **The same defect found again** on a repaired piece is a failed repair, not a second attribution (a QC instruction, not a check).<br>• **Figures:** repaired pieces are not credited pieces, so they do not enter defect rates. Pending repairs do not block the close. | Agreed 2026-12-21 (Peter) |
+| TD-79 | **Repairs** (spec §6.5, DEC-05), completing TD-25 and TD-26.<br>• **The repairer** is the worker who made the defect or someone else; always entered, by badge or name, never filled in.<br>• **When:** recorded once the inspection is confirmed; its result set from then on too, and booked on the later of the day it is set and the day the inspection's result became final, so a repair is never booked before its defect (amended 2026-12-21; first only once the inspection was final).<br>• **The result** is set by QC on the repair itself, with no re-inspection record in QMS. Its date is the day it is set, not typed.<br>• **Partly passed:** the passed pieces pass, the rest become a failed repair.<br>• **An operation is needed:** without one there is no SAM to credit, so no repair is recorded. With one, the responsibility does not matter.<br>• **Corrections:** QC returns a result to pending while its period is open. An inspection with repairs cannot be cancelled, reset or approved again until they are deleted.<br>• **The same defect found again** on a repaired piece is a failed repair, not a second attribution (a QC instruction, not a check).<br>• **Figures:** repaired pieces are not credited pieces, so they do not enter defect rates. Pending repairs do not block the close. | Agreed 2026-12-21 (Peter); **recording amended 2026-12-22 (TD-82):** a repair is scanned as a repair credit, no longer entered by badge or name on a form |
 | TD-80 | **Every attributed defect ends in an outcome** (spec DEC-43): repaired, or closed without repair with a usage decision.<br>• **Why:** a defect could only end by being repaired, so pieces that are scrapped, downgraded or accepted stayed on the repair list for ever.<br>• **The decision** is a `qms.disposition`, the nonconformity's own list, set by QC on the attribution for all the pieces not repaired. A nonconformity per piece would be too heavy; it stays for serious or repeated problems. A plain *no repair* tick would not say what became of the piece.<br>• **A status** (`open`, `repair`, `repaired`, `closed`), derived from the repairs and the decision.<br>• **No effect** on IE figures or on stock: the deduction stays, and scrap and downgrades are booked with the *Scrap* form (`stock_scrap_downgrade`). So a decision can change in any period.<br>• ***Downgrade to Seconds*** (`downgrade`) is added to the dispositions, guarded.<br>• **Limit:** a failed inspection line without an attribution has no outcome; it stays on the inspection. | Agreed 2026-12-21 (Peter) |
 | TD-81 | **Quality analysis is QC's** (spec DEC-44).<br>• **IE:** no quality report of its own and no line rate. The worker and family defect rate is computed where skill reads it (§8.1, `ie.skill.evaluation.defect_rate`) from the worker-day family lines' `defective_qty` and `qty`; failed repairs by repairer are a grouping of the repairs list.<br>• **QC's line:** a bridge module, `qms_quality_report_mes` (`qms_quality_report`, `mes_capture`; installed automatically with both), gives an inspection the line of its order's bundles when they share one, before the work orders' work centre. Work orders exist on few orders (155 of 2,000 on test) and carry the BoM's planned work centre, not the line that sewed the bundles.<br>• **Defects by operation** for QC: a pivot on `ie_quality`'s defect follow-up, without workers (`ie_quality` step 3). | Agreed 2026-12-22 (Peter) |
+| TD-82 | **Repairs are scanned as credits** (spec DEC-45, MES-26), replacing repairs entered on a form (TD-79's recording).<br>• **`mes.credit.kind`** `production` / `repair`. The unique index on active credits covers `production` only; a bundle operation may hold several repair credits over time.<br>• **The scan:** `mes.scan.event_type` `repair` (the *Repair* key or the `MES-REPAIR` card, then a coupon). Judging asks the hook `mes.credit._mes_repair_clearance(bundle, operation)` for the pieces cleared for repair; `mes_capture` answers none, `ie_quality` answers the open pieces of the defects of confirmed inspections that name that operation. Cleared: a repair credit with `qty` = those pieces. Not: `review`, type `repair_not_cleared`. A repair credit never touches the production credit.<br>• **Order:** a coupon's repair starts are judged like production scans (TD-55) among its repair credits still pending a result: the earliest holds the cleared pieces, a decided repair credit stands. The worker's scans of the coupon after their repair start belong to the repair: the first after the repeat window is its finish.<br>• **`ie.repair` stays as the allocation:** one line per defect the repair credit covers (`credit_id`, `attribution_id`, `qty`, `result`), created by `ie_quality` when the credit is created. QC's pass, fail, partly passed, return to pending and the outcomes (TD-80) work on these lines as before. The repairer is the credit's worker.<br>• **Figures:** the repair credit's earned minutes are its passed lines' pieces × SAM (`ie_quality` sets `ie_em_gross`); its booking is the later of the result date and the inspection's final date, empty while nothing is decided (`ie_quality` extends the booking). Its bundle minutes come from its own scans, on its credit date, like any credit (§6.3).<br>• **Worker-days** (`ie_time`): `em_production` and `qty` count production credits only; `em_repair` the repair credits; `em_gross` both. The further earned minutes of `ie_time` step 5 (D13) are no longer used by `ie_quality`; the extension point stays.<br>• **By hand:** a supervisor, or QC from the defect, sets a repair credit by hand (`source = manual`), with no bundle minutes. | Agreed 2026-12-22 (Peter) |
+| TD-83 | **Skill: family results as data, the grade decided by the IE** (spec DEC-29 revised), replacing `ie.qualification` and its confirmations (§8).<br>• **`ie.skill.evaluation`** per close × worker × family: the window's figures and the result `proven` / `below` / `not_evaluated`, with the family's grade and skill-evaluated flag as they were (snapshots), so closed periods never change when master data does.<br>• **`ie.skill.family`** per worker × family: the current result and the evaluation it comes from; the history is the evaluations.<br>• **`ie.worker.period`** per worker × period: the profile's grade (from the families proven at the previous close), the approved grade, the proposal (`upgrade` / `downgrade` / none) and its target grade, `inactive`. The approved grade is a plain field written by decisions and the close, never a compute, so it freezes at the close.<br>• **`ie.grade.decision`** keeps every proposal's outcome and every grade set by hand or by inactivity: worker, period, from, to, kind (`approve`, `reject`, `manual`, `inactivity`), reason, user, date. A rejection needs a reason.<br>• **The close** evaluates, refreshes the families, then creates the next period's records: the approved grade carried, unless a decision already made in that period stands; the proposal when the profile's grade differs; inactivity applied. A proposal is recreated at every close while it differs.<br>• **No** `qualified`, warning, failure count or per-family lapse. Parameters `ie.fails_to_lose` and `ie.lapse_days` give way to `ie.inactive_days` (180). | Agreed 2026-12-22 (Peter) |
 
 ### 0.2 Review of v0.4's decisions (spec OPEN-16)
 
@@ -90,7 +92,7 @@
 | TD-39 | Scope changes of chunk 3 | Kept: runs in `ie_base`, `ie_incentive` in the shadow-mode build |
 | TD-40 | Daily figures, ratios of sums | Kept, revised (§6.4) |
 | TD-41 | IE scope per period | Kept (spec DEC-14) |
-| TD-42 | Skill evaluated at close | Kept, revised to qualifications (§8) |
+| TD-42 | Skill evaluated at close | Kept, revised to family results and grade decisions (§8, TD-83) |
 | TD-43 | Learner factor per family per month | Kept, simplified to one factor (§9.2) |
 | TD-44 | Production runs | Revised: class on the style as difficulty, familiarity from the line's runs, the start window (TD-75, §5.7) |
 | TD-45 | Fitted profiles shown | Superseded: observed-curve report only |
@@ -124,8 +126,8 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | 2 | `mes_terminal` | The PWA at `/mes`: shell, service worker, local queue, reference set, scanner input, feedback, undo, setup | `mes_capture` |
 | 3 | `ie_base` | Machine types, families, methods, SAM versions, product types; IE fields on BoM operations, product templates, variants, work centres and credits; the IE start date; booking and credit enrichment; production runs; periods and the close framework; parameters; IE groups | `mes_capture`, `base_time_parameter_strict` |
 | 4 | `ie_time` | Off-standard codes and grants; completeness date; bundle minutes; worker-days with paid, granted and net minutes, earned minutes, family shares and idle time | `ie_base`, `hr_attendance_day` |
-| 5 | `ie_quality` | Attributions of QC's inspection lines to bundle operations, repairs; deductions and repair credits on worker-days (TD-78) | `ie_time`, `qms_quality_control`, `quality_control_mrp_oca` |
-| 6 | `ie_skill` | Skill evaluation, qualifications and their confirmation, grades, the monthly record (skill part), the close's skill step | `ie_quality` |
+| 5 | `ie_quality` | Attributions of QC's inspection lines to bundle operations; clearance for repair and the repair lines of repair credits, with QC's results; deductions on worker-days (TD-78, TD-82) | `ie_time`, `qms_quality_control`, `quality_control_mrp_oca` |
+| 6 | `ie_skill` | Skill evaluation, family results, grade proposals and decisions, inactivity, the monthly record (skill part), the close's skill step (TD-83) | `ie_quality` |
 | 7 | `ie_incentive` | θ per day, threshold, leeway, excess, the monthly record (pay part), mode and payable, the payroll read | `ie_skill` |
 
 - **Not built in v1:** `ie_line`, `ie_valuation`, `ie_realtime` (spec §15).
@@ -273,7 +275,7 @@ One row per event received. Rows are append-only, except the result fields the j
 | Field | Type | Notes |
 |-------|------|-------|
 | `uuid` | Char | Client event ID. Unique, required |
-| `event_type` | Selection | `scan` / `undo` |
+| `event_type` | Selection | `scan` / `repair` / `undo`; `repair` after the *Repair* key or the `MES-REPAIR` card (TD-82) |
 | `undo_uuid` | Char | For `undo`: the scan it cancels |
 | `terminal_id` | Many2one `mes.terminal` | Required |
 | `badge`, `coupon` | Char | As read |
@@ -284,7 +286,7 @@ One row per event received. Rows are append-only, except the result fields the j
 | `received_at` | Datetime | |
 | `employee_id` | Many2one `hr.employee` | From the badge, with elevated rights (`hr_employee.py:145`, readable by HR officers only) |
 | `bundle_id`, `operation_id` | Many2one | From the coupon |
-| `result` | Selection | `start`, `finish`, `ignored`, `conflict`, `review`, `undone`, `undo_applied`, `undo_refused`, `error` |
+| `result` | Selection | `start`, `finish`, `repair_start`, `repair_finish`, `ignored`, `conflict`, `review`, `undone`, `undo_applied`, `undo_refused`, `error` |
 | `message` | Char | |
 | `credit_id` | Many2one `mes.credit` | |
 | `company_id` | Many2one | The terminal's |
@@ -302,6 +304,7 @@ One row per event received. Rows are append-only, except the result fields the j
 | `qty` | Float | The bundle quantity, copied |
 | `employee_id` | Many2one `hr.employee` | Required, index |
 | `source` | Selection | `scan` / `manual` |
+| `kind` | Selection | `production` / `repair` (TD-82); `qty` of a repair credit is the pieces cleared for repair when it was judged |
 | `fixed` | Boolean | Set by a supervisor's credit, move or removal. The judging code no longer changes the worker |
 | `removed` | Boolean | Removed by a supervisor: archived, and its scans cannot recreate it |
 | `note` | Char | The reason of the last supervisor action |
@@ -313,7 +316,8 @@ One row per event received. Rows are append-only, except the result fields the j
 | `active` | Boolean | False for undone or superseded credits |
 | `company_id` | Many2one | |
 
-- **Uniqueness:** a partial unique index on `(bundle_id, operation_id)` where `active`.
+- **Uniqueness:** a partial unique index on `(bundle_id, operation_id)` where `active` and `kind = 'production'` (TD-82).
+- **Hook** `_mes_repair_clearance(bundle, operation)`: the pieces cleared for repair, 0 in `mes_capture`; `ie_quality` overrides it.
 - **Index:** `(employee_id, date_start)`.
 - **Hook** `_mes_change_refusal()` returns False, or the reason a change is refused; `_mes_can_change()` is its negation. `ie_base` overrides the first to refuse changes to credits booked in closed IE periods (TD-58).
 
@@ -341,6 +345,7 @@ One row per event received. Rows are append-only, except the result fields the j
    - **The active credit** is created or updated to match: worker, start, finish, `credit_date`. When it changes, `_mes_can_change()` is checked first; if it refuses, the current holder stands and the other worker's scans are `conflict`.
    - **Review items** of type `conflict` are opened for conflicting scans, and resolved for scans no longer in conflict.
    - **If no scan remains** (all undone), the credit is archived.
+6a. **Repair scans** (TD-82, MES-26). A `repair` event re-judges the coupon's repair starts among its repair credits still pending a result, in scan-time order: the earliest whose worker has no pending repair credit on the coupon holds the pieces `_mes_repair_clearance` returns, as a repair credit (`kind = repair`), and the scan is `repair_start`; a repair start with nothing cleared, or after another worker's pending repair credit holds the pieces, is `review` with a `repair_not_cleared` item. A worker's plain scans of the coupon after their own repair start, before their next repair start, are taken out of step 6: the first after the repeat window is `repair_finish`, the rest `ignored`. A decided repair credit stands.
 7. **Messages** for the terminal: "Started", "Finished", "Already started", "Credited to another worker, saved for checking", and so on.
 
 **Errors:** each event runs in a savepoint; an unexpected error stores the event with result `error` and an `error` review item, so a bad event never blocks a terminal's queue. A concurrency failure (serialization, deadlock, lock not available) is not such an error: it fails the whole sync, which Odoo retries (`mes_capture` step 2.1, TD-70).
@@ -351,7 +356,7 @@ One row per event received. Rows are append-only, except the result fields the j
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `review_type` | Selection | `conflict`, `unknown_badge`, `unknown_coupon`, `cancelled_bundle`, `clock`, `unscanned`, `error` |
+| `review_type` | Selection | `conflict`, `unknown_badge`, `unknown_coupon`, `cancelled_bundle`, `clock`, `unscanned`, `repair_not_cleared`, `error` |
 | `scan_id` | Many2one `mes.scan` | For scan items |
 | `bundle_id`, `operation_id` | Many2one | |
 | `employee_id` | Many2one | The scanning worker, when known |
@@ -361,7 +366,7 @@ One row per event received. Rows are append-only, except the result fields the j
 | `company_id` | Many2one | |
 
 - **Uniqueness:** `(review_type, scan_id)` for scan items; `(review_type, bundle_id, operation_id)` for `unscanned`.
-- **Unscanned detection:** a scheduled job, every `[P 15 min]`, over the bundles touched since its last run (credits changed, MOs done). For each open bundle whose last operation has an active credit, or whose MO is done, every operation without an active credit gets an `unscanned` item. An item resolves itself when a credit appears.
+- **Unscanned detection:** a scheduled job, every `[P 15 min]`, over the bundles touched since its last run (credits changed, MOs done). For each open bundle whose last operation has an active credit, or whose MO is done, every operation without an active production credit gets an `unscanned` item; repair credits do not count. An item resolves itself when a credit appears.
 - **Dismissing** needs a note. Every action records the user and time.
 - **Follow-up (`mes_capture` step 2.1, TD-70, TD-71):** concurrency failures re-raised so syncs are retried; the detection job re-reads a few minutes before its watermark, since `write_date` is a transaction's start time and a sync committing after a run would otherwise be missed (`mes_capture` step 2.1, later).
 
@@ -462,7 +467,7 @@ Category "Industrial Engineering".
 |-------|---------|-------|
 | `ie_base.group_ie_user` | `base.group_user` | Read IE data, the monthly records included. Payroll officers get it. |
 | `ie_base.group_ie_line_leader` | User | Off-standard grant requests (§6.1) |
-| `ie_base.group_ie_engineer` | User | Master data (machine types, families, methods, product types), SAM versions, run overrides, qualification decisions (§8.3) |
+| `ie_base.group_ie_engineer` | User | Master data (machine types, families, methods, product types), SAM versions, run overrides, grade decisions (§8.3) |
 | `ie_base.group_ie_manager` | Engineer, Line leader | Periods and the close, the IE start date and parameters, dismissing. Approving grants needs `ie_time`'s *Grant Approver* (§6.1, TD-77) |
 
 - **IE engineers are MRP administrators** (Peter, 2026-12-15). They set methods on OB operations, ramp classes and product types on styles, sections and the line flags with those rights. `ie_base` adds no write access on core models or on `mes.section` (TD-73).
@@ -597,7 +602,7 @@ Skill and grade read the family's grade and flag when they evaluate (§8); credi
 | `ie.k_learn`, `ie.leeway_cap` | float | 1.20, 2400 | period's first day |
 | `ie.eff_min`, `ie.dr_max` | float | 0.80, 0.015 | period's first day |
 | `ie.min_volume` | float | 600 | period's first day |
-| `ie.window_days`, `ie.fails_to_lose`, `ie.lapse_days` | integer | 60, 2, 180 | period's first day |
+| `ie.window_days`, `ie.inactive_days` | integer | 60, 180 | period's first day. `ie.inactive_days` replaces `ie.fails_to_lose` and `ie.lapse_days` (TD-83), in `ie_base`'s next version; created ones stay, unused |
 | `ie.grades` | json | `[["G4",6,2],["G3",4,1],["G2",2,0]]` | period's first day |
 | `ie.ramp_curves` | json | `{"R0":[],"R1":[0.75,0.90],"R2":[0.5,0.6875,0.875],"R3":[0.40,0.55,0.70,0.85,0.95]}` | run's first day. R0 stays for overrides |
 | `ie.default_class` | string | `R1` | run's first day |
@@ -767,7 +772,7 @@ IE managers approve only if they also hold *Grant Approver*.
 4. **The cap** is `ie.bundle_cap` × the group's Σ `ie_em_gross`. Members without a SAM contribute no cap and get 0.
 5. **The split:** the group's minutes go to its credits in proportion to `ie_em_gross`.
 
-The rebuild (TD-76, §6.4) computes it for every worker over the credits dated in the open periods, the first credit after them giving the last group's end. Credits set by hand, credits moved to another worker (their start scan is not the worker's own, TD-59), late credits (their credit date lies in a closed period) and repairs have no bundle minutes.
+The rebuild (TD-76, §6.4) computes it for every worker over the credits dated in the open periods, the first credit after them giving the last group's end. Repair credits from scans are in the worker's sequence like production credits, with their own start and finish (TD-82). Credits set by hand, repair credits included, credits moved to another worker (their start scan is not the worker's own, TD-59) and late credits (their credit date lies in a closed period) have no bundle minutes.
 
 ### 6.4 `ie.worker.day` (spec §7.1)
 
@@ -780,10 +785,11 @@ The rebuild (TD-76, §6.4) computes it for every worker over the credits dated i
 | `paid_minutes` | Float | See below |
 | `os_minutes` | Float | Σ approved grants |
 | `nam` | Float | max(0, paid − OS) |
-| `em_production` | Float | Σ `ie_em_gross` of the worker's production credits with a method and `ie_date` = date |
-| `em_gross` | Float | `em_production` plus further earned minutes: `ie_quality`'s repair credits, given to the rebuild with their family and line (`ie_time` step 5, 2026-12-21) |
+| `em_production` | Float | Σ `ie_em_gross` of the worker's production credits (`kind = production`) with a method and `ie_date` = date |
+| `em_repair` | Float | Σ `ie_em_gross` of the worker's repair credits with `ie_date` = date (TD-82) |
+| `em_gross` | Float | `em_production` + `em_repair` (TD-82). Until 2026-12-22 repairs came as further earned minutes (`ie_time` step 5); that extension point stays, unused |
 | `em_net` | Float | `em_gross`; `ie_quality` subtracts the day's deductions. Stored, so M1 is a ratio of sums in SQL (`ie_time` step 3, 2026-12-18) |
-| `qty` | Float | pieces |
+| `qty` | Float | pieces of production credits only: repaired pieces never lower a defect rate |
 | `bundle_minutes` | Float | Σ `ie_bundle_minutes` of credits with `credit_date` = date |
 | `idle_minutes` | Float | max(0, paid − OS − bundle minutes) |
 | `os_line_ids` | One2many `ie.worker.day.os` | `code_id`, `minutes`, of approved grants |
@@ -864,40 +870,40 @@ Defects are QC's records: attributions on the lines of QMS inspections (spec §6
 
 **The central list:** *Industrial Engineering → Quality → Defects*, attributions read-only for viewing and reporting; entry stays in the inspection.
 
-### 7.2 `ie.repair` (step 2, TD-79)
+### 7.2 Repairs (TD-79, TD-82)
+**A repair is a repair credit** (`mes.credit`, `kind = repair`, §3.6, §3.7), scanned and timed by MES. `ie_quality` answers the clearance hook and keeps the allocation to the defects:
+- **Clearance** (`mes.credit._mes_repair_clearance`): Σ `open_qty` of the bundle operation's attributions whose inspection is `waiting`, `success` or `failed` and whose status is `open`. The attributions' rows are touched first (§7.1).
+- **`ie.repair`, one line per defect a repair credit covers:**
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `attribution_id` | Many2one `ie.defect.attribution` | required, `ondelete='restrict'`; its inspection confirmed, its operation set |
-| `employee_id` | Many2one | The repairer, required, no default; a scanned badge fills it through a non-stored field |
-| `qty` | Float | > 0; the attribution's pending and passed repairs together ≤ its quantity |
+| `credit_id` | Many2one `mes.credit` | the repair credit; required, cascade |
+| `attribution_id` | Many2one `ie.defect.attribution` | required, `ondelete='restrict'` |
+| `employee_id` | Many2one | related: the credit's worker |
+| `qty` | Float | the attribution's open pieces taken by the credit |
 | `result` | Selection | `pending` / `pass` / `fail`; written only by QC users' actions |
-| `decided_by_id`, `decided_at` | | Who set the result, and when |
-| `ie_date`, `ie_period_id` | Date, Many2one `ie.period` | **The booking:** the later of the local dates of `decided_at` and the inspection's `date_done`, through `ie.period._ie_booking` (§5.4); empty while the inspection waits for approval |
-| `sam`, `family_id`, `line_id` | | The attribution's, stored related: they follow its refresh and are frozen with it |
-| `em` | Float | `qty × sam` when `pass`, else 0; no `k_def` |
-| `company_id` | Many2one | The attribution's |
+| `decided_by_id`, `decided_at` | | |
+| `ie_date`, `ie_period_id` | Date, Many2one | the later of the local dates of `decided_at` and the inspection's `date_done`; empty while the inspection waits |
+| `sam`, `em` | Float | the attribution's SAM; `qty × sam` when `pass` |
 
-- **Recorded** as `pending` by line leaders or QC users; changed or deleted while pending by its recorder or QC.
-- **Decided** by QC users once the inspection is confirmed: pass or fail for all the pieces, or *partly passed*, which splits off the failed pieces as a repair of their own. Locked afterwards.
-- **Returned to pending** by QC while the result's period is open; refused in a `closing` or `closed` one.
-- **Concurrency:** the attribution's row is touched before the quantity check and before the inspection's state changes, as the bundles' are (§7.1).
+- **The credit's figures:** `ie_em_gross` = Σ its lines' `em`; its booking (`ie_date`) the latest booking of its passed lines, empty while none is passed. `ie_base`'s enrichment leaves both to `ie_quality` for repair credits.
+- **Results** (QC users, as in step 2.1): pass, fail, partly passed, return to pending, per line or per credit. Partly passed splits a line.
+- **Undo or removal** of a repair credit with a decided line is refused, as for a credit booked in a closed period.
+- **By hand:** QC's *Record Repair* on a defect becomes a repair credit set by hand for the chosen worker, with its lines; it has no bundle minutes.
 
 **On the inspection** (TD-80): each defect with its status, *Record Repair* and *Close Without Repair*, and the inspection's repairs with their results. *Defect Follow-up* lists the defects of all confirmed inspections, for QC and line leaders.
 
 **Worker-day additions:**
 - `dd` and `defective_qty`: the worker's attributions by `ie_date`;
-- `em_repair` (passed repairs by `ie_date`), with `em_gross` = `em_production` + `em_repair`;
+- `em_repair` comes from `ie_time` now (§6.4, TD-82);
 - `em_net` = `em_gross` − `dd`;
-- on family lines: `dd`, `defective_qty`, `em_repair`, the last also in their `em_gross`;
+- on family lines: `dd`, `defective_qty`; repair credits enter their family's `em_gross` and bundle minutes like any credit;
 - `qty` stays the production credits' pieces;
 - scope: workers with a deduction or a passed repair in the period (spec DEC-14).
 
 The rebuild refreshes the derived fields of the periods' attributions first, then rebuilds the workers, so a moved credit moves its deduction in the same run.
 
-**Repairs and the day's shares** (spec §9.2): repairs carry no bundle minutes.
-- **On a day with bundle minutes,** they do not change the shares, so the repaired family has earned minutes without a share of NAM (TD-OPEN-16).
-- **On a day without,** NAM is shared by the day's EM_g, repair credits included: a worker who only repairs has a full share in the families they repair.
+**Repairs and the day's shares** (spec §9.2): scanned repairs have bundle minutes from their own scans, so the repaired family takes its share of the day. Repairs set by hand have none (TD-OPEN-16).
 
 ### 7.3 Access (TD-26, TD-78, TD-79, TD-80)
 
@@ -912,68 +918,62 @@ The rebuild refreshes the derived fields of the periods' attributions first, the
 
 ## 8. `ie_skill`
 
-### 8.1 Evaluation (spec §9.3)
-At the close of period p, with window W = [p's last day − `ie.window_days` + 1, p's last day], for each worker and skill-evaluated family that has EM_g in W or a qualification row in p:
-- **volume** = Σ `em_gross` of the family lines in W;
+Families are data; the grade is the IE's decision (spec §9, DEC-29 revised, TD-83).
+
+### 8.1 Evaluation (spec §9.3, §9.4)
+At the close of period p, with window W = [p's last day − `ie.window_days` + 1, p's last day], for each worker and skill-evaluated family with EM_g in W:
+- **volume** = Σ `em_gross` of the family lines in W (production and repair credits);
 - **NAM_f** = Σ `nam_share`;
 - **EM_n,f** = Σ `em_gross` − Σ `dd`;
 - **efficiency** = EM_n,f ÷ NAM_f;
-- **defect rate** = Σ `defective_qty` ÷ Σ `qty`.
+- **pieces** = Σ `qty` (production only); **defective** = Σ `defective_qty`; **defect rate** = defective ÷ pieces.
+- **Evaluated** when volume ≥ `ie.min_volume`, NAM_f > 0 and pieces > 0. Then **proven** when efficiency ≥ `ie.eff_min` and defect rate ≤ `ie.dr_max`, else **below**. Otherwise **not evaluated**.
 
-The family is **evaluated** when volume ≥ `ie.min_volume` and NAM_f > 0.
+**`ie.skill.evaluation`** (one per period × worker × family evaluated or not): `period_id`, `employee_id`, `family_id`, `window_from`, `window_to`, `volume`, `nam`, `em_net`, `efficiency`, `pieces`, `defective`, `defect_rate`, `result` (`proven`, `below`, `not_evaluated`), `family_grade` and `skill_evaluated` (snapshots), `company_id`. Read-only; written by the close.
 
-**`ie.skill.evaluation`** records the outcome: `period_id`, `employee_id`, `family_id`, `window_from`, `window_to`, `volume`, `nam`, `em_net`, `efficiency`, `pieces`, `defective`, `defect_rate`, `evaluated`, `criteria_met`, `outcome` (`proposed`, `kept`, `warning`, `lost`, `lapsed`, `not_evaluated`), `company_id`.
+### 8.2 `ie.skill.family`: the current result
+One row per worker × skill-evaluated family ever evaluated: `employee_id`, `family_id`, `result` (`proven`, `below`, `not_yet`), `evaluation_id` (the evaluation it comes from), `result_date`, `company_id`. Unique per worker and family.
+- **At each close,** an evaluated family's row takes the evaluation's result; a family not evaluated keeps its row as it is.
+- **Inactivity** (§8.4) sets every row of the worker back to `not_yet`; the evaluations stay as history.
 
-### 8.2 `ie.qualification` (spec §9.4, §9.6)
-One row per worker × skill-evaluated family × period: the state that applies to that period. It has a chatter for tracking.
+### 8.3 Grade (spec §9.5–9.7)
+**The profile's grade:** from the worker's `proven` rows whose family is skill-evaluated, with the family grades as snapshotted in their evaluations, by `ie.grades` on the period's first day: tried in order (G4, G3, G2), else G1.
 
-| Field | Type | Notes |
-|-------|------|-------|
-| `period_id`, `employee_id`, `family_id` | Many2one | Unique together |
-| `qualified` | Boolean | Tracked |
-| `warning`, `below_count` | Boolean, Integer | Downgrade grace |
-| `last_volume_date` | Date | The last date with EM_g in the family |
-| `proposal` | Selection | `none`, `proposed`, `confirmed`, `rejected`, `lapsed`; tracked |
-| `source` | Selection | `carried`, `confirmed`, `manual` |
-| `decided_by`, `decided_at`, `note` | | For confirmations, rejections and settings by hand |
-| `company_id` | Many2one | |
-
-**At the close of p,** for p + 1 (§10, step 3):
-1. **Unconfirmed proposals lapse.** p's rows still `proposed` become `lapsed`.
-2. **Qualified in p:**
-   - **evaluated and meeting the criteria:** qualified, `below_count` 0;
-   - **evaluated and below:** `below_count` + 1. At `ie.fails_to_lose`, not qualified; otherwise qualified with a warning;
-   - **no EM_g for `ie.lapse_days`** up to p's last day: not qualified;
-   - **otherwise** kept as it is.
-3. **Not qualified, evaluated and meeting the criteria:** a p + 1 row with `qualified` False and `proposal` = `proposed`.
-4. **Rows** are created for p + 1 only where something is qualified, proposed or warned.
-
-**Decisions in an open period** (IE engineers):
-- **Confirm** a `proposed` row: `qualified` True, `proposal` `confirmed`, `source` `confirmed`.
-- **Reject:** `proposal` `rejected`.
-- **Set or remove by hand,** creating the row if missing: `source` `manual`, with a required note.
-
-All of these apply to the whole open period (spec §9.6). Rows of closed periods are read-only.
-
-### 8.3 Grade (spec §9.5)
-- **Computed on `ie.worker.period`** from the period's rows with `qualified` and a skill-evaluated family: the number of families, and how many are Grade A.
-- **The rules** come from `ie.grades` on the period's first day, tried in order (G4, G3, G2), else G1.
-- **Recomputed** while the period is open; frozen at close.
-
-### 8.4 Screens
-- **The skill review** (function map 8.11): open proposals with their evaluation figures, with *Confirm* and *Reject*; warnings and lapses of the last close.
-- **The skill matrix:** a pivot of qualifications by worker and family for a period.
-
-### 8.5 `ie.worker.period`: the monthly record, skill part
+**`ie.worker.period`**, the monthly record, skill part:
 
 | Field | Type | Notes |
 |-------|------|-------|
 | `employee_id`, `period_id` | Many2one | Unique together |
-| `qualification_ids` | One2many | The period's rows |
-| `qualified_count`, `grade_a_count`, `grade` | Integer, Integer, Selection `G1`–`G4` | |
+| `profile_grade` | Selection `G1`–`G4` | The profile's grade after the previous close; written by the close |
+| `grade` | Selection `G1`–`G4` | **The approved grade,** which payroll reads. Written by decisions and by the close, never computed, so it freezes at the close |
+| `proposal` | Selection | `upgrade` / `downgrade` / empty: set by the close when `profile_grade` ≠ `grade` |
+| `proposal_grade` | Selection | The grade proposed |
+| `proven_family_ids` | Many2many `ie.family` | The proven families behind `profile_grade`, for payroll and the screens |
+| `inactive` | Boolean | Set by the close (§8.4) |
+| `decision_ids` | One2many `ie.grade.decision` | |
 | `company_id` | Many2one | |
 
-**Created** at the previous close for every worker with a row in the new period, and by the worker-day builder when a worker enters scope.
+**`ie.grade.decision`**: `worker_period_id`, `employee_id`, `period_id`, `kind` (`approve`, `reject`, `manual`, `inactivity`), `grade_from`, `grade_to`, `reason` (required for `reject` and `manual`), `user_id`, `date`, `company_id`. Never edited or deleted.
+
+**Decisions in an open period** (IE engineers, spec §9.6):
+- **Approve** the proposal: `grade` = `proposal_grade`; the proposal is cleared.
+- **Reject** with a reason: `grade` stays; the proposal is cleared for this period.
+- **Set by hand** with a reason: `grade` = the chosen grade.
+- Each writes an `ie.grade.decision`. A decision applies to the whole period it is made in, which must be open. Records of closed periods are read-only.
+
+**Created:** at the previous close for every worker with a record or an evaluation, and by the worker-day builder when a worker enters scope (with `grade` from the worker's last record, else G1).
+
+### 8.4 The close (spec §11.2)
+For period p, after `ie_quality`'s step:
+1. **Evaluate** (§8.1) and refresh `ie.skill.family` (§8.2).
+2. **Inactivity:** a worker with no active credits dated in the `ie.inactive_days` up to p's last day: their family rows back to `not_yet`, and, in p + 1, `grade` G1 with an `inactivity` decision.
+3. **Next period's records:** for each worker with a p record or an evaluation, the p + 1 record: `grade` = p's `grade`, unless a decision already made in p + 1 stands; `profile_grade` from the refreshed families; `proposal` when they differ, recreated at every close while they differ, whatever was decided before; `proven_family_ids`.
+4. **p's records** are frozen with the period.
+
+### 8.5 Screens (function map 8.11)
+- **Grade review:** the open period's records with a proposal, with the evaluations behind them (efficiency, defect rate, volume per family) and the history of decisions; *Approve*, *Reject* (reason), *Set Grade* (reason).
+- **Skill matrix:** a pivot of family results by worker and family.
+- **Decisions:** the list of `ie.grade.decision`, by worker, kind and user.
 
 ---
 
@@ -989,9 +989,9 @@ Added to `ie.worker.day`:
 
 ### 9.2 Leeway (spec §10.1)
 **`ie.worker.period.family`**, one line per family with EM_g in the period:
-- `family_id`, `qualified` (in the period), `em_period`;
+- `family_id`, `proven` (by the period's first day: `ie.skill.family` as the previous close left it), `em_period`;
 - `em_before`: Σ EM_g in the family dated before the period's first day, production and repair credits;
-- `leeway`: (k_learn − 1) × min(em_period, max(0, cap − em_before)) when the family is skill-evaluated and not qualified, else 0.
+- `leeway`: (k_learn − 1) × min(em_period, max(0, cap − em_before)) when the family is skill-evaluated and not proven, else 0.
 
 ### 9.3 Monthly figures
 Added to `ie.worker.period`:
@@ -1040,7 +1040,7 @@ Open review items do not block the close (spec DEC-33); their count is shown.
 
 **The job.** The button then triggers a scheduled job (`ir.cron._trigger`, `odoo/odoo/addons/base/models/ir_cron.py:644`). The job runs with elevated rights, inside a savepoint, and each module adds its step by inheritance:
 1. **`ie_base`, `ie_time`, `ie_quality`:** enrich credits, build runs, compute bundle minutes and rebuild worker-days for the period.
-2. **`ie_skill`:** evaluate, then create the next period's qualification rows and monthly records (§8.2).
+2. **`ie_skill`:** evaluate, refresh the family results, apply inactivity, create the next period's monthly records with their proposals (§8.4).
 3. **`ie_incentive`:** final monthly figures (§9.3).
 4. **Lock:** `closed`, `closed_by`, `closed_at`.
 
@@ -1048,7 +1048,7 @@ On an error everything rolls back, the period returns to `open`, and the error g
 
 **After close:**
 - builders skip the period;
-- grants, defects, repairs, qualification decisions and credit changes booked in it are refused;
+- grants, defects, repairs, grade decisions and credit changes booked in it are refused;
 - late credits are booked in the first open period, with the SAM and run of their credit date (§5.6, §5.7);
 - SAM versions dated in it cannot be created, changed or deleted (§5.2).
 
@@ -1068,7 +1068,7 @@ There is no reopening.
 | 8.8 | Class mix and overrides; observed line efficiency per run day against the curve | runs and run days, worker-days by line |
 | 8.9 | Grant audit: approved grants by code, requester, approver and line; refused requests by requester; worker-days with grants above paid minutes | grants, worker-days |
 | 8.10 | Idle time by worker, line and day | worker-days |
-| 8.11 | Skill review | qualifications, evaluations |
+| 8.11 | Grade review, skill matrix, decisions | monthly records, evaluations, family results, grade decisions |
 | 8.12 | Capture monitoring: review volume and age, coverage and finish-scan share by line, stale terminals | review items, credits, terminals |
 
 Lists, pivots and graphs on stored fields; Excel through the views' export.
@@ -1085,7 +1085,7 @@ Lists, pivots and graphs on stored fields; Excel through the views' export.
 | IE user (incl. payroll officers) | — | Read everything in IE |
 | IE line leader | — | Grant requests; repairs |
 | IE grant approver (`ie_time`) | — | Approving, refusing and sending back grants, within paid minutes and the codes' caps (TD-77) |
-| IE engineer | — | Master data, SAM, run overrides, qualification decisions. As MRP administrators: methods on OB operations, ramp classes and product types on styles, sections (TD-73) |
+| IE engineer | — | Master data, SAM, run overrides, grade decisions (approve, reject with a reason, set by hand). As MRP administrators: methods on OB operations, ramp classes and product types on styles, sections (TD-73) |
 | IE manager | — | All of the above except approving grants; periods and the close; the IE start date and parameters |
 | QC user | — | Attributions on their inspections; repairs and their results (TD-78) |
 | MRP manager | Everything a supervisor can (implied); sections | Nothing by itself: production managers who approve grants get *Grant Approver* |
@@ -1123,7 +1123,7 @@ Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
 | Credits | 1,200–2,000 | ≈ 42,000 | ≈ 500,000 |
 | Worker-days | ≈ 150 | ≈ 4,000 | ≈ 48,000 |
 | Worker-day family lines | ≈ 300 | ≈ 8,000 | ≈ 100,000 |
-| Qualification rows | | ≈ 750 | ≈ 9,000 |
+| Skill evaluations | | ≈ 750 | ≈ 9,000 |
 
 - **Indexes:** as in §3.5, §3.6 and §5.6, plus `(ie_period_id)`, `(employee_id, ie_date)`, `(line_id, credit_date)` and the partial index on `ie_to_enrich` on credits.
 - **Uploads:** offline-first means workers never wait for the server, so `workers = 2` limits upload throughput only. The V5 test measures it (§14.3).
@@ -1184,7 +1184,7 @@ Data and configuration, not design:
   - `ie_is_line` on sewing lines, with `costs_hour = 0` and a capacity of 1 (TD-64, TD-74).
 - **Start IE** for the garment company (§5.5): the start date (the first day of the first shadow month), its periods and the IE parameters, with `ie.mode` = shadow. Runs in its first 90 days get no ramp unless the IE overrides them (spec DEC-13).
 - **Attendance:** imports kept up to date, and `attendance_through` set after each import. *Attendance Complete Through* is set when payroll closes attendance, and the IE period is closed only after that: attendance corrected after the IE close never reaches the closed period. The two are linked by procedure, not in code (2026-12-18).
-- **Initial qualifications:** optionally recorded by test, so workers start from known skills (spec §9.7).
+- **No initial grades:** every worker starts G1 at the first shadow period; shadow mode gives the evaluations their data (spec §9.8).
 
 ---
 
@@ -1192,7 +1192,7 @@ Data and configuration, not design:
 
 | Module | Effect |
 |--------|--------|
-| `l10n_vn_payroll` | Its design (Payroll Technical Design v0.7 §10.4) reads `ie_units` and an attainment from `ie_period_record`. IE v1 provides `excess`, the grade and the qualifications instead, and no attainment (Peter, 2026-12-10). Payroll's design is updated through payroll's own workflow, which plans around IE (TD-OPEN-12). |
+| `l10n_vn_payroll` | Its design (Payroll Technical Design v0.7 §10.4) reads `ie_units` and an attainment from `ie_period_record`. IE v1 provides `excess` and the approved grade instead, and no attainment (Peter, 2026-12-10). Payroll's design is updated through payroll's own workflow, which plans around IE (TD-OPEN-12). |
 | `mrp_bom_conversion_cost` | Unaffected. Valuation from IE's SAM is deferred. |
 | `hr_attendance_day` | Read only, through `_attendance_days` and `hr.attendance` write dates. |
 | `qms_catalog`, `qms_quality_control` | Defect codes, and the failed inspection lines QC attributes (TD-78). |
@@ -1213,7 +1213,8 @@ Data and configuration, not design:
 | TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16). |
 | TD-OPEN-13 | **Closed 2026-12-17:** TD-59 and TD-60 agreed with `ie_time`'s module doc. TD-53, 57, 62, 63 and 64 were agreed on 2026-12-12; TD-54, 55 and 58 on 2026-12-14; TD-61 and TD-65 on 2026-12-15. DEC-21a (parameter dates) and TD-51 agreed on 2026-12-18. |
 | TD-OPEN-18 | **`mes_capture`'s lock (2026-12-18):** `mes.bundle._mes_lock` is a plain `SELECT … FOR UPDATE` (`addons/mes_capture/models/mes_bundle.py:254-259`). Under repeatable read, two syncs carrying the first scan of the same coupon at once may both find no credit, and the second may hit the unique index on active credits (`mes_credit_active_uniq`): its event would be stored as an error instead of retried. Touching the bundle row instead turns the second into a serialization failure, which `mes_capture` step 2.1 re-raises for a retry. A test first; then the change, as a small `mes_capture` step. The same touch would close the remaining gap of TD-77's approval lock. |
-| TD-OPEN-16 | **Watch, shadow mode (2026-12-18):** family shares of credits without bundle minutes. On a mixed day, credits set by hand, moved or late have earned minutes but no bundle minutes, so their family gets earned minutes without a share of NAM, which raises its efficiency. Measured in shadow mode; no spec change. A possible rule, not adopted: such credits count their standard minutes as bundle time for the shares. **Repairs added 2026-12-21:** a worker who sews part of the day and repairs in another family has the same effect, and it is larger for a regular repairer. |
+| TD-OPEN-16 | **Watch, shadow mode (2026-12-18):** family shares of credits without bundle minutes. On a mixed day, credits set by hand, moved or late have earned minutes but no bundle minutes, so their family gets earned minutes without a share of NAM, which raises its efficiency. Measured in shadow mode; no spec change. A possible rule, not adopted: such credits count their standard minutes as bundle time for the shares. **Repairs added 2026-12-21:** a worker who sews part of the day and repairs in another family has the same effect, and it is larger for a regular repairer. **2026-12-22:** scanned repairs now have bundle minutes (TD-82); repairs set by hand remain in this watch. |
+| TD-OPEN-19 | **Watch, shadow mode (2026-12-22):** repair time against the SAM (spec OPEN-17). Repair credits' pace (earned ÷ bundle minutes) by operation, against production pace; a repair factor only if the data shows a consistent gap. |
 | TD-OPEN-17 | **Watch, simulation (2026-12-18):** bundle groups ending at the cap. Calendar breaks are lunch lines only (`odoo/addons/hr_contract/models/hr_employee.py:225-245`), so a day's last bundle without a finish runs overnight into the cap (spec TC-CAP-08a) and gives its family up to 3 × its standard minutes. The simulation measures the share of groups at the cap. |
 | TD-OPEN-15 | Proposed by a reviewer, not agreed: per run, the minutes the ramp gave away, Σ (θ − θ_day) × NAM over its ramp days, as the cost of the ramp. To be put to Peter in `ie_incentive`'s module doc. |
 | TD-OPEN-14 | **Closed 2026-12-14.** Cancelling an MO cancels its bundles and keeps their credits; the reference set includes bundles of MOs done within the last 7 days (§3.9, §3.11). Was: for `mes_capture` step 2: what cancelling an MO does to bundles that already hold credits (spec §4.1 "a cancelled bundle earns nothing" against refusing to cancel a credited bundle), and whether the reference set includes bundles of done MOs, whose late scans are valid. |
@@ -1275,3 +1276,4 @@ Data and configuration, not design:
 | 1.0 | 2026-12-21 (repairs) | New TD-79 (Peter): the rules of repairs before `ie_quality` step 2. §7.2 rewritten (who decides and when, the stamped date, partly passed, corrections, the figures), §7.1 (`to_repair_qty` instead of `state`, the inspection held by repairs), §7.3, TD-25 and TD-26 notes. §6.4: repair credits enter the shares of a day without bundle minutes and the day's line (`ie_time` step 5). TD-OPEN-16 extended to repairs. |
 | 1.0 | 2026-12-21 (outcomes) | After `ie_quality` step 2's UI check (Peter): new TD-80, every attributed defect ends repaired or closed with a usage decision; TD-79 amended, a repair's result may come before the inspection's approval and counts from it. §7.1, §7.2, §7.3. |
 | 1.0 | 2026-12-22 | New TD-81 (Peter, spec DEC-44): quality analysis is QC's; IE keeps the worker and family defect rate in skill; the bridge `qms_quality_report_mes` gives QMS's report the bundles' line; defects by operation as a pivot on the follow-up. §11 (8.4), §16. |
+| 1.0 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45, MES-26 (Peter). New TD-82: repairs scanned as repair credits (`kind`, the unique index on production credits only, the `repair` event and judging, the clearance hook, `ie.repair` as the allocation to defects, worker-days counting kinds); TD-79's recording amended. New TD-83: §8 rewritten (evaluations with snapshots, current family results, the approved grade written not computed, proposals at every close, decisions with reasons, inactivity); §9.2 leeway on families not proven. §1, §3.5–3.8, §6.3, §6.4, §7.2, §10–12, §15, §16; TD-OPEN-16 updated, new TD-OPEN-19. |

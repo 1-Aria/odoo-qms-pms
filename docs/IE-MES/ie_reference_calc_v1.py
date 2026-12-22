@@ -35,7 +35,7 @@ P1 = {
     "k_learn": 1.20, "leeway_cap": 2400.0,       # §10.1
     "eff_min": 0.80, "dr_max": 0.015,            # §9.4
     "min_volume": 600.0, "window_days": 60,      # §9.3
-    "fails_to_lose": 2, "lapse_days": 180,       # §9.4
+    "inactive_days": 180,                        # §9.7
     "grades": [("G4", 6, 2), ("G3", 4, 1), ("G2", 2, 0)],   # §9.5: (grade, families, of which Grade A)
     "ramp": {                                    # §8.3: r(d) per run day; r = 1 after the list
         "R0": [],
@@ -140,29 +140,29 @@ def efficiency(emn, nam_f):
     return emn / nam_f
 
 
-def proposed(eff, dr, volume, p=P):
-    """§9.4: an upgrade is proposed when evaluated (volume) and both criteria are met."""
-    return volume >= p["min_volume"] and eff >= p["eff_min"] and dr <= p["dr_max"]
+def family_result(eff, dr, volume, pieces, last, p=P):
+    """§9.3-9.4: 'proven' or 'below' when evaluated; otherwise the last result stands.
+
+    Evaluated: enough volume and credited production pieces (repairs alone do not count)."""
+    if volume < p["min_volume"] or pieces <= 0:
+        return last
+    return "proven" if eff >= p["eff_min"] and dr <= p["dr_max"] else "below"
 
 
-def evaluate_qualified(eff, dr, volume, below_count, p=P):
-    """§9.4 downgrades. Returns (qualified, warning, below_count)."""
-    if volume < p["min_volume"]:
-        return True, False, below_count
-    if eff >= p["eff_min"] and dr <= p["dr_max"]:
-        return True, False, 0
-    below_count += 1
-    if below_count >= p["fails_to_lose"]:
-        return False, False, 0
-    return True, True, below_count
+def grade_proposal(profile_grade, approved_grade):
+    """§9.6: proposed at every close while the profile's grade differs from the approved one."""
+    if profile_grade == approved_grade:
+        return None
+    return "upgrade" if profile_grade > approved_grade else "downgrade"
 
 
-def lapsed(days_without_volume, p=P):
-    return days_without_volume >= p["lapse_days"]
+def inactive(days_without_credits, p=P):
+    """§9.7: no credits at all for the inactivity days."""
+    return days_without_credits >= p["inactive_days"]
 
 
 def grade(families, p=P):
-    """§9.5. families: list of (qualified, grade, skill_evaluated)."""
+    """§9.5, the profile's grade. families: list of (proven, grade, skill_evaluated)."""
     q = [g for ok, g, se in families if ok and se]
     n, a = len(q), sum(1 for g in q if g == "A")
     for name, nmin, amin in p["grades"]:
@@ -172,7 +172,7 @@ def grade(families, p=P):
 
 
 def leeway(em_this, em_before, p=P):
-    """§10.1, for one family not yet qualified."""
+    """§10.1, for one family not yet proven by the period's first day."""
     return (p["k_learn"] - 1) * min(em_this, max(0.0, p["leeway_cap"] - em_before))
 
 
@@ -426,9 +426,8 @@ def _():
     eff_hem = efficiency(6300, hem)
     eff_slv = efficiency(2660 - 56, slv)
     dr_slv = 40 / 1900
-    assert not proposed(eff_slv, dr_slv, 2660)
-    q, w, _b = evaluate_qualified(eff_hem, 0.0, 6300, 0)
-    assert q and not w
+    assert family_result(eff_slv, dr_slv, 2660, 1900, "not yet") == "below"
+    assert family_result(eff_hem, 0.0, 6300, 7000, "proven") == "proven"
     return {"share hem": hem / N * 100, "share slv": slv / N * 100, "NAM hem": hem, "NAM slv": slv,
             "Eff hem": eff_hem * 100, "Eff slv": eff_slv * 100, "DR slv": dr_slv * 100,
             "weighted": (6300 + 2604) / N * 100}
@@ -473,37 +472,45 @@ def _():
 
 @case("TC-SK-07")
 def _():
-    q, w, b = evaluate_qualified(0.40, 0.0, 500, 0)
-    assert q and not w and b == 0
-    assert not proposed(0.90, 0.0, 500)
+    for last in ("proven", "below", "not yet"):
+        assert family_result(0.40, 0.0, 500, 400, last) == last
+        assert family_result(0.90, 0.0, 500, 400, last) == last
+    assert family_result(0.95, 0.0, 900, 0, "not yet") == "not yet"   # repairs only
     return {"volume": 500}
 
 
 @case("TC-SK-08")
 def _():
-    assert proposed(0.83, 0.010, 1200)
+    assert family_result(0.83, 0.010, 1200, 860, "not yet") == "proven"
+    profile = grade([(True, "C", True), (True, "B", True)])            # Hemming, Sleeve setting
+    assert profile == "G2" and grade_proposal(profile, "G1") == "upgrade"
+    assert grade_proposal(profile, "G1") == "upgrade"                  # again at the next close
+    assert grade_proposal(profile, "G2") is None
     return {}
 
 
 @case("TC-SK-09")
 def _():
-    q1, w1, b1 = evaluate_qualified(0.75, 0.010, 2000, 0)
-    q2, w2, b2 = evaluate_qualified(0.76, 0.010, 2000, b1)
-    assert (q1, w1) == (True, True) and (q2, w2) == (False, False)
+    hem = family_result(0.75, 0.010, 2000, 2200, "proven")
+    assert hem == "below"
+    profile = grade([(True, "C", True), (hem == "proven", "C", True)])  # Seam join, Hemming
+    assert profile == "G1" and grade_proposal(profile, "G2") == "downgrade"
+    hem = family_result(0.82, 0.010, 2000, 2200, hem)
+    assert grade_proposal(grade([(True, "C", True), (hem == "proven", "C", True)]), "G2") is None
     return {}
 
 
 @case("TC-SK-10")
 def _():
-    assert not lapsed(179) and lapsed(180)
+    assert family_result(0.0, 0.0, 0, 0, "proven") == "proven"           # a year without collar work
+    assert not inactive(179) and inactive(180)
     return {}
 
 
 @case("TC-SK-11")
 def _():
-    assert not proposed(0.96, 0.020, 3000)
-    q, w, _b = evaluate_qualified(0.96, 0.020, 3000, 0)
-    assert q and w
+    assert family_result(0.96, 0.020, 3000, 2500, "not yet") == "below"
+    assert family_result(0.96, 0.020, 3000, 2500, "proven") == "below"
     return {}
 
 
