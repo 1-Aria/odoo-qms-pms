@@ -15,6 +15,7 @@
                 <field name="date_start"/>
                 <field name="date_finish" optional="show"/>
                 <field name="source"/>
+                <field name="kind" optional="show"/>
                 <field name="fixed" optional="hide"/>
                 <field name="set_by_id" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
@@ -53,6 +54,7 @@
                             <field name="date_start"/>
                             <field name="date_finish"/>
                             <field name="source"/>
+                            <field name="kind"/>
                             <field name="start_scan_id"/>
                             <field name="finish_scan_id"/>
                             <field name="fixed"/>
@@ -78,6 +80,7 @@
                 <field name="product_tmpl_id"/>
                 <field name="line_id"/>
                 <filter name="by_hand" string="By Hand" domain="[('source', '=', 'manual')]"/>
+                <filter name="repairs" string="Repairs" domain="[('kind', '=', 'repair')]"/>
                 <filter name="fixed" string="Set by Supervisor" domain="[('fixed', '=', True)]"/>
                 <filter name="removed" string="Removed" domain="[('removed', '=', True), ('active', '=', False)]"/>
                 <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>

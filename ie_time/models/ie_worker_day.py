@@ -18,13 +18,14 @@ DAY_FLOATS = (
     "os_minutes",
     "nam",
     "em_production",
+    "em_repair",
     "em_gross",
     "em_net",
     "qty",
     "bundle_minutes",
     "idle_minutes",
 )
-FAMILY_FLOATS = ("em_gross", "qty", "bundle_minutes", "nam_share")
+FAMILY_FLOATS = ("em_gross", "em_repair", "qty", "bundle_minutes", "nam_share")
 
 
 # The ratios (D11): field -> (numerator, denominator), as a percentage. Grouped, each is a ratio of sums.
@@ -71,6 +72,12 @@ class IeWorkerDay(models.Model):
     )
     nam = fields.Float(string="NAM", digits=(16, 4), readonly=True, help="Net available minutes.")
     em_production = fields.Float(string="Production EM", digits=(16, 4), readonly=True)
+    em_repair = fields.Float(
+        string="Repair EM",
+        digits=(16, 4),
+        readonly=True,
+        help="Minutes earned by repair credits, on the day quality control passed them. Included in the gross.",
+    )
     em_gross = fields.Float(string="Earned (Gross)", digits=(16, 4), readonly=True)
     em_net = fields.Float(
         string="Earned (Net)",
@@ -311,16 +318,23 @@ class IeWorkerDay(models.Model):
             ]
         )
         em_by_day = defaultdict(float)
+        repair_by_day = defaultdict(float)
         qty_by_day = defaultdict(float)
         line_em = defaultdict(lambda: defaultdict(float))
         fam = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0, 0.0]))  # date -> family -> em, qty, bm
+        fam_repair = defaultdict(lambda: defaultdict(float))
         for credit in earned:
-            em_by_day[credit.ie_date] += credit.ie_em_gross
-            qty_by_day[credit.ie_date] += credit.qty
+            # D14: production and repair credits both earn; only production pieces are credited pieces.
+            if credit.kind == "repair":
+                repair_by_day[credit.ie_date] += credit.ie_em_gross
+                fam_repair[credit.ie_date][credit.ie_family_id] += credit.ie_em_gross
+            else:
+                em_by_day[credit.ie_date] += credit.ie_em_gross
+                qty_by_day[credit.ie_date] += credit.qty
+                fam[credit.ie_date][credit.ie_family_id][1] += credit.qty
             if credit.line_id:
                 line_em[credit.ie_date][credit.line_id] += credit.ie_em_gross
             fam[credit.ie_date][credit.ie_family_id][0] += credit.ie_em_gross
-            fam[credit.ie_date][credit.ie_family_id][1] += credit.qty
         bm_by_day = defaultdict(float)
         for credit in timed:
             bm_by_day[credit.credit_date] += credit.ie_bundle_minutes
@@ -351,7 +365,7 @@ class IeWorkerDay(models.Model):
             return day_lines[nearest]
 
         through = period.attendance_through
-        dates = set(os_by_day) | set(em_by_day) | set(bm_by_day) | set(extras)
+        dates = set(os_by_day) | set(em_by_day) | set(repair_by_day) | set(bm_by_day) | set(extras)
         dates |= {
             date
             for date, figures in attendance.items()
@@ -373,7 +387,8 @@ class IeWorkerDay(models.Model):
             os_minutes = sum(codes.values())
             nam = max(0.0, paid - os_minutes)
             em_production = em_by_day.get(date, 0.0)
-            em_gross = em_production + further_by_day.get(date, 0.0)
+            em_repair = repair_by_day.get(date, 0.0)
+            em_gross = em_production + em_repair + further_by_day.get(date, 0.0)
             bundle = bm_by_day.get(date, 0.0)
             families = fam.get(date, {})
             total_bm = sum(values[2] for values in families.values())
@@ -390,6 +405,7 @@ class IeWorkerDay(models.Model):
                     share = 0.0
                 family_values[family.id] = {
                     "em_gross": fam_em,
+                    "em_repair": fam_repair.get(date, {}).get(family, 0.0),
                     "qty": fam_qty,
                     "bundle_minutes": fam_bm,
                     "nam_share": share,
@@ -409,6 +425,7 @@ class IeWorkerDay(models.Model):
                 "os_over_paid": float_compare(os_minutes, paid, precision_digits=4) > 0,
                 "nam": nam,
                 "em_production": em_production,
+                "em_repair": em_repair,
                 "em_gross": em_gross,
                 "em_net": em_gross,
                 "qty": qty_by_day.get(date, 0.0),
@@ -517,6 +534,7 @@ class IeWorkerDayFamily(models.Model):
     )
     family_id = fields.Many2one(comodel_name="ie.family", string="Family", readonly=True)
     em_gross = fields.Float(string="Earned (Gross)", digits=(16, 4), readonly=True)
+    em_repair = fields.Float(string="Repair EM", digits=(16, 4), readonly=True)
     qty = fields.Float(string="Pieces", digits=(16, 4), readonly=True)
     bundle_minutes = fields.Float(digits=(16, 4), readonly=True)
     nam_share = fields.Float(

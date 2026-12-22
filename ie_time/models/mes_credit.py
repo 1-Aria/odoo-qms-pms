@@ -68,13 +68,30 @@ class MesCredit(models.Model):
         """Bundle minutes of the worker's credits booked in the periods being rebuilt (D6, TD-59)."""
         Credit = self.sudo()
         periods = periods.sudo()
+        # Repair credits count their time on the day they were scanned, whatever their booking (D14).
         booked = Credit.search(
             [("employee_id", "=", employee.id), ("ie_period_id", "in", periods.ids)]
         )
+        for period in periods:
+            booked |= Credit.search(
+                [
+                    ("employee_id", "=", employee.id),
+                    ("kind", "=", "repair"),
+                    ("credit_date", ">=", period.date_from),
+                    ("credit_date", "<=", period.date_to),
+                ]
+            )
+
+        def period_of(credit):
+            return credit.ie_period_id or periods.filtered(
+                lambda period: period.date_from <= credit.credit_date <= period.date_to
+            )[:1]
+
         timeline = booked.filtered(
             lambda credit: credit.source == "scan"
             and credit.start_scan_id.employee_id == employee
-            and credit.ie_date == credit.credit_date
+            and (credit.ie_date == credit.credit_date or credit.kind == "repair")
+            and period_of(credit)
         ).sorted(lambda credit: (credit.date_start, credit.id))
         params = {}
 
@@ -93,7 +110,7 @@ class MesCredit(models.Model):
             if groups:
                 group = groups[-1]
                 previous = group[-1]
-                gap = datetime.timedelta(minutes=param("ie.combined_gap_min", group[0].ie_period_id))
+                gap = datetime.timedelta(minutes=param("ie.combined_gap_min", period_of(group[0])))
                 if (
                     credit.bundle_id == previous.bundle_id
                     and credit.date_start - previous.date_start <= gap
@@ -143,11 +160,12 @@ class MesCredit(models.Model):
                 max(0.0, (min(stop, b_stop) - max(start, b_start)).total_seconds() / 60)
                 for b_start, b_stop in lunches
             )
-            earned = sum(group_credit.ie_em_gross for group_credit in group)
-            cap = param("ie.bundle_cap", group[0].ie_period_id) * earned
+            # Standard minutes, pieces × SAM: a repair credit has them before QC's result (D14).
+            earned = sum(group_credit.qty * group_credit.ie_sam for group_credit in group)
+            cap = param("ie.bundle_cap", period_of(group[0])) * earned
             minutes = max(0.0, min(elapsed - breaks, cap))
             for credit in group:
-                share = minutes * credit.ie_em_gross / earned if earned else 0.0
+                share = minutes * credit.qty * credit.ie_sam / earned if earned else 0.0
                 values[credit] = (share, key, False)
 
         for credit in booked:

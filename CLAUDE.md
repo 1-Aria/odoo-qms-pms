@@ -263,9 +263,10 @@ decides the implementation, business and technical, with Peter's confirmation.
   without credits; a family is evaluated only with credited production pieces; no grades by hand at the start. **Repairs
   scanned** (spec DEC-45, MES-26, TD-82): the *Repair* key or `MES-REPAIR` card, then the coupon; a repair credit for
   the pieces cleared for repair, timed like any bundle, counting once QC passes it; `ie.repair` becomes its allocation to
-  defects. Watch items OPEN-17 / TD-OPEN-19 (repair time against the SAM). Next: the repair rework (`mes_capture`,
-  `mes_terminal`, `ie_quality`, `ie_time` by kind, `ie_base`'s inactivity parameter), each step doc first; then
-  `ie_skill`'s module doc.
+  defects. Watch items OPEN-17 / TD-OPEN-19 (repair time against the SAM). **Repair rework done** 2026-12-22:
+  `mes_capture` step 2.2, `ie_base` 3.3, `ie_time` 6 (bundle time on standard minutes, pieces × SAM), `ie_quality` 4
+  (migration deleted the test repairs); 246 post-tests with `mes_capture`, 154 with `qms_quality_control`. Next:
+  `mes_terminal`'s *Repair* key and `MES-REPAIR` card (its step doc first), then `ie_skill`'s module doc.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

@@ -98,10 +98,11 @@ class MesBundle(models.Model):
             bundle.review_count = counts.get(bundle.id, 0)
 
     def _mes_credits(self, active_only=True):
+        """The bundles' production credits: repair credits never make an operation credited."""
         Credit = self.env["mes.credit"].sudo()
         if not active_only:
             Credit = Credit.with_context(active_test=False)
-        return Credit.search([("bundle_id", "in", self.ids)])
+        return Credit.search([("bundle_id", "in", self.ids), ("kind", "=", "production")])
 
     def _mes_credited_operations(self):
         return self._mes_credits().operation_id

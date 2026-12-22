@@ -11,9 +11,9 @@
                 <field name="review_id" invisible="1"/>
                 <group>
                     <field name="action" readonly="1" force_save="1"/>
-                    <field name="bundle_id" invisible="action != 'assign'" required="action == 'assign'"/>
-                    <field name="operation_id" invisible="action != 'assign'" required="action == 'assign'"/>
-                    <field name="credit_id" invisible="action == 'assign'" readonly="1" force_save="1"/>
+                    <field name="bundle_id" invisible="action not in ('assign', 'repair')" required="action in ('assign', 'repair')"/>
+                    <field name="operation_id" invisible="action not in ('assign', 'repair')" required="action in ('assign', 'repair')"/>
+                    <field name="credit_id" invisible="action in ('assign', 'repair')" readonly="1" force_save="1"/>
                     <field name="employee_id" invisible="action == 'remove'" required="action != 'remove'"/>
                     <field name="reason"/>
                 </group>

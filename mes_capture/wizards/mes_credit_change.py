@@ -9,7 +9,12 @@ class MesCreditChange(models.TransientModel):
     _description = "Change Credit"
 
     action = fields.Selection(
-        selection=[("assign", "Credit by Hand"), ("move", "Move"), ("remove", "Remove")],
+        selection=[
+            ("assign", "Credit by Hand"),
+            ("repair", "Credit a Repair"),
+            ("move", "Move"),
+            ("remove", "Remove"),
+        ],
         required=True,
     )
     bundle_id = fields.Many2one(comodel_name="mes.bundle")
@@ -31,13 +36,16 @@ class MesCreditChange(models.TransientModel):
     reason = fields.Char(required=True)
     review_id = fields.Many2one(comodel_name="mes.review", string="Review Item")
 
-    @api.depends("bundle_id")
+    @api.depends("bundle_id", "action")
     def _compute_allowed_operation_ids(self):
         for wizard in self:
             bundle = wizard.bundle_id.sudo()
-            wizard.allowed_operation_ids = (
-                bundle._mes_operations() - bundle._mes_credited_operations() if bundle else False
-            )
+            if not bundle:
+                wizard.allowed_operation_ids = False
+            elif wizard.action == "repair":
+                wizard.allowed_operation_ids = bundle._mes_operations()
+            else:
+                wizard.allowed_operation_ids = bundle._mes_operations() - bundle._mes_credited_operations()
 
     @api.depends("bundle_id", "credit_id")
     def _compute_company_id(self):
@@ -76,6 +84,15 @@ class MesCreditChange(models.TransientModel):
             )
             old_name = "—"
             new_name = self.employee_id.name
+        elif self.action == "repair":
+            bundle = self.bundle_id.sudo()
+            if not (bundle and self.operation_id and self.employee_id):
+                raise UserError(_("Choose the bundle, the operation and the worker."))
+            if self.operation_id not in bundle._mes_operations():
+                raise UserError(_("This operation is not one of the bundle's."))
+            credit = Credit._mes_set_repair(bundle, self.operation_id, self.employee_id, self.reason)
+            old_name = "—"
+            new_name = self.employee_id.name
         else:
             credit = self.credit_id.sudo()
             if not credit.active:
@@ -83,6 +100,8 @@ class MesCreditChange(models.TransientModel):
             refusal = credit._mes_change_refusal()
             if refusal:
                 raise UserError(refusal)
+            if credit.kind == "repair" and credit._mes_repair_decided():
+                raise UserError(_("This repair has a result: return it to pending first."))
             old_name = credit.employee_id.name
             if self.action == "move":
                 if not self.employee_id:

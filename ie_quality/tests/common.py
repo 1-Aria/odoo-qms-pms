@@ -1,5 +1,6 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import datetime
 from contextlib import contextmanager
 
 from odoo.exceptions import UserError
@@ -147,18 +148,45 @@ class IeQualityCommon(IeTimeCommon):
         self._conclude(inspection, day)
         return attribution
 
-    def _repair(self, attribution, worker, qty, user=None):
-        """A repair recorded by a line leader (by default), returned in the test's environment."""
-        repair = self._as(user or self.ie_leader)["ie.repair"].create(
-            {"attribution_id": attribution.id, "employee_id": worker.id, "qty": qty}
+    def _repair_scan(self, attribution, worker, day=None, minutes=9):
+        """The worker scans a repair of the defect's coupon (MES-26), then finishes it; the start scan."""
+        self._repair_clock = getattr(self, "_repair_clock", 0) + 15
+        day = day or attribution.ie_date or D(2026, 11, 5)
+        start = self._local(day, 10) + datetime.timedelta(minutes=self._repair_clock)
+        bundle, operation = attribution.bundle_id, attribution.operation_id
+        event = self._event(worker, operation, start, bundle=bundle, type="repair")
+        finish = self._event(worker, operation, start + datetime.timedelta(minutes=minutes), bundle=bundle)
+        self._send(self.terminal_1, event, finish)
+        return self._scan(event)
+
+    def _repair(self, attribution, worker, day=None, minutes=9):
+        """A scanned repair: the new repair credit's line on the defect."""
+        scan = self._repair_scan(attribution, worker, day, minutes)
+        self.assertEqual(scan.result, "repair_start", scan.message)
+        return scan.credit_id.ie_repair_ids.filtered(lambda line: line.attribution_id == attribution)
+
+    def _repair_by_hand(self, attribution, worker, user=None, and_pass=False):
+        """Record Repair, by a QC user: the new credit's lines."""
+        wizard = self._as(user or self.qc_user)["ie.repair.record"].create(
+            {"attribution_id": attribution.id, "employee_id": worker.id}
         )
-        return repair.with_env(self.env)
+        before = attribution.repair_ids
+        getattr(wizard, "action_record_pass" if and_pass else "action_record")()
+        return attribution.repair_ids - before
+
+    def _partly(self, repair, passed):
+        """Partly Passed, by the QC user: the failed rest."""
+        before = repair.attribution_id.repair_ids
+        self._as(self.qc_user)["ie.repair.partial"].create(
+            {"repair_id": repair.id, "qty_passed": passed}
+        ).action_confirm()
+        return repair.attribution_id.repair_ids - before
 
     def _decide(self, repair, result, day=None):
         """The QC user's "pass" or "fail"; set on ``day``."""
         getattr(self._qc(repair), f"action_ie_{result}")()
         if day:
-            repair._ie_action_write({"decided_at": self._utc(self._local(day, 15))})
+            repair._ie_system().write({"decided_at": self._utc(self._local(day, 15))})
             repair._ie_book()
 
     def _found(self, worker=None, qty=3, day=D(2026, 11, 5), line=None):

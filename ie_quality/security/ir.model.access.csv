@@ -6,10 +6,12 @@ access_mrp_routing_workcenter_qc,mrp.routing.workcenter qc user,mrp.model_mrp_ro
 access_mrp_workcenter_qc,mrp.workcenter qc user,mrp.model_mrp_workcenter,quality_control_oca.group_quality_control_user,1,0,0,0
 access_qc_inspection_ie_user,qc.inspection ie user,quality_control_oca.model_qc_inspection,ie_base.group_ie_user,1,0,0,0
 access_qc_inspection_line_ie_user,qc.inspection.line ie user,quality_control_oca.model_qc_inspection_line,ie_base.group_ie_user,1,0,0,0
-access_ie_repair_qc,ie.repair qc user,model_ie_repair,quality_control_oca.group_quality_control_user,1,1,1,1
-access_ie_repair_leader,ie.repair leader,model_ie_repair,ie_base.group_ie_line_leader,1,1,1,1
+access_ie_repair_qc,ie.repair qc user,model_ie_repair,quality_control_oca.group_quality_control_user,1,1,0,0
+access_ie_repair_leader,ie.repair leader,model_ie_repair,ie_base.group_ie_line_leader,1,0,0,0
 access_ie_repair_ie_user,ie.repair ie user,model_ie_repair,ie_base.group_ie_user,1,0,0,0
 access_ie_repair_partial_qc,ie.repair.partial qc user,model_ie_repair_partial,quality_control_oca.group_quality_control_user,1,1,1,1
 access_qms_disposition_qc,qms.disposition qc user,qms_nonconformity.model_qms_disposition,quality_control_oca.group_quality_control_user,1,0,0,0
 access_qms_disposition_ie_user,qms.disposition ie user,qms_nonconformity.model_qms_disposition,ie_base.group_ie_user,1,0,0,0
 access_ie_defect_close_qc,ie.defect.close qc user,model_ie_defect_close,quality_control_oca.group_quality_control_user,1,1,1,1
+access_ie_repair_record_qc,ie.repair.record qc user,model_ie_repair_record,quality_control_oca.group_quality_control_user,1,1,1,1
+access_mes_credit_qc,mes.credit qc user,mes_capture.model_mes_credit,quality_control_oca.group_quality_control_user,1,0,0,0

@@ -326,11 +326,10 @@ class IeDefectAttribution(models.Model):
         return {
             "type": "ir.actions.act_window",
             "name": self.env._("Record Repair"),
-            "res_model": "ie.repair",
+            "res_model": "ie.repair.record",
             "view_mode": "form",
-            "views": [(self.env.ref("ie_quality.ie_repair_view_form_record").id, "form")],
             "target": "new",
-            "context": {"default_attribution_id": self.id, "default_qty": self.open_qty},
+            "context": {"default_attribution_id": self.id},
         }
 
     # ------------------------------------------------------------------
@@ -484,7 +483,7 @@ class IeDefectAttribution(models.Model):
             (credit.bundle_id.id, credit.operation_id.id): credit
             for credit in self.env["mes.credit"]
             .sudo()
-            .search([("bundle_id", "in", attributions.bundle_id.ids)])
+            .search([("bundle_id", "in", attributions.bundle_id.ids), ("kind", "=", "production")])
         }
         factors = {}
         for attribution in attributions:

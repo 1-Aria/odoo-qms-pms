@@ -42,7 +42,7 @@ class TestOutcomes(IeQualityCommon):
         inspection = self._inspect(bundle.production_id, {self.question_seam: 3})
         attribution = self._attribute(inspection, bundle, self.op_side, 3)
         self._qc(inspection).action_confirm()
-        repair = self._repair(attribution, b, 3, user=self.qc_user)
+        repair = self._repair(attribution, b)
         self._decide(repair, "pass", D5)
         self.assertEqual(repair.result, "pass")
         self.assertFalse(repair.ie_date or repair.ie_period_id)
@@ -56,30 +56,33 @@ class TestOutcomes(IeQualityCommon):
         self.assertAlmostEqual(self._day(a, D6).dd, 3.6)
         self.assertAlmostEqual(self._day(b, D6).em_repair, 3.6)
         # after the approval, a result counts on its own day
-        later = self._repair(self._found(), b, 3)
+        later = self._repair(self._found(), b)
         self._decide(later, "pass", D6)
         self.assertEqual((later.attribution_id.ie_date, later.ie_date), (D5, D6))
 
     def test_status(self):
         attribution = self._found()
         self.assertEqual(attribution.status, "open")
-        repair = self._repair(attribution, self.worker_b, 3)
+        repair = self._repair(attribution, self.worker_b)
         self.assertEqual(attribution.status, "repair")
         self._decide(repair, "fail", D6)
         self.assertEqual(attribution.status, "open")
-        first = self._repair(attribution, self.worker_b, 2)
-        self.assertEqual(attribution.status, "open")
-        second = self._repair(attribution, self.worker_x, 1)
-        self._decide(first, "pass", D6)
+        again = self._repair(attribution, self.worker_b)
         self.assertEqual(attribution.status, "repair")
-        self._decide(second, "pass", D6)
+        rest = self._partly(again, 2)
+        self.assertEqual((again.result, rest.result), ("pass", "fail"))
+        self.assertEqual(attribution.status, "open")
+        last = self._repair(attribution, self.worker_x)
+        self.assertAlmostEqual(last.qty, 1)
+        self.assertEqual(attribution.status, "repair")
+        self._decide(last, "pass", D6)
         self.assertEqual(attribution.status, "repaired")
 
     def test_close_without_repair(self):
         a = self.worker_a
         attribution = self._found()
-        repair = self._repair(attribution, self.worker_b, 2)
-        self._decide(repair, "pass", D6)
+        repair = self._repair(attribution, self.worker_b)
+        self._partly(repair, 2)
         self._close_defects(attribution)
         self.assertEqual(attribution.status, "closed")
         self.assertEqual(attribution.disposition_id.code, "scrap")
@@ -101,8 +104,8 @@ class TestOutcomes(IeQualityCommon):
 
     def test_close_refused(self):
         pending, repaired, fine = self._found(), self._found(), self._found()
-        self._repair(pending, self.worker_b, 1)
-        self._decide(self._repair(repaired, self.worker_b, 3), "pass", D6)
+        self._repair(pending, self.worker_b)
+        self._decide(self._repair(repaired, self.worker_x), "pass", D6)
         with self.assertRefused("pending repairs first"):
             self._close_defects(pending)
         with self.assertRefused("no open pieces"):
@@ -122,11 +125,10 @@ class TestOutcomes(IeQualityCommon):
 
     def test_closed_defect(self):
         attribution = self._found()
-        failed = self._repair(attribution, self.worker_b, 1)
+        failed = self._repair(attribution, self.worker_b)
         self._decide(failed, "fail", D6)
         self._close_defects(attribution, "downgrade")
-        with self.assertRefused("closed: reopen it first"):
-            self._repair(attribution, self.worker_x, 1)
+        self.assertEqual(self._repair_scan(attribution, self.worker_x).result, "review")
         with self.assertRefused("closed: reopen it first"):
             self._qc(failed).action_ie_reset()
         self.assertEqual(failed.result, "fail")

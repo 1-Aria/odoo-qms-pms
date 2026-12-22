@@ -21,6 +21,7 @@ Design: `docs/IE-MES/IE_Technical_Design_v1.0.md` §6 (TD-59, TD-60, TD-31, TD-7
 | 2 | Bundle minutes on credits (TD-59). Worker-days with paid minutes from attendance (TD-60), grants, NAM, earned minutes, pieces, bundle and idle minutes, the minutes by code and the family lines; the line of the day; scope. The full rebuild of open periods on a timer (TD-76), one worker at a time, up to yesterday; *Recompute Period*, the trigger on the completeness date, the close step. Tests | done | 2026-12-18: 23 tests; the reviewer's two points adopted (D6, D8). First run: 172 post-tests, 3 failures, all in the tests (an instance code cap from the UI check, a 4-decimal field compared to 7 places, Odoo recomputing validated overtime awaiting approval when another attendance is created); fixed. Second run: `exit=0`, 172 post-tests (`mes_capture` 77, `ie_base` 55, `ie_time` 40), no failures. UI checked by Peter: *Recompute Period* on December, worker-days and their lines, bundle minutes on credits, IE user read-only |
 | 3 | Metrics: `em_net` on worker-days; ratio fields on worker-days and credits, grouped as ratios of sums, M6 over credits with bundle minutes; each grant's worker-day and line (D12); the code lines' stored worker, date and line; the time screens under *Reporting* (lost time, idle time, grant audit by code, requester or approver and line, pace). Tests (7) | done | 2026-12-18, `-u mes_capture` with tests: `exit=0`, 179 post-tests (`mes_capture` 77, `ie_base` 55, `ie_time` 47), no failures. UI checked by Peter: ratios grouped by line as ratios of sums, the four *Reporting* screens, read-only for an IE user |
 | 4 | Extension points for `ie_quality` in the worker-day rebuild, with no change of behaviour: `_ie_prepare`, `_ie_in_scope`, `_ie_day_extras`, `_ie_finish_day`, `_ie_day_float_fields`, `_ie_family_float_fields` (`docs/modules/ie_quality.md` D1). `18.0.4.0.0`. The 47 tests pass unchanged | done | 2026-12-21, `exit=0`, 179 post-tests (`mes_capture` 77, `ie_base` 55, `ie_time` 47) |
+| 6 | **Credits by kind** (TD-82): worker-days split production and repair credits; repair credits in the bundle-time sequence by their credit date (D14). `em_repair` moves here from `ie_quality`. `18.0.6.0.0`. Tests (3) | done | 2026-12-22. First `-u mes_capture` with tests: 246 post-tests, 3 failures, all in `ie_quality`'s repair-credit refresh (fixed: it skips credits without lines, and the rebuild also refreshes the repair credits of its periods' defects). Then `-u ie_time`: `exit=0`, 101 post-tests; `-u qms_quality_control`: `exit=0`, 154 post-tests. The migration deleted the four test repairs |
 | 5 | Further earned minutes in the rebuild, for `ie_quality`'s repair credits (D13): they enter the day's and the family's `em_gross`, the shares of a day without bundle minutes, and the day's line. No change without them: the 47 tests pass unchanged. `18.0.5.0.0`. Tests (3) | done | 2026-12-21, `-u mes_capture` with tests: `exit=0`, 200 post-tests (`mes_capture` 77, `ie_base` 55, `ie_time` 50, `ie_quality` 18), no failures |
 
 ## Technical design decisions this module settles
@@ -109,7 +110,7 @@ ie_time/
 |---|---|
 | `name` | `IE Time` |
 | `summary` | `Industrial engineering time: off-standard grants, bundle minutes, worker-days and metrics` |
-| `version` | `18.0.1.0.0`; step 1.1 `18.0.1.1.0`; step 2 `18.0.2.0.0`; step 3 `18.0.3.0.0`; step 4 `18.0.4.0.0`; step 5 `18.0.5.0.0` |
+| `version` | `18.0.1.0.0`; step 1.1 `18.0.1.1.0`; step 2 `18.0.2.0.0`; step 3 `18.0.3.0.0`; step 4 `18.0.4.0.0`; step 5 `18.0.5.0.0`; step 6 `18.0.6.0.0` |
 | `author`, `website`, `license`, `category` | as `ie_base` |
 | `depends` | `ie_base`, `hr_attendance_day` |
 | `data` | `security/ie_time_groups.xml` (step 1.1: before the access file, which names the group), `security/ir.model.access.csv`, `security/ie_time_security.xml`, `data/ie_offstandard_code_data.xml`, `wizards/ie_offstandard_grant_views.xml`, `wizards/ie_offstandard_refuse_views.xml` (step 1.1), `views/ie_offstandard_views.xml`, `views/ie_period_views.xml`, `views/ie_time_menus.xml`. Step 2 adds `data/ie_time_cron.xml` after the code data, `views/ie_worker_day_views.xml` and `views/mes_credit_views.xml` before the menus; step 3 adds `views/ie_report_views.xml` before the menus |
@@ -275,6 +276,20 @@ SQL constraint `employee_date_unique`: `UNIQUE (employee_id, date)`.
 | `earned` | `{(family id, line id): minutes}`: earned minutes besides the credits'; both ids set |
 
 **`_ie_rebuild_period`** reads the extras before the shares and the day's line, and adds `earned` to the day's, the family's and the line's earned minutes. A family or a date named only in `earned` gets its line or its day.
+
+## Step 6: credits by kind (TD-82)
+
+| # | Decision |
+|---|---|
+| D14 | **Worker-days by kind.** In `_ie_rebuild_period`, over the earned credits (`ie_date` in the range, a method):<br>• `em_production` and `qty`, the day's and the family's, count `kind = production` only;<br>• `em_repair` counts `kind = repair`;<br>• `em_gross` = both, so a repair credit enters the family's earned minutes, the shares of a day without bundle minutes and the day's line like any credit.<br>**Bundle time:** a repair credit with `source = scan` is in the worker's sequence (D6) like a production credit, by its `credit_date`, when that date lies in a period being rebuilt, whatever its booking date: a repair counts on the day QC passes it, but its time is spent on the day it was scanned.<br>**Standard minutes** (as built): a bundle group's cap and its split between credits use each credit's `qty × ie_sam`, not `ie_em_gross`. They are equal for production credits; a repair credit has its SAM from creation but earns only once passed, and a failed one never, so its time would otherwise vanish.<br>**`em_repair`** (`ie.worker.day` and `ie.worker.day.family`, *Repair EM*, `digits=(16, 4)`, read-only) moves here from `ie_quality`, in the float fields of both. Step 5's `earned` extras stay as an extension point. |
+
+**Tests** (`tests/test_worker_days.py`), with repair credits made directly (`kind = repair`, a start and a finish scan time, `ie_em_gross` and `ie_date` set):
+
+| Test | Asserts |
+|---|---|
+| `test_repair_credit_figures` | a production credit of 20 side seams (24.0) and a repair credit of 2 sleeve hems (1.8): `em_production` 24.0, `em_repair` 1.8, `em_gross` 25.8, `qty` 20; the hemming line's `em_gross` 1.8 and `qty` 0 |
+| `test_repair_bundle_minutes` | a repair credit scanned 10:00–10:09 between two production bundles: 9 bundle minutes on it, in its family, and it ends the earlier bundle's group at 10:00 |
+| `test_repair_booked_later` | a repair credit scanned on 5 November and booked on 6 November: its bundle minutes on the 5th, its earned minutes on the 6th |
 
 ## Views and menus
 

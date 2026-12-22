@@ -39,7 +39,7 @@
                                    column_invisible="parent.state not in ('waiting', 'success', 'failed')"/>
                             <button name="action_ie_record_repair" type="object" string="Record Repair"
                                     class="btn-secondary" invisible="status != 'open' or not operation_id"
-                                    column_invisible="parent.state not in ('waiting', 'success', 'failed')" groups="quality_control_oca.group_quality_control_user,ie_base.group_ie_line_leader"/>
+                                    column_invisible="parent.state not in ('waiting', 'success', 'failed')" groups="quality_control_oca.group_quality_control_user"/>
                             <button name="action_ie_close" type="object" string="Close Without Repair"
                                     class="btn-secondary" invisible="status != 'open'"
                                     column_invisible="parent.state not in ('waiting', 'success', 'failed')" groups="quality_control_oca.group_quality_control_user"/>

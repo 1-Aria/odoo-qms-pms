@@ -122,7 +122,7 @@
                 <field name="failures" optional="hide"/>
                 <button name="action_ie_record_repair" type="object" string="Record Repair"
                         class="btn-secondary" invisible="status != 'open' or not operation_id"
-                        groups="ie_base.group_ie_line_leader,quality_control_oca.group_quality_control_user"/>
+                        groups="quality_control_oca.group_quality_control_user"/>
                 <button name="action_ie_close" type="object" string="Close Without Repair"
                         class="btn-secondary" invisible="status != 'open'" groups="quality_control_oca.group_quality_control_user"/>
                 <button name="action_ie_reopen" type="object" string="Reopen"

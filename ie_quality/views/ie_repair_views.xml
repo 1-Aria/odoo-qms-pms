@@ -50,6 +50,9 @@
                     <button name="action_ie_fail" type="object" string="Fail"
                             invisible="result != 'pending'"
                             groups="quality_control_oca.group_quality_control_user"/>
+                    <button name="action_ie_remove" type="object" string="Remove" invisible="result != 'pending'"
+                            groups="quality_control_oca.group_quality_control_user"
+                            confirm="Remove this repair? Its scan stays, but credits nothing."/>
                     <button name="action_ie_reset" type="object" string="Return to Pending"
                             invisible="result == 'pending'"
                             groups="quality_control_oca.group_quality_control_user"/>
@@ -66,10 +69,12 @@
                             <field name="line_id" options="{'no_open': True}"/>
                         </group>
                         <group string="Repair">
-                            <field name="badge" placeholder="Scan the badge" invisible="result != 'pending'"/>
-                            <field name="employee_id" readonly="result != 'pending'"
+                            <field name="employee_id" readonly="1"
                                    options="{'no_open': True, 'no_create': True}"/>
-                            <field name="qty" readonly="result != 'pending'"/>
+                            <field name="qty" readonly="1"/>
+                            <field name="source" readonly="1"/>
+                            <field name="date_start" readonly="1"/>
+                            <field name="date_finish" readonly="1"/>
                             <field name="create_uid" string="Recorded By" readonly="1"
                                    options="{'no_open': True}"/>
                             <field name="decided_at" invisible="result == 'pending'"/>
@@ -86,41 +91,9 @@
                             <field name="ie_period_id" options="{'no_open': True}"/>
                         </group>
                     </group>
-                    <field name="note" readonly="result != 'pending'" placeholder="What was redone"/>
+                    <field name="note" readonly="1"/>
                 </sheet>
                 <chatter/>
-            </form>
-        </field>
-    </record>
-
-    <!-- The Record Repair dialog on a defect -->
-    <record id="ie_repair_view_form_record" model="ir.ui.view">
-        <field name="name">ie.repair.form.record</field>
-        <field name="model">ie.repair</field>
-        <field name="priority">20</field>
-        <field name="arch" type="xml">
-            <form string="Record Repair">
-                <group>
-                    <group>
-                        <field name="attribution_id" invisible="1"/>
-                        <field name="company_id" invisible="1"/>
-                        <field name="badge" placeholder="Scan the badge"/>
-                        <field name="employee_id" options="{'no_open': True, 'no_create': True}"/>
-                        <field name="qty"/>
-                    </group>
-                    <group>
-                        <field name="defect_code_id" options="{'no_open': True}"/>
-                        <field name="bundle_id" options="{'no_open': True}"/>
-                        <field name="operation_id" options="{'no_open': True}"/>
-                    </group>
-                </group>
-                <field name="note" placeholder="What was redone"/>
-                <footer>
-                    <button name="action_ie_pass" type="object" string="Record and Pass" class="btn-primary"
-                            groups="quality_control_oca.group_quality_control_user"/>
-                    <button special="save" string="Record" class="btn-secondary"/>
-                    <button special="cancel" string="Cancel" class="btn-secondary"/>
-                </footer>
             </form>
         </field>
     </record>

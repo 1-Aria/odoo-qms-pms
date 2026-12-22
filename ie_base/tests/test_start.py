@@ -16,6 +16,9 @@ class TestStart(IeBaseCommon):
         self.assertEqual(wizard.company_id, self.company)
         wizard.action_confirm()
         self.assertEqual(self.company.ie_start_date, D(2026, 9, 1))
+        codes = [code for code, _name, _kind, _value in IE_PARAMETERS]
+        self.assertIn("ie.inactive_days", codes)
+        self.assertNotIn("ie.fails_to_lose", codes)
         for code, _name, kind, value in IE_PARAMETERS:
             parameter = self._parameter(code)
             self.assertEqual(len(parameter), 1, code)

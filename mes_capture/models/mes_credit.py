@@ -3,6 +3,7 @@
 import pytz
 
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 from odoo.tools.sql import create_index, index_exists
 
 
@@ -48,6 +49,14 @@ class MesCredit(models.Model):
     source = fields.Selection(
         selection=[("scan", "Scan"), ("manual", "By Hand")], required=True, readonly=True
     )
+    kind = fields.Selection(
+        selection=[("production", "Production"), ("repair", "Repair")],
+        required=True,
+        default="production",
+        readonly=True,
+        index=True,
+        help="A repair credit is for pieces cleared for repair (MES-26); its quantity is those pieces.",
+    )
     fixed = fields.Boolean(
         string="Set by Supervisor",
         readonly=True,
@@ -67,10 +76,13 @@ class MesCredit(models.Model):
 
     def init(self):
         cr = self.env.cr
-        if not index_exists(cr, "mes_credit_active_uniq"):
+        # One active production credit per coupon; repair credits are not limited (step 2.2).
+        if index_exists(cr, "mes_credit_active_uniq"):
+            cr.execute("DROP INDEX mes_credit_active_uniq")
+        if not index_exists(cr, "mes_credit_active_production_uniq"):
             cr.execute(
-                "CREATE UNIQUE INDEX mes_credit_active_uniq "
-                "ON mes_credit (bundle_id, operation_id) WHERE active"
+                "CREATE UNIQUE INDEX mes_credit_active_production_uniq "
+                "ON mes_credit (bundle_id, operation_id) WHERE active AND kind = 'production'"
             )
         create_index(cr, "mes_credit_employee_date_index", self._table, ["employee_id", "date_start"])
 
@@ -102,6 +114,53 @@ class MesCredit(models.Model):
     def _mes_can_change(self):
         return not self._mes_change_refusal()
 
+    # ------------------------------------------------------------------
+    # Repairs (step 2.2, MES-26): IE answers these
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _mes_repair_clearance(self, bundle, operation, ignore):
+        """The pieces of the coupon cleared for repair, not counting those the repair credits
+        ``ignore`` hold. None here: ie_quality answers it."""
+        return 0.0
+
+    def _mes_repair_decided(self):
+        """Whether a repair credit has a result, and so stands. Never here: ie_quality answers it."""
+        return False
+
+    @api.model
+    def _mes_set_repair(self, bundle, operation, employee, note):
+        """A repair credited by hand, for the pieces cleared for repair (R9)."""
+        bundle = bundle.sudo()
+        bundle._mes_lock()
+        qty = self._mes_repair_clearance(bundle, operation, self.browse())
+        if qty <= 0:
+            raise UserError(
+                self.env._(
+                    "Nothing of %(operation)s on bundle %(bundle)s is cleared for repair.",
+                    operation=operation.name,
+                    bundle=bundle.name,
+                )
+            )
+        now = fields.Datetime.now()
+        return self.sudo().create(
+            {
+                "bundle_id": bundle.id,
+                "operation_id": operation.id,
+                "employee_id": employee.id,
+                "line_id": bundle.line_id.id,
+                "qty": qty,
+                "kind": "repair",
+                "source": "manual",
+                "fixed": True,
+                "date_start": now,
+                "credit_date": self._mes_local_date(now, bundle.company_id),
+                "set_by_id": self.env.uid,
+                "set_at": now,
+                "note": note,
+            }
+        )
+
     @api.model_create_multi
     def create(self, vals_list):
         credits = super().create(vals_list)
@@ -117,7 +176,11 @@ class MesCredit(models.Model):
     def _mes_resolve_unscanned(self):
         if not self:
             return
-        keys = {(credit.bundle_id.id, credit.operation_id.id) for credit in self}
+        keys = {
+            (credit.bundle_id.id, credit.operation_id.id)
+            for credit in self
+            if credit.kind == "production"
+        }
         items = (
             self.env["mes.review"]
             .sudo()

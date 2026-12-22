@@ -12,6 +12,8 @@ _logger = logging.getLogger(__name__)
 RESULTS = [
     ("start", "Started"),
     ("finish", "Finished"),
+    ("repair_start", "Repair Started"),
+    ("repair_finish", "Repair Finished"),
     ("ignored", "Ignored"),
     ("conflict", "Conflict"),
     ("review", "For Review"),
@@ -22,6 +24,8 @@ RESULTS = [
 ]
 # Results that take part in judging a coupon.
 JUDGED = ("start", "finish", "ignored", "conflict")
+# Results of a repair event that take part in judging its coupon's repairs (step 2.2).
+REPAIR_JUDGED = ("repair_start", "review")
 
 
 class MesScan(models.Model):
@@ -33,7 +37,9 @@ class MesScan(models.Model):
 
     uuid = fields.Char(string="Event ID", required=True, readonly=True)
     event_type = fields.Selection(
-        selection=[("scan", "Scan"), ("undo", "Undo")], required=True, readonly=True
+        selection=[("scan", "Scan"), ("repair", "Repair"), ("undo", "Undo")],
+        required=True,
+        readonly=True,
     )
     undo_uuid = fields.Char(string="Undoes", readonly=True)
     terminal_id = fields.Many2one(
@@ -101,6 +107,9 @@ class MesScan(models.Model):
             "undo_applied": _("Undo applied"),
             "undo_refused": _("Undo refused: too late or not the last scan of this terminal"),
             "error": _("Saved for checking"),
+            "repair_start": _("Repair started: saved for checking"),
+            "repair_finish": _("Repair finished"),
+            "repair_not_cleared": _("Not cleared for repair: saved for checking"),
         }
 
     def _mes_ack(self):
@@ -141,7 +150,7 @@ class MesScan(models.Model):
         if existing:
             return existing._mes_ack()
         event_type = event.get("type")
-        if event_type not in ("scan", "undo"):
+        if event_type not in ("scan", "repair", "undo"):
             return {"uuid": uuid, "result": "bad_request", "message": ""}
         device_time = self._mes_from_ms(event["device_time"])
         offset = int(event.get("clock_offset_ms") or 0)
@@ -179,7 +188,9 @@ class MesScan(models.Model):
                     scan = self.create(
                         {
                             "uuid": str(uuid),
-                            "event_type": "undo" if event.get("type") == "undo" else "scan",
+                            "event_type": event.get("type")
+                            if event.get("type") in ("repair", "undo")
+                            else "scan",
                             "terminal_id": terminal.id,
                             "badge": str(event.get("badge") or "")[:64] or False,
                             "coupon": str(event.get("coupon") or "")[:64] or False,
@@ -260,7 +271,7 @@ class MesScan(models.Model):
             self._mes_open_review(review_type)
             return
         # A provisional judged result, so that judging reads this scan with the others.
-        self.result = "ignored"
+        self.result = "review" if self.event_type == "repair" else "ignored"
         self._mes_judge(bundle, operation)
         if not self.clock_verified:
             self._mes_open_review("clock")
@@ -270,7 +281,7 @@ class MesScan(models.Model):
         self.ensure_one()
         messages = self._mes_messages()
         target = self.search(
-            [("uuid", "=", self.undo_uuid or ""), ("event_type", "=", "scan")], limit=1
+            [("uuid", "=", self.undo_uuid or ""), ("event_type", "in", ("scan", "repair"))], limit=1
         )
         window = datetime.timedelta(seconds=self.company_id.mes_undo_window_s)
         allowed = (
@@ -284,7 +295,9 @@ class MesScan(models.Model):
         if not allowed:
             self.write({"result": "undo_refused", "message": messages["undo_refused"]})
             return
-        judged = target.result in JUDGED
+        judged = target.result in JUDGED + ("repair_start", "repair_finish") or (
+            target.event_type == "repair" and target.result == "review"
+        )
         target.write({"result": "undone", "message": messages["undone"]})
         target._mes_review_items()._mes_resolve(messages["undone"], by_user=False)
         self.write({"result": "undo_applied", "message": messages["undo_applied"]})
@@ -302,17 +315,23 @@ class MesScan(models.Model):
         bundle = bundle.sudo()
         bundle._mes_lock()
         messages = self._mes_messages()
+        # Repairs first: they take their workers' finishing scans out of production (R6).
+        taken = self._mes_judge_repairs(bundle, operation)
         scans = self.search(
             [
                 ("bundle_id", "=", bundle.id),
                 ("operation_id", "=", operation.id),
                 ("event_type", "=", "scan"),
-                ("result", "in", list(JUDGED)),
+                ("result", "in", [*JUDGED, "repair_finish"]),
             ],
             order="scan_time, id",
-        )
+        ) - taken
         Credit = self.env["mes.credit"].sudo()
-        coupon = [("bundle_id", "=", bundle.id), ("operation_id", "=", operation.id)]
+        coupon = [
+            ("bundle_id", "=", bundle.id),
+            ("operation_id", "=", operation.id),
+            ("kind", "=", "production"),
+        ]
         credit = Credit.search(coupon, limit=1)
         removed = not credit and bool(
             Credit.with_context(active_test=False).search_count(coupon + [("removed", "=", True)])
@@ -398,3 +417,120 @@ class MesScan(models.Model):
             lambda item: item.review_type == "conflict"
         )._mes_resolve(self.env._("No longer in conflict"), by_user=False)
         return credit
+
+    # ------------------------------------------------------------------
+    # Repairs (step 2.2, MES-26, TD-82)
+    # ------------------------------------------------------------------
+
+    @api.model
+    def _mes_judge_repairs(self, bundle, operation):
+        """Judge a coupon's repair starts and their finishes; return the plain scans they take (R6).
+
+        Repair credits with a result stand. The others are set aside, and the earliest repair start
+        takes the pieces cleared for repair; the later ones go to the review list."""
+        messages = self._mes_messages()
+        Credit = self.env["mes.credit"].sudo()
+        coupon = [("bundle_id", "=", bundle.id), ("operation_id", "=", operation.id)]
+        starts = self.search(
+            coupon + [("event_type", "=", "repair"), ("result", "in", list(REPAIR_JUDGED))],
+            order="scan_time, id",
+        ).filtered(lambda scan: scan.employee_id and scan.bundle_id.state != "cancelled")
+        # A repair credit removed by a supervisor or QC stays removed: its start is ignored.
+        removed = (
+            Credit.with_context(active_test=False)
+            .search(coupon + [("kind", "=", "repair"), ("removed", "=", True)])
+            .start_scan_id
+        )
+        for scan in starts & removed:
+            scan.write({"result": "ignored", "message": messages["removed"]})
+        starts -= removed
+        repairs = Credit.search(coupon + [("kind", "=", "repair")])
+        decided = repairs.filtered(lambda credit: credit._mes_repair_decided())
+        pending = (repairs - decided).filtered(lambda credit: credit.source == "scan")
+        by_start = {credit.start_scan_id.id: credit for credit in repairs if credit.start_scan_id}
+        free = Credit._mes_repair_clearance(bundle, operation, pending)
+        held = Credit.browse()
+        credit_of = {}
+        for start in starts:
+            credit = by_start.get(start.id, Credit.browse())
+            if credit in decided:
+                credit_of[start] = credit
+            elif not held and free > 0:
+                if credit:
+                    if credit.qty != free:
+                        credit.write({"qty": free})
+                else:
+                    credit = Credit.create(
+                        {
+                            "bundle_id": bundle.id,
+                            "operation_id": operation.id,
+                            "employee_id": start.employee_id.id,
+                            "line_id": bundle.line_id.id,
+                            "qty": free,
+                            "kind": "repair",
+                            "source": "scan",
+                            "start_scan_id": start.id,
+                            "date_start": start.scan_time,
+                            "credit_date": Credit._mes_local_date(start.scan_time, bundle.company_id),
+                        }
+                    )
+                held = credit
+                credit_of[start] = credit
+            else:
+                credit_of[start] = Credit.browse()
+        # Pending repair credits no start holds any more are archived.
+        (pending - held).filtered("active").write({"active": False})
+
+        # The workers' plain scans after their credited repair start are its finish (R6).
+        plain = self.search(
+            coupon
+            + [
+                ("event_type", "=", "scan"),
+                ("result", "in", [*JUDGED, "repair_finish"]),
+                ("employee_id", "in", starts.employee_id.ids),
+            ],
+            order="scan_time, id",
+        )
+        repeat = datetime.timedelta(seconds=bundle.company_id.mes_repeat_window_s)
+        taken = self.browse()
+        for start in starts:
+            credit = credit_of[start]
+            ok = bool(credit)
+            vals = {
+                "result": "repair_start" if ok else "review",
+                "message": messages["repair_start" if ok else "repair_not_cleared"],
+                "credit_id": credit.id,
+            }
+            if (start.result, start.message, start.credit_id) != (vals["result"], vals["message"], credit):
+                start.write(vals)
+            items = start._mes_review_items(states=("open", "resolved"))
+            if ok:
+                items.filtered(lambda item: item.review_type == "repair_not_cleared")._mes_resolve(
+                    self.env._("Cleared for repair"), by_user=False
+                )
+            else:
+                start._mes_open_review("repair_not_cleared")
+                continue
+            later = starts.filtered(
+                lambda other, start=start: other.employee_id == start.employee_id
+                and other.scan_time > start.scan_time
+            )[:1]
+            finish = self.browse()
+            for scan in plain:
+                if scan.employee_id != start.employee_id or scan.scan_time <= start.scan_time:
+                    continue
+                if later and scan.scan_time >= later.scan_time:
+                    continue
+                if not finish and scan.scan_time - start.scan_time > repeat:
+                    finish, result = scan, "repair_finish"
+                else:
+                    result = "ignored"
+                taken |= scan
+                message = messages[result]
+                if (scan.result, scan.message, scan.credit_id) != (result, message, credit):
+                    scan.write({"result": result, "message": message, "credit_id": credit.id})
+            if credit.source == "scan" and credit._mes_can_change():
+                vals = {"finish_scan_id": finish.id, "date_finish": finish.scan_time if finish else False}
+                if (credit.finish_scan_id, credit.date_finish) != (finish, vals["date_finish"]):
+                    credit.write(vals)
+        return taken

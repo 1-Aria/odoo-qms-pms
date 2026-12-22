@@ -258,6 +258,80 @@ class TestWorkerDays(IeTimeCommon):
         self.assertEqual(day.family_line_ids.family_id, self.fam_hem)
         self.assertAlmostEqual(day.family_line_ids.nam_share, 480, places=3)
 
+    def _repair_credit(self, worker, operation, bundle, start, finish, em, booked):
+        """A scanned repair credit (MES-26), its figures set as IE would set them once QC passes it."""
+        Credit = self.registry["mes.credit"]
+        with patch.object(Credit, "_mes_repair_clearance", lambda model, bundle, operation, ignore: 2.0):
+            self._send(self.terminal_1, self._event(worker, operation, start, bundle=bundle, type="repair"))
+            self._send(self.terminal_1, self._event(worker, operation, finish, bundle=bundle))
+        credit = self.env["mes.credit"].search(
+            [("bundle_id", "=", bundle.id), ("operation_id", "=", operation.id), ("kind", "=", "repair")]
+        )
+        self.assertEqual(credit.employee_id, worker)
+        method = operation.ie_method_id
+        version = method._ie_sam_at(credit.credit_date)
+        credit.sudo().write(
+            {
+                "ie_method_id": method.id,
+                "ie_family_id": method.family_id.id,
+                "ie_sam_version_id": version.id,
+                "ie_sam": version.sam,
+                "ie_em_gross": em,
+                "ie_date": booked,
+                "ie_period_id": self._period(booked).id if booked else False,
+                "ie_to_enrich": False,
+            }
+        )
+        return credit
+
+    def test_repair_credit_figures(self):
+        # D14: production and repair credits earn; only production pieces are credited pieces
+        b = self.worker_b
+        sewn = self._bundle()
+        self._begin(b, self.op_side, sewn, self._local(D5, 8))
+        self._finish(b, self.op_side, sewn, self._local(D5, 9))
+        other = self._bundle()
+        self._repair_credit(b, self.op_hem_s, other, self._local(D5, 10), self._local(D5, 10, 5), 1.8, D5)
+        self._rebuild(self.november)
+        day = self._day(b, D5)
+        self.assertAlmostEqual(day.em_production, 24.0)
+        self.assertAlmostEqual(day.em_repair, 1.8)
+        self.assertAlmostEqual(day.em_gross, 25.8)
+        self.assertAlmostEqual(day.qty, 20)
+        hem = day.family_line_ids.filtered(lambda line: line.family_id == self.fam_hem)
+        self.assertAlmostEqual(hem.em_gross, 1.8)
+        self.assertAlmostEqual(hem.em_repair, 1.8)
+        self.assertAlmostEqual(hem.qty, 0)
+
+    def test_repair_bundle_minutes(self):
+        # D14: a scanned repair is in the worker's bundle time like any bundle
+        b = self.worker_b
+        first, after = self._bundle(), self._bundle()
+        self._begin(b, self.op_side, first, self._local(D5, 9, 30))
+        repair = self._repair_credit(
+            b, self.op_hem_s, self._bundle(), self._local(D5, 10), self._local(D5, 10, 5), 1.8, D5
+        )
+        self._begin(b, self.op_side, after, self._local(D5, 10, 30))
+        self._rebuild(self.november)
+        # 5 minutes, within the cap of 3 × 2 pieces × 0.90
+        self.assertAlmostEqual(repair.ie_bundle_minutes, 5)
+        self.assertAlmostEqual(self._credit(self.op_side, first).ie_bundle_minutes, 30)
+        hem = self._day(b, D5).family_line_ids.filtered(lambda line: line.family_id == self.fam_hem)
+        self.assertAlmostEqual(hem.bundle_minutes, 5)
+
+    def test_repair_booked_later(self):
+        # D14: time on the day it was scanned, earned minutes on the day QC passed it
+        b = self.worker_b
+        self._in_scope(b)  # a production credit on 6 November, after the repair
+        repair = self._repair_credit(
+            b, self.op_hem_s, self._bundle(), self._local(D5, 10), self._local(D5, 10, 5), 1.8, D6
+        )
+        self._rebuild(self.november)
+        self.assertAlmostEqual(repair.ie_bundle_minutes, 5)
+        self.assertAlmostEqual(self._day(b, D5).bundle_minutes, 5)
+        self.assertAlmostEqual(self._day(b, D5).em_repair, 0)
+        self.assertAlmostEqual(self._day(b, D6).em_repair, 1.8)
+
     def test_scope(self):
         b = self.worker_b
         self._rebuild(self.november)

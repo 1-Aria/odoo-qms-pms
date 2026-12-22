@@ -70,7 +70,7 @@ class TestRuns(IeBaseCommon):
     def _begin(self, date=D(2024, 1, 1)):
         self._start(date)
 
-    def _produce(self, key, line, day):
+    def _produce(self, key, line, day, **vals):
         """A credit of style key's operation on a line and day, on a fresh bundle."""
         product, bom, operation = self.styles[key]
         pool = self._pool.setdefault((key, line.id), [])
@@ -93,6 +93,7 @@ class TestRuns(IeBaseCommon):
                     "credit_date": day,
                     "line_id": line.id,
                     "qty": bundle.qty,
+                    **vals,
                 }
             )
         )
@@ -136,6 +137,19 @@ class TestRuns(IeBaseCommon):
         self.assertEqual((late.ramp_class, late.familiarity, late.earlier_runs), ("R2", "new", 0))
         unset = self._runs(self.style_t, self.line_5)
         self.assertEqual((unset.ramp_class, unset.class_source, unset.style_class), ("R1", "default", "R1"))
+
+    def test_repair_credit_no_run(self):
+        # step 3.3: a repair credit adds no production day and takes no run (it counts at r = 1)
+        self._begin()
+        d0 = D(2025, 1, 6)
+        self._produce("S", self.line_1, d0)
+        repair = self._produce("S", self.line_1, d0 + DAYS(days=1), kind="repair")
+        self._enrich()
+        run = self._runs(self.style, self.line_1)
+        self.assertEqual(len(run), 1)
+        self.assertEqual(run.day_ids.mapped("date"), [d0])
+        self.assertTrue(repair.ie_method_id)
+        self.assertFalse(repair.ie_run_id)
 
     def test_class_style_h(self):
         # TC-CO-01, style H (R3)

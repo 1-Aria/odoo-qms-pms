@@ -9,9 +9,11 @@ STYLE_CLASSES = [("R1", "R1"), ("R2", "R2"), ("R3", "R3")]
 LOWER = {"R3": "R2", "R2": "R1", "R1": "R0", "R0": "R0"}
 ONE_DAY = datetime.timedelta(days=1)
 
-# A production day: an active credit with a method, booked on its own date (late credits never count).
+# A production day: an active production credit with a method, booked on its own date (late credits
+# never count). Repair credits never make a day (step 3.3).
 PRODUCTION_CREDIT = """
-    active AND line_id = %(line)s AND ie_method_id IS NOT NULL AND ie_period_id IS NOT NULL
+    active AND kind = 'production' AND line_id = %(line)s AND ie_method_id IS NOT NULL
+    AND ie_period_id IS NOT NULL
     AND ie_date = credit_date
 """
 
@@ -194,6 +196,7 @@ class IeProductionRun(models.Model):
                         ("product_tmpl_id", "=", style),
                         ("credit_date", "=", date),
                         ("active", "=", True),
+                        ("kind", "=", "production"),
                         ("ie_method_id", "!=", False),
                     ]
                 ).filtered(lambda credit: credit.ie_date == credit.credit_date).write(
@@ -267,6 +270,7 @@ class IeProductionRun(models.Model):
             [
                 ("line_id", "=", line.id),
                 ("ie_late", "=", True),
+                ("kind", "=", "production"),
                 ("ie_period_id.state", "=", "open"),
                 ("ie_method_id", "!=", False),
             ]

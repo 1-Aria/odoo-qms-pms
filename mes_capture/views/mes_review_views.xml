@@ -29,7 +29,7 @@
                 <header>
                     <button name="action_credit_by_hand" type="object" string="Credit by Hand" class="btn-primary"
                             groups="mes_capture.group_mes_supervisor"
-                            invisible="state != 'open' or review_type not in ('unscanned', 'unknown_badge', 'unknown_coupon') or not operation_id or credit_id"/>
+                            invisible="state != 'open' or review_type not in ('unscanned', 'unknown_badge', 'unknown_coupon', 'repair_not_cleared') or not operation_id or (credit_id and review_type != 'repair_not_cleared')"/>
                     <button name="action_give_credit" type="object" string="Give Credit to This Worker" class="btn-primary"
                             groups="mes_capture.group_mes_supervisor"
                             invisible="state != 'open' or review_type != 'conflict'"/>

@@ -17,6 +17,7 @@ REVIEW_TYPES = [
     ("cancelled_bundle", "Cancelled Bundle"),
     ("clock", "Unverified Clock"),
     ("unscanned", "Unscanned"),
+    ("repair_not_cleared", "Not Cleared for Repair"),
     ("error", "Error"),
 ]
 
@@ -79,6 +80,7 @@ class MesReview(models.Model):
                     [
                         ("bundle_id", "=", item.bundle_id.id),
                         ("operation_id", "=", item.operation_id.id),
+                        ("kind", "=", "production"),
                     ],
                     limit=1,
                 )
@@ -154,7 +156,7 @@ class MesReview(models.Model):
             "view_mode": "form",
             "target": "new",
             "context": {
-                "default_action": "assign",
+                "default_action": "repair" if self.review_type == "repair_not_cleared" else "assign",
                 "default_bundle_id": self.bundle_id.id,
                 "default_operation_id": self.operation_id.id,
                 "default_employee_id": self.employee_id.id,

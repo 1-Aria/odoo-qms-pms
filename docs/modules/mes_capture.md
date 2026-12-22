@@ -24,6 +24,7 @@ decision logs, and their body sections were brought in line the same day.
 | 1.1 | No terminal modes (MES-03, MES-04, MES-11 revised 2026-12-14): the terminal's `mode` replaced by `identity_timeout_min`; the company setting `mes_shared_identity_s` removed; views, settings and tests adjusted | done | 2026-12-14: `-u` with tests: `exit=0`, 41 post-tests, no failures. UI checked by Peter: the terminal's idle time, the *Identity* setting |
 | 2 | Scans, credits, judging (TD-55), undo, the review list with unscanned detection, supervisor actions (credit by hand, move, remove, dismiss), the sync endpoint with its checks and the reference set; the terminal's sync and refusal fields and *stale*; the step-1 rules completed with credits (D11, D30); dependency on `hr` | done | 2026-12-14. First `-u`: `exit=255` before any test: the scan search view's `default_period="today"` failed view validation; replaced by a plain date filter. Second: 75 post-tests, 1 failure, `test_reference_set`: the test set an MO's finish date back by SQL while its ORM write was still pending, and `invalidate_recordset()` flushed it over the SQL; the test now flushes first. Third: `exit=0`, 75 post-tests, no failures. `curl` against `/mes/api/sync` (inside the container): a valid token answered with `server_time`, empty acks, settings and the reference set; a wrong token `not_authorised`; with the allowed networks set elsewhere, `network`. UI checked by Peter |
 | 2.1 | Before `ie_base` step 2. **Retries:** `_mes_receive` and `_mes_store_error` re-raise `PG_CONCURRENCY_EXCEPTIONS_TO_RETRY` (`odoo/odoo/service/model.py:25`) ahead of their general `except`, so a lost lock or serialization race fails the whole sync and Odoo retries it (`odoo/odoo/http.py:2167`) instead of storing the event as `error`; a rerun is safe, since nothing was committed and events are matched by `uuid` (technical design TD-70, 2026-12-16). **Look-back:** the unscanned-operations job re-reads a few minutes before its watermark: `write_date` is a transaction's start time, so a sync that commits after a run with an earlier `write_date` is otherwise never seen (TD-71, 2026-12-15). D31, D32; version `18.0.2.1.0`. Tests: `test_concurrency_reraised`, `test_unscanned_lookback` | done | 2026-12-16, `-u mes_capture` with tests: `exit=0`, 100 post-tests (`mes_capture` 77, `ie_base` 23), no failures. Two corrections before the run: the retry test sends a good event before the failing one inside a savepoint (a direct `_mes_sync` call has no request rollback), and checks error items of the test company only (the instance may hold real ones) |
+| 2.2 | **Repair scans** (MES-26, TD-82): credits get a kind, production or repair; the `repair` event; judging repair starts and their finishes; the review type *Repair Not Cleared*; the unique index on production credits only; every lookup of a coupon's credit by kind; a repair credited by hand. `18.0.2.2.0`. Tests (9) | done | 2026-12-22. First `-u mes_capture` with tests: 246 post-tests, 3 failures, all in `ie_quality`'s repair-credit refresh (fixed: it skips credits without lines, and the rebuild also refreshes the repair credits of its periods' defects). Then `-u ie_time`: `exit=0`, 101 post-tests; `-u qms_quality_control`: `exit=0`, 154 post-tests. The migration deleted the four test repairs |
 | 3 | Manual transfer (MES-14, low priority): a supervisor uploads a terminal's exported file of events | later | |
 
 ## Technical design decisions this step rests on
@@ -181,7 +182,7 @@ mes_capture/
 |---|---|
 | `name` | `MES Capture` |
 | `summary` | `Shop-floor capture: bundles under the MO with one coupon ticket per section, terminal register with device tokens` |
-| `version` | `18.0.1.1.0`; step 2 `18.0.2.0.0`; step 2.1 `18.0.2.1.0` |
+| `version` | `18.0.1.1.0`; step 2 `18.0.2.0.0`; step 2.1 `18.0.2.1.0`; step 2.2 `18.0.2.2.0` |
 | `author` | `1-Aria` |
 | `website` | `https://github.com/1-Aria/odoo-qms-pms` |
 | `license` | `AGPL-3` |
@@ -1058,6 +1059,49 @@ Times below are local (UTC+7 on the test company's calendar).
 | `test_unlink_refused_with_scan` | an unprinted bundle with only an undone scan cannot be deleted |
 | `test_backorder_keeps_credited_bundle` | two bundles, the first with its last operation credited: marked done with a backorder, the first stays, the second moves |
 | `test_access` | as `planner`: reading credits, scans and review items works; writing a credit, dismissing an item and the change wizard raise `AccessError`. As `supervisor`: moving a credit works. As `manager`: deleting a scan or a credit raises `AccessError` |
+
+## Step 2.2: repair scans (MES-26, TD-82)
+
+### Decisions
+
+| # | Decision |
+|---|---|
+| R1 | **The kind.** `mes.credit.kind`, Selection `production` / `repair`, required, default `production`, read-only, `index=True`. Existing credits take the default at the upgrade. A repair credit's `qty` is the pieces cleared for repair when it was judged, not the bundle quantity. |
+| R2 | **The index.** `init` drops `mes_credit_active_uniq` when it exists and creates `mes_credit_active_production_uniq` on `(bundle_id, operation_id)` where `active AND kind = 'production'`. A bundle operation may hold several repair credits. |
+| R3 | **Production lookups take production only:** `_mes_judge`'s credit of the coupon and its *removed* check; `mes.bundle._mes_credited_operations()` and `_mes_credits()`; the unscanned detection's credits (`mes.review`); `mes.credit.change`'s check that an operation is free. Repair credits never make an operation *credited*. |
+| R4 | **The event.** `_mes_receive_one` accepts `type` `repair`, stored with `event_type = repair`, resolved like a scan (badge, coupon, cancelled bundle → `review` as for a scan). An undo may target a `repair` event; it re-judges the coupon. |
+| R5 | **Hooks**, on `mes.credit`, answered by `ie_quality`:<br>• `_mes_repair_clearance(bundle, operation, ignore)`: the pieces cleared for repair, not counting those held by the repair credits `ignore`; 0 here.<br>• `_mes_repair_decided()`: whether a repair credit has a result and so stands; False here. |
+| R6 | **Judging a coupon** (`_mes_judge`), repairs first:<br>1. **Repair starts:** the coupon's `repair` events with result `repair_start` or `review` of type `repair_not_cleared`, in scan-time order. Repair credits whose `_mes_repair_decided()` is true stand, with their start. The pending repair credits are set aside (`ignore`); then the earliest start, among workers without a standing repair credit after it, takes `_mes_repair_clearance(bundle, operation, pending)` pieces: more than 0 → its repair credit (the existing pending one if it has the same start scan, its `qty` updated; else a new one, `kind = repair`, `source = scan`, the previous pending ones archived), result `repair_start`; 0 → result `review`, item `repair_not_cleared`. Every later start is `review`, item `repair_not_cleared`. Items of starts now credited resolve themselves.<br>2. **Repair finishes:** a worker's plain scans of the coupon after their own credited repair start, up to their next repair start, are the repair's: the first after the repeat window is `repair_finish` (the credit's `finish_scan_id`, `date_finish`), the rest `ignored`, each with the repair credit as `credit_id`.<br>3. **Production:** step 2's judging, over the plain scans not taken by step 2. |
+| R7 | **Results:** `repair_start` *Repair Started* and `repair_finish` *Repair Finished* are added. Messages: *Repair started: saved for checking*, *Repair finished*, *Not cleared for repair: saved for checking*. |
+| R8 | **Review type** `repair_not_cleared`, *Not Cleared for Repair*, unique per scan like the other scan items. A supervisor dismisses it; a later clearance resolves it at the next judging of the coupon. |
+| R9 | **By hand** (`_mes_set_repair(bundle, operation, employee, note)`, supervisors and `ie_quality`'s QC button): a repair credit with `source = manual`, `fixed`, `qty` = the clearance; refused when the clearance is 0: *Nothing of %(operation)s on bundle %(bundle)s is cleared for repair.* The credit-change wizard gains the action *Credit a Repair* (`repair`), which calls it. |
+| R10 | **Removing** a repair credit (the wizard's *Remove*) is refused when `_mes_repair_decided()` is true: *This repair has a result: return it to pending first.* |
+| R12 | **A removed repair credit stays removed** (as built): its start scan is `ignored` at the next judging, so the scan cannot credit it again. A review item `repair_not_cleared` opens *Credit by Hand* as *Credit a Repair* |
+| R11 | **The reference set** is unchanged; the terminal cannot know what is cleared (MES-26). |
+
+### Fields and methods
+
+- `mes.credit`: `kind` (R1); `_mes_repair_clearance`, `_mes_repair_decided`, `_mes_set_repair` (R5, R9).
+- `mes.scan`: `event_type` adds `repair`; `result` adds `repair_start`, `repair_finish`; `_mes_judge` gains `_mes_judge_repairs(bundle, operation)`, called first, which returns the plain scans it took (R6).
+- `mes.review`: `review_type` adds `repair_not_cleared`.
+- `mes.credit.change`: `action` adds `repair` (R9).
+- Views: `kind` on the credit list (optional, shown) and form, a filter *Repairs*; the scan list shows the new results.
+
+### Tests: `tests/test_repair_scans.py`
+
+The clearance is patched on the registry class (`mes_capture` answers 0).
+
+| Test | Asserts |
+|---|---|
+| `test_repair_start` | 3 pieces cleared: a `repair` event credits the scanner, `kind = repair`, `qty` 3; the production credit is untouched |
+| `test_not_cleared` | clearance 0: `review`, a `repair_not_cleared` item, no credit; cleared later and re-judged (another event on the coupon): credited, the item resolved |
+| `test_repair_finish` | the scanner's next plain scan after the repeat window finishes the repair, not the production credit; a third is `ignored`; another worker's plain scan stays a production conflict |
+| `test_earliest_holds` | two workers' repair starts arriving in reverse order: the earlier scan holds the pieces, the other is `review` |
+| `test_decided_stands` | a repair credit with a result (patched) keeps its start when an earlier repair start arrives |
+| `test_production_lookups` | with a repair credit on an uncredited operation, the operation is still unscanned and `credited_count` does not count it; a production scan still credits it |
+| `test_index` | two active repair credits on one coupon are allowed; two production ones are not |
+| `test_undo_repair` | undoing a repair start archives its credit |
+| `test_by_hand` | *Credit a Repair* credits the chosen worker, `source = manual`, refused when nothing is cleared; removing a decided repair credit is refused |
 
 ## Readme
 

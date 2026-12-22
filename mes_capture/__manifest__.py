@@ -3,7 +3,7 @@
     "name": "MES Capture",
     "summary": "Shop-floor capture: bundles under the MO with one coupon ticket per section, "
     "terminal register with device tokens",
-    "version": "18.0.2.1.0",
+    "version": "18.0.2.2.0",
     "author": "1-Aria",
     "website": "https://github.com/1-Aria/odoo-qms-pms",
     "license": "AGPL-3",

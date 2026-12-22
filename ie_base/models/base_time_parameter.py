@@ -14,8 +14,7 @@ IE_PARAMETERS = [
     ("ie.dr_max", "Defect-rate limit", "float", "0.015"),
     ("ie.min_volume", "Minimum volume (minutes)", "float", "600"),
     ("ie.window_days", "Evaluation window (days)", "integer", "60"),
-    ("ie.fails_to_lose", "Failures to lose a qualification", "integer", "2"),
-    ("ie.lapse_days", "Lapse (days)", "integer", "180"),
+    ("ie.inactive_days", "Inactivity (days without credits)", "integer", "180"),
     ("ie.grades", "Grade rules", "json", '[["G4", 6, 2], ["G3", 4, 1], ["G2", 2, 0]]'),
     (
         "ie.ramp_curves",

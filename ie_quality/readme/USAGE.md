@@ -10,17 +10,20 @@ Attributions count once the inspection is approved. To correct one while its IE 
 **What becomes of a defect.** Once the inspection is confirmed, each defect shows its status, and quality control finishes
 it in the same inspection:
 
-- *Record Repair*: scan the badge of whoever repaired the piece, then *Record and Pass*. *Record* alone leaves the repair
-  pending; its result is set on the *Repairs* page with *Pass*, *Partly Passed* or *Fail*, and can return to pending while
-  its IE period is open.
+- **Workers scan their repairs:** the *Repair* key or the `MES-REPAIR` card, then the bundle's coupon, and the coupon again
+  when done. The repair covers the defect's open pieces and is timed like any bundle. Quality control sets its result on the
+  *Repairs* page with *Pass*, *Partly Passed* or *Fail*, and can return it to pending while its IE period is open, or
+  *Remove* a pending one.
+- *Record Repair* credits a repair by hand, for a repair nobody scanned: scan the repairer's badge, then *Record and Pass*.
+  It has no bundle time.
 - *Close Without Repair*: for pieces nobody will repair, choose the usage decision. It changes no figure and moves no stock:
   book scrap and seconds with *Scrap*.
 
 Name the operation on every defect whose repair means redoing it, whatever the cause: only those can be repaired here.
 Deductions and repairs count from the day the supervisor approves the inspection, so there is no need to wait for it.
 
-*Defect Follow-up* lists the defects that are not finished, over all inspections. Line leaders record repairs there; scan a
-coupon into its search to find the piece in hand. Its pivot and graph show defects by code and operation: remove *Not
+*Defect Follow-up* lists the defects that are not finished, over all inspections; scan a coupon into its search to find
+the piece in hand. Its pivot and graph show defects by code and operation: remove *Not
 Finished* to see all of them. Defects by line, DHU and the Pareto by code are in *Quality Control → Reporting*.
 
 A repaired piece that shows the same defect again is a failed repair: return the repair to pending and fail it, and do

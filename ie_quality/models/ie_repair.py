@@ -4,42 +4,49 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import float_compare
 
-from .ie_defect_attribution import CONFIRMED_STATES, FINAL_STATES
+from .ie_defect_attribution import FINAL_STATES
 
-# The context key under which the actions write a repair's result (with elevated rights only).
+# The context key under which the system writes repair lines (with elevated rights only).
 IE_REPAIR_ACTION = "ie_repair_action"
-# Fields only the actions write.
-DECISION_FIELDS = {"result", "decided_by_id", "decided_at", "ie_date", "ie_period_id"}
 
 
 class IeRepair(models.Model):
+    """A repair credit's allocation to one defect, with QC's result (step 4, D17).
+
+    Lines are made by the system when a repair is scanned or credited by hand; users only set
+    their result."""
+
     _name = "ie.repair"
     _description = "Repair"
     _inherit = ["mail.thread"]
     _order = "id desc"
     _check_company_auto = True
 
+    credit_id = fields.Many2one(
+        comodel_name="mes.credit",
+        string="Repair Credit",
+        required=True,
+        readonly=True,
+        index=True,
+        ondelete="cascade",
+        domain=[("kind", "=", "repair")],
+    )
     attribution_id = fields.Many2one(
         comodel_name="ie.defect.attribution",
         string="Defect",
         required=True,
+        readonly=True,
         index=True,
         ondelete="restrict",
     )
-    badge = fields.Char(store=False, help="Scan the repairer's badge: it fills the worker.")
     employee_id = fields.Many2one(
-        comodel_name="hr.employee",
-        string="Repaired By",
-        required=True,
-        index=True,
-        check_company=True,
-        tracking=True,
-        help="The worker who made the pieces good: the one who made the defect, or someone else.",
+        related="credit_id.employee_id", string="Repaired By", store=True, index=True
     )
-    qty = fields.Float(
-        string="Pieces", digits="Product Unit of Measure", required=True, default=1.0, tracking=True
-    )
-    note = fields.Text()
+    date_start = fields.Datetime(related="credit_id.date_start", string="Started")
+    date_finish = fields.Datetime(related="credit_id.date_finish", string="Finished")
+    source = fields.Selection(related="credit_id.source")
+    qty = fields.Float(string="Pieces", digits="Product Unit of Measure", required=True, readonly=True)
+    note = fields.Char(related="credit_id.note", string="Note")
     result = fields.Selection(
         selection=[("pending", "Pending"), ("pass", "Passed"), ("fail", "Failed")],
         required=True,
@@ -69,7 +76,6 @@ class IeRepair(models.Model):
         index=True,
         ondelete="restrict",
     )
-
     # The defect's: they follow its refresh while its period is open and are frozen with it (D12)
     inspection_id = fields.Many2one(related="attribution_id.inspection_id", store=True)
     defect_code_id = fields.Many2one(
@@ -108,79 +114,38 @@ class IeRepair(models.Model):
             repair.display_name = " · ".join(names) or self.env._("New")
 
     # ------------------------------------------------------------------
-    # Entry (D9)
+    # Made and changed by the system only (D17)
     # ------------------------------------------------------------------
 
-    @api.model
-    def _ie_parse_badge(self, badge, company):
-        """The worker of a badge in the company. Badges are HR's data, so they are read as superuser."""
-        employee = (
-            self.env["hr.employee"]
-            .sudo()
-            .search([("barcode", "=", badge.strip()), ("company_id", "=", company.id)], limit=1)
+    def _ie_is_action_write(self):
+        return self.env.su and self.env.context.get(IE_REPAIR_ACTION)
+
+    def _ie_system(self):
+        return self.sudo().with_context(**{IE_REPAIR_ACTION: True})
+
+    def _ie_refuse_user_change(self):
+        raise UserError(
+            self.env._("Repairs are recorded by scanning; they change only through their result.")
         )
-        if not employee:
-            raise UserError(self.env._("Unknown badge %(badge)s.", badge=badge))
-        return employee
-
-    @api.onchange("badge")
-    def _onchange_badge(self):
-        if not self.badge:
-            return None
-        badge, self.badge = self.badge, False
-        try:
-            employee = self._ie_parse_badge(badge, self.attribution_id.sudo().company_id)
-        except UserError as error:
-            return {"warning": {"title": self.env._("Badge"), "message": str(error)}}
-        self.employee_id = employee.id
-        return None
-
-    @api.model
-    def _ie_entry_vals(self, vals, attribution):
-        """The values a user enters, a badge read into its worker unless a worker is given too."""
-        vals = dict(vals)
-        badge = vals.pop("badge", False)
-        if badge and not vals.get("employee_id"):
-            vals["employee_id"] = self._ie_parse_badge(badge, attribution.sudo().company_id).id
-        return vals
 
     @api.model_create_multi
     def create(self, vals_list):
-        Attribution = self.env["ie.defect.attribution"]
-        default = self.env.context.get("default_attribution_id")
-        entered = []
-        for vals in vals_list:
-            attribution = Attribution.browse(vals.get("attribution_id") or default or [])
-            vals = self._ie_entry_vals(vals, attribution)
-            entered.append({key: value for key, value in vals.items() if key not in DECISION_FIELDS})
-        repairs = super(IeRepair, self.with_context(mail_create_nolog=True)).create(entered)
-        repairs._ie_check_attribution()
-        repairs._ie_check_quantity()
-        return repairs
+        if not self._ie_is_action_write():
+            self._ie_refuse_user_change()
+        return super(IeRepair, self.with_context(mail_create_nolog=True)).create(vals_list)
 
     def write(self, vals):
-        if self._ie_is_action_write():
-            return super().write(vals)
-        attribution = self.env["ie.defect.attribution"].browse(vals.get("attribution_id") or [])
-        vals = self._ie_entry_vals(vals, attribution or self.attribution_id[:1])
-        if DECISION_FIELDS & vals.keys():
-            raise UserError(
-                self.env._("A repair's result changes only through Pass, Fail and Return to Pending.")
-            )
-        self._ie_check_editable()
-        res = super().write(vals)
-        if "attribution_id" in vals:
-            self._ie_check_attribution()
-        if {"attribution_id", "qty"} & vals.keys():
-            self._ie_check_quantity()
-        return res
+        if not self._ie_is_action_write():
+            self._ie_refuse_user_change()
+        return super().write(vals)
 
     def unlink(self):
-        self._ie_check_editable()
+        if not self._ie_is_action_write():
+            self._ie_refuse_user_change()
         return super().unlink()
 
     # ------------------------------------------------------------------
-    # Checks
+    # The result (D10)
     # ------------------------------------------------------------------
 
     @api.model
@@ -189,70 +154,9 @@ class IeRepair(models.Model):
             "quality_control_oca.group_quality_control_user"
         )
 
-    def _ie_is_action_write(self):
-        return self.env.su and self.env.context.get(IE_REPAIR_ACTION)
-
-    def _ie_check_editable(self):
-        """Pending repairs change only by their recorder or QC; decided ones not at all."""
-        is_qc = self._ie_is_qc()
-        for repair in self:
-            if repair.result != "pending":
-                raise UserError(
-                    self.env._(
-                        "A repair with a result cannot be changed or deleted; "
-                        "QC can return it to pending."
-                    )
-                )
-            if not is_qc and repair.create_uid != self.env.user:
-                raise UserError(
-                    self.env._("Only the person who recorded this repair or a QC user can change it.")
-                )
-
-    def _ie_check_attribution(self):
-        """A repair needs a confirmed inspection and an operation to credit."""
-        for attribution in self.sudo().attribution_id:
-            if attribution.inspection_id.state not in CONFIRMED_STATES:
-                raise UserError(self.env._("Confirm the inspection before recording repairs."))
-            if not attribution.operation_id:
-                raise UserError(
-                    self.env._("This defect names no operation, so there is no repair to credit.")
-                )
-
-    def _ie_check_quantity(self):
-        """A defect's pending and passed repairs hold at most its pieces, and none if it is closed."""
-        attributions = self.sudo().attribution_id
-        attributions._ie_touch()
-        if attributions.disposition_id:
-            raise UserError(self.env._("This defect is closed: reopen it first."))
-        totals = {
-            attribution.id: total
-            for attribution, total in self.sudo()._read_group(
-                [("attribution_id", "in", attributions.ids), ("result", "!=", "fail")],
-                ["attribution_id"],
-                ["qty:sum"],
-            )
-        }
-        for attribution in attributions:
-            total = totals.get(attribution.id, 0.0)
-            if float_compare(total, attribution.qty, precision_digits=4) > 0:
-                raise UserError(
-                    self.env._(
-                        "%(repaired)s pieces would be under repair or repaired; the defect has %(qty)s.",
-                        repaired=f"{total:g}",
-                        qty=f"{attribution.qty:g}",
-                    )
-                )
-
-    # ------------------------------------------------------------------
-    # The result (D10)
-    # ------------------------------------------------------------------
-
     def _ie_check_qc(self):
         if not self._ie_is_qc():
             raise AccessError(self.env._("Only quality control users can set a repair's result."))
-
-    def _ie_action_write(self, vals):
-        self.sudo().with_context(**{IE_REPAIR_ACTION: True}).write(vals)
 
     def _ie_check_pending(self):
         if any(repair.result != "pending" for repair in self):
@@ -264,15 +168,15 @@ class IeRepair(models.Model):
         self._ie_check_pending()
         # Touched, so that an approval at the same time does not miss the result it has to book.
         self.sudo().attribution_id._ie_touch()
-        self._ie_action_write(
+        self._ie_system().write(
             {"result": result, "decided_by_id": self.env.uid, "decided_at": fields.Datetime.now()}
         )
         self._ie_book()
         return True
 
     def _ie_book(self):
-        """Book each result on the local date QC set it, or on that of the inspection's final result when
-        that is later: a repair never counts before its defect. Unbooked until both exist."""
+        """Book each result on the later of the day QC set it and the day the inspection's result
+        became final: a repair never counts before its defect. Then the credits follow (D18)."""
         Period = self.env["ie.period"]
         Credit = self.env["mes.credit"]
         for repair in self.sudo():
@@ -284,7 +188,8 @@ class IeRepair(models.Model):
                     Credit._mes_local_date(inspection.date_done, company),
                 )
                 date, period = Period._ie_booking(day, company)
-            repair._ie_action_write({"ie_date": date, "ie_period_id": period.id})
+            repair._ie_system().write({"ie_date": date, "ie_period_id": period.id})
+        self.sudo().credit_id._ie_repair_refresh()
 
     def action_ie_pass(self):
         return self._ie_decide("pass")
@@ -306,20 +211,16 @@ class IeRepair(models.Model):
         }
 
     def _ie_pass_partly(self, qty_passed):
-        """Pass some of the pieces; the rest become a failed repair of the same worker."""
+        """Pass some of the pieces; the rest become a failed line of the same repair credit."""
         self.ensure_one()
         self._ie_check_qc()
         self._ie_check_pending()
         rest = self.qty - qty_passed
-        self.qty = qty_passed
-        failed = self.create(
-            {
-                "attribution_id": self.attribution_id.id,
-                "employee_id": self.employee_id.id,
-                "qty": rest,
-                "note": self.note,
-            }
-        )
+        system = self._ie_system()
+        system.write({"qty": qty_passed})
+        failed = system.create(
+            {"credit_id": self.credit_id.id, "attribution_id": self.attribution_id.id, "qty": rest}
+        ).with_env(self.env)
         self._ie_decide("pass")
         failed._ie_decide("fail")
         return failed
@@ -338,7 +239,7 @@ class IeRepair(models.Model):
                         "This repair is booked in closed IE period %(period)s.", period=period.name
                     )
                 )
-        self._ie_action_write(
+        self._ie_system().write(
             {
                 "result": "pending",
                 "decided_by_id": False,
@@ -347,6 +248,44 @@ class IeRepair(models.Model):
                 "ie_period_id": False,
             }
         )
-        # a failed repair takes its pieces back
+        # A failed repair takes its pieces back.
         self._ie_check_quantity()
+        self.sudo().credit_id._ie_repair_refresh()
+        return True
+
+    def _ie_check_quantity(self):
+        """A defect's pending and passed repairs hold at most its pieces, and none if it is closed."""
+        attributions = self.sudo().attribution_id
+        attributions._ie_touch()
+        if attributions.disposition_id:
+            raise UserError(self.env._("This defect is closed: reopen it first."))
+        for attribution in attributions:
+            held = sum(
+                repair.qty for repair in attribution.repair_ids if repair.result != "fail"
+            )
+            if float_compare(held, attribution.qty, precision_digits=4) > 0:
+                raise UserError(
+                    self.env._(
+                        "%(repaired)s pieces would be under repair or repaired; the defect has %(qty)s.",
+                        repaired=f"{held:g}",
+                        qty=f"{attribution.qty:g}",
+                    )
+                )
+
+    def action_ie_remove(self):
+        """Remove pending repairs' credits, and so the repairs (D20)."""
+        self._ie_check_qc()
+        credits = self.sudo().credit_id
+        if any(repair.result != "pending" for repair in credits.ie_repair_ids):
+            raise UserError(self.env._("This repair has a result: return it to pending first."))
+        credits.write(
+            {
+                "active": False,
+                "removed": True,
+                "fixed": True,
+                "set_by_id": self.env.uid,
+                "set_at": fields.Datetime.now(),
+                "note": self.env._("Removed by quality control"),
+            }
+        )
         return True
