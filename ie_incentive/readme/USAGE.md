@@ -1,0 +1,14 @@
+- *Bonus → Monthly Records* shows each worker's month, up to yesterday while the month is open. The form shows the
+  figures and the families behind the leeway. In shadow mode they are complete but not payable.
+- Payroll reads closed months only.
+- *Time → Worker-Days* shows each day's threshold and threshold minutes. The form's *Ramp* page shows the runs
+  that lowered it.
+- Before closing a month, look at *Bonus → Paid Time to Check*: on these days a worker earned more minutes than
+  they were paid for, so the bonus is too high. Correct the attendance, approve the overtime, or move the credit,
+  then use *Recompute Period*. The period's form shows how many days are left.
+- *Reporting* has five reports on these figures:
+  - *Incentive Health*: excess minutes and the share of workers above the threshold, by month and grade;
+  - *Ramp Days*: whether ramp days are as hard to beat as normal days, through *Net against Threshold*;
+  - *Ramp Allowance*: the threshold minutes each changeover gave away, by line and product type;
+  - *Runs against Curve*: the efficiency lines reach on each day of a run, beside the share the curve asks;
+  - *Line and Style Efficiency*: efficiency by line, product type, style and month.

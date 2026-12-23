@@ -5,32 +5,34 @@ Industrial engineering bonus, part 7 and last of the IE-MES v1 modules:
 - the learner leeway, per family, up to a cap over the worker's history;
 - the monthly record's time, output, threshold and excess minutes, with its mode and *payable*;
 - the read of closed months by payroll;
-- the reports for shadow mode: incentive health, ramp days, runs against their curve.
+- the reports for shadow mode: incentive health, ramp days, runs against their curve, line and style efficiency;
+- the worker's monthly sheet.
 
 Design: `docs/IE-MES/IE_Technical_Design_v1.0.md` §9, §10, §11 (TD-46, TD-49, TD-OPEN-15); business rules:
 `docs/IE-MES/IE_Business_Logic_Spec_v1.1.md` §7.3, §8.4, §10, §11.4, §11.5, §14 (DEC-07, DEC-08, DEC-10, DEC-30, DEC-36);
-expected results: `docs/IE-MES/IE_Acceptance_Test_Cases_v1.1.md` (TC-INC-01 to 12, TC-MET-03, TC-PER-01, TC-PER-02,
+expected results: `docs/IE-MES/IE_Acceptance_Test_Cases_v1.1.md` (TC-INC-01 to 13, TC-MET-03, TC-PER-01, TC-PER-02,
 TC-PAY-01, TC-PAY-02, the bars of TC-CO-01 to 07).
 
 ## Steps
 
 | # | Scope | Status | Result |
 |---|---|---|---|
-| 1 | Worker-days: the threshold factor, threshold minutes, ramp lines with the ramp allowance, earned minutes without paid time and their list. `18.0.1.0.0`. Tests (9) | specified 2026-12-23, awaiting Peter's review | |
-| 2 | The monthly record: family lines and leeway, the figures, mode and payable, the payroll read, the screens. `18.0.2.0.0`. Tests (12) | specified 2026-12-23, awaiting Peter's review | |
-| 3 | Reports: incentive health, ramp days against normal days, ramp allowance, runs against their curve. `18.0.3.0.0`. Tests (4) | specified 2026-12-23, awaiting Peter's review | |
+| 1 | Worker-days: the threshold factor, threshold minutes, ramp lines with the ramp allowance, earned minutes above paid time and their list. `18.0.1.0.0`. Tests (9) | done 2026-12-23 | 9 post-tests; 137 with `ie_time`, `ie_quality` and `ie_skill`; UI checked |
+| 2 | The monthly record: family lines and leeway, the figures, mode and payable, the payroll read, the screens. `18.0.2.0.0`. Tests (12) | done 2026-12-23 | 21 post-tests; 149 with `ie_time`, `ie_quality` and `ie_skill`; UI checked |
+| 3 | Reports: incentive health, ramp days against normal days, ramp allowance, runs against their curve, line and style efficiency, by product type too. `18.0.3.0.0`. Tests (4) | code delivered 2026-12-23; tests and UI check pending | |
+| 4 | The worker's monthly sheet, printed from the monthly record (function map 8.14). `18.0.4.0.0`. Its content and wording are specified before it is built | agreed 2026-12-23, to be specified | |
 
-## Points for Peter
+## Points decided (Peter, 2026-12-23)
 
-| # | Point | Recommendation |
+| # | Point | Decision |
 |---|---|---|
-| P1 | **Output on a day without paid minutes becomes excess in full.** NAM is 0, so the threshold is 0 and every earned minute is above it. A missing attendance record, or overtime nobody approved, therefore raises the bonus: a day of 400 earned minutes without attendance adds 400 minutes. On the test instance 3 of the 4 worker-days with earned minutes are like this. No document covers it | **Show it, change no figure, block nothing.** Each worker-day carries its *Earned without Paid Time*; a list shows those days and the period's form counts them, to be settled before *Close*. Not a block: overtime management refuses to approve would hold the month open for good. Late credits and repairs do not count, since both are often booked on a day the worker was away (D4) |
-| P2 | **The cost of the ramp** (TD-OPEN-15): the threshold minutes a run's ramp gave away, Σ (θ − θ_day) × NAM | **Add it.** The figures are already at hand: one field on the ramp line, summed per run, style or line. It shows what a changeover costs in bonus threshold and is the basis for tuning the curves (D3). It enters no pay figure |
-| P3 | **Two v1 reports belong to no module:** the observed efficiency of runs against their curve (function map 8.8; `ie_base` has only the class mix) and capture monitoring (8.12) | **8.8 here,** step 3: it needs NAM, the runs and the proven families, which meet only in this module (D10). **8.12 as a later step of `ie_time`,** which has coverage and finish scans; specified there, not here |
+| P1 | **Output on a day without enough paid minutes becomes excess.** Without paid minutes NAM and the threshold are 0, so all of it counts. On the test instance 3 of the 4 worker-days with earned minutes are like this | Attendance stays the clock (spec DEC-46). The days are listed and counted on the period, to be corrected before *Close*; no figure changes and nothing is blocked (D4). Working minutes from the day's scans were considered and set aside |
+| P2 | **The cost of the ramp** (TD-OPEN-15): the threshold minutes a run's ramp gave away | Added on the ramp lines (D3). It enters no pay figure |
+| P3 | **Reports without a module** and gaps in the reports | Runs against their curve here, widened to line and style efficiency (D10); the worker's monthly sheet as step 4. Capture monitoring (8.12) deferred. The self-funding analysis (7.9) gets its own design after this module |
 
 ## Divergences from the design
 
-To be corrected in the technical design once agreed:
+Agreed and corrected in the technical design on 2026-12-23 (TD-84):
 - **No step of its own in the close** (§10, step 3). The closing period's worker-days are rebuilt by `ie_time`'s step, and the
   monthly figures with them (D6). They depend on nothing `ie_skill`'s step writes afterwards: that step only touches the next
   period's records.
@@ -47,15 +49,15 @@ To be corrected in the technical design once agreed:
 | # | Decision |
 |---|---|
 | D1 | **θ of a day** (spec §8.4), in the worker-day rebuild, from the credits the worker has booked on the day:<br>• a **production** credit with a run takes the r of that run's day on its `credit_date`; without a run, or beyond the curve, r = 1. Repair credits count at 1;<br>• s = the earned minutes of the credits with r < 1, by run day, ÷ the day's `em_gross`;<br>• `theta_day` = max(θ_floor, θ × (1 − Σ s × (1 − r))), and `tm` = `theta_day` × `nam`, both from unrounded values;<br>• a day without earned minutes has θ.<br>`ie.theta` and `ie.theta_floor` are read on the period's first day, once per worker and period, and passed to the days through the context. |
-| D2 | **Where it hooks in.** `ie_time`'s extension points are enough; `ie_time` does not change:<br>• `_ie_day_extras` gathers the ramp shares and the earned minutes booked on their own date;<br>• `_ie_finish_day`, after `super()`, computes `theta_day`, `tm` and `em_unpaid` from the day's final figures;<br>• `_ie_write_day` takes the ramp lines out of the values, calls `super()` and writes the lines when they differ. |
+| D2 | **Where it hooks in.** `ie_time`'s extension points are enough; `ie_time` does not change:<br>• `_ie_day_extras` gathers the ramp shares and the earned minutes booked on their own date;<br>• `_ie_finish_day`, after `super()`, computes `theta_day`, `tm`, `em_unpaid` and the ramp lines' values from the day's final figures;<br>• `_ie_write_day` takes the ramp lines out of the values, calls `super()` and writes the lines when they differ. |
 | D3 | **Ramp lines** (`ie.worker.day.ramp`): one per run day with r < 1 behind the day, so that a worker's bar can be explained. `share` = the run day's part of `em_gross`. `allowance` (P2) = the day's (θ − θ_day) × NAM, split over its lines by share × (1 − r), so the lines add up to what the day was given, the floor included. |
-| D4 | **Earned without paid time** (P1): `em_unpaid` = the day's production earned minutes booked on their own date, when the day is final (`provisional` false) and has no paid minutes; else 0. Nothing is deducted. |
+| D4 | **Earned above paid time** (P1; spec §5.1): `em_unpaid` = max(0, the day's production earned minutes booked on their own date − `paid_minutes`) when the day is final (`provisional` false); else 0. It covers a missing record (all of the output), one that is too short, and overtime not approved. Late credits and repairs are left out. Nothing is deducted. |
 | D5 | **Leeway** (spec §10.1), one `ie.worker.period.family` per family with earned minutes in the period:<br>• `em_period` = Σ `em_gross` of the worker's day lines in the period; `em_before` = the same over all days before the period's first day, closed periods and repairs included;<br>• `proven` = the family is in the record's own `proven_family_ids`; `skill_evaluated` as the family is now;<br>• `leeway` = (`ie.k_learn` − 1) × min(`em_period`, max(0, `ie.leeway_cap` − `em_before`)) when skill-evaluated and not proven; else 0.<br>The cap never resets, also not after inactivity. Deductions do not lower the leeway: it is on gross minutes. |
 | D6 | **The monthly figures** (technical design §9.3), written on `ie.worker.period` by `_ie_refresh_figures()`:<br>• **When:** `ie.worker.day._ie_rebuild_worker`, after `super()` (which includes `ie_skill`'s record), for each rebuilt period, the earlier first. So every night, on *Recompute Period* and in the close, whose rebuild covers only the closing period and keeps its error handling.<br>• **From** the stored worker-days, by one grouped query per worker and period; only differences are written.<br>• **A record without worker-days** gets zeros: a grade set by hand before the first credit, or a worker whose credits were moved away.<br>• **Closed periods** are never refreshed.<br>• **An open month** is to date: worker-days stop at yesterday. |
 | D7 | **Excess** = max(0, IM − TM) over the month, never per day (TC-INC-09). IM = `em_net` + `leeway`. No multiplier (DEC-30), no eligibility flag (DEC-39), no money. |
 | D8 | **Ratios.** `m1`, `m2`, `m3` on the record and `theta_day` on the day are percentages; grouped, each is a ratio of sums, through `_read_group_select` as `ie_time` does (its D11). `theta_day` grouped = Σ TM ÷ Σ NAM. |
 | D9 | **Payroll's read** (TD-49): `hr.employee.ie_period_record(date)`, for one employee, with the caller's own rights (payroll officers are IE users):<br>• no IE start date in the employee's company, or a date before it: an empty record;<br>• the month is not closed, or has no period yet: `UserError`, *IE period %(period)s is not closed.*;<br>• closed: the worker's record, or an empty one when the worker has none, whose figures read as 0.<br>`payable` is false in shadow mode; the figures are the same. What payroll does with them is payroll's design. |
-| D10 | **Runs against their curve** (P3), an SQL view with a row per run day, worker and family:<br>• `em` = the production credits of the run booked on that day; `nam` = the worker-day's NAM × `em` ÷ its `em_gross`, the same share as in θ;<br>• `efficiency` = Σ `em` ÷ Σ `nam`; `curve` = r, weighted by `nam`;<br>• `proven`, from the month's family line, so that learners can be left out when curves are tuned, as spec §14.2 asks.<br>Run days after the curve's last day are included: they give the efficiency the ramp days are compared with. |
+| D10 | **Runs against their curve** (P3), a query (`_table_query`, so that no database view blocks later column changes) with a row per run day, worker and family:<br>• `em` = the production credits of the run booked on that day; `nam` = the worker-day's NAM × `em` ÷ its `em_gross`, the same share as in θ;<br>• `efficiency` = Σ `em` ÷ Σ `nam`, over days with available time: output on a day without paid minutes counts in `em` only; `curve` = r, weighted by `nam`;<br>• `proven`, from the month's family line, so that learners can be left out when curves are tuned, as spec §14.2 asks.<br>Run days after the curve's last day are included: they give the efficiency the ramp days are compared with.<br>• **Line and style efficiency** (function map 8.13) reads the same rows by line, product type, style and month.<br>• **Product type** (Peter, 2026-12-23) is the style's `ie_product_type_id` as it is now, here and on the ramp lines: how a line does on a kind of garment, before it takes a new style of that kind.<br>• **Not the line efficiency M4,** which counts whole worker-days on the day's line, days without output included (*Worker-Days*). |
 | D11 | **Ramp days against normal days** (spec §14.3). A ramp day runs at a lower efficiency by design, so the two are compared through *Net against Threshold* = Σ `em_net` ÷ Σ `tm`: over 100% is above the bar on both. The leeway is monthly and is not in it. |
 | D12 | **Read only for everyone,** like `ie_skill`'s models: the rebuild writes with elevated rights. |
 
@@ -122,9 +124,9 @@ ie_incentive/
 |---|---|---|
 | `theta_day` | Float `(16, 4)` | *Threshold %*, readonly, `aggregator="avg"` (D8) |
 | `tm` | Float `(16, 4)` | *Threshold Minutes*, readonly |
-| `em_unpaid` | Float `(16, 4)` | *Earned without Paid Time*, readonly (D4) |
+| `em_unpaid` | Float `(16, 4)` | *Earned above Paid Time*, readonly (D4) |
 | `ramp_line_ids` | One2many `ie.worker.day.ramp` | readonly |
-| `ramp_day` | Boolean | step 3; stored compute from `ramp_line_ids` |
+| `ramp_day` | Boolean | *Ramp Day*, readonly; step 3; written by the rebuild: the day has ramp lines |
 | `on_threshold` | Float `(16, 4)` | step 3; *Net against Threshold %*, stored compute `em_net` ÷ `tm`, `aggregator="avg"` (D11) |
 
 Methods: `_ie_rebuild_period` (the two parameters into the context), `_ie_day_extras`, `_ie_finish_day`, `_ie_write_day`,
@@ -144,7 +146,7 @@ D1; step 2: `_ie_rebuild_worker` (D6).
 | `share` | Float `(16, 4)` | *Share of Output %* |
 | `allowance` | Float `(16, 4)` | *Ramp Allowance*, minutes (D3) |
 | `employee_id`, `date`, `period_id`, `company_id` | related to the day | stored |
-| `line_id`, `product_tmpl_id`, `ramp_class` | related to the run | stored; `line_id` is the run's line, not the worker-day's |
+| `line_id`, `product_tmpl_id`, `product_type_id` (step 3), `ramp_class` | related to the run | stored; `line_id` is the run's line, not the worker-day's |
 
 SQL constraint: unique (`day_id`, `run_id`, `day_number`).
 
@@ -160,7 +162,7 @@ in a few minutes.
 
 | Field | Type | Notes |
 |---|---|---|
-| `ie_unpaid_count` | Integer | *Days Earned without Paid Time*; compute, not stored: the period's worker-days with `em_unpaid` > 0 |
+| `ie_unpaid_count` | Integer | *Days with Paid Time to Check*; compute, not stored: the period's worker-days with `em_unpaid` > 0 |
 
 `action_ie_unpaid()`: opens those days.
 
@@ -178,14 +180,14 @@ Every field readonly, minutes as Float `(16, 2)`.
 | `im` | *Incentive Minutes* | `em_net` + `leeway` |
 | `tm` | *Threshold Minutes* | Σ of the worker-days |
 | `excess` | *Excess Minutes* | max(0, `im` − `tm`) |
-| `em_unpaid` | *Earned without Paid Time* | Σ of the worker-days (D4) |
+| `em_unpaid` | *Earned above Paid Time* | Σ of the worker-days (D4) |
 | `m1`, `m2`, `m3` | *M1 Efficiency %*, *M2 Incentive %*, *M3 Overall %* | stored compute: `em_net` ÷ `nam`, `im` ÷ `nam`, `em_gross` ÷ `paid_minutes`; 0 without a denominator |
 | `mode` | *Mode* | related `period_id.mode`, stored |
 | `payable` | *Payable* | stored compute: `mode` is live |
 | `family_figure_ids` | *Families* | One2many `ie.worker.period.family` |
 | `above_threshold` | *Above Threshold %* | step 3; stored compute: 100 when `excess` > 0, else 0, `aggregator="avg"`: grouped, the share of workers |
 
-Methods: `_ie_refresh_figures()` (D5, D6); `_read_group_select` (D8).
+Methods: `_ie_refresh_figures()` (D6, D7); `_ie_family_figures()` (D5), the lines' values; `_ie_write_families(families)`; `_read_group_select` (D8).
 
 ### `ie.worker.period.family` (step 2) — `models/ie_worker_period_family.py`
 
@@ -209,7 +211,7 @@ SQL constraint: unique (`worker_period_id`, `family_id`).
 
 ### `ie.run.observation` (step 3) — `models/ie_run_observation.py`
 
-*Run against Curve*, `_auto = False`, an SQL view (D10): `run_id`, `line_id`, `product_tmpl_id`, `familiarity`, `ramp_class`,
+*Run Efficiency*, `_auto = False`, a query (D10), `_order` `date desc, id`; a row's id is its first credit's: `run_id`, `line_id`, `product_tmpl_id`, `product_type_id`, `familiarity`, `ramp_class`,
 `date`, `day_number`, `employee_id`, `family_id`, `proven`, `em`, `nam`, `efficiency` and `curve` (percentages, `aggregator="avg"`,
 grouped as in D10 through `_read_group_select`), `company_id`.
 
@@ -217,11 +219,11 @@ grouped as in D10 through `_read_group_select`), `company_id`.
 
 | File | Content |
 |---|---|
-| `views/ie_worker_day_views.xml` | Worker-day list: `theta_day` and `tm`, shown; `em_unpaid`, optional. Form: threshold, threshold minutes, earned without paid time when there is any, and a page *Ramp* with the ramp lines. Search: *Ramp Days*, *Earned without Paid Time*. The action *Earned without Paid Time* |
-| `views/ie_period_views.xml` | Period form: `ie_unpaid_count` with a button to the list, when it is not 0 |
-| `views/ie_worker_period_views.xml` | Step 2. *Worker Grades'* form gets a page *Bonus* (time, output, threshold, excess, metrics, mode, payable) and a page *Families* (the lines behind the leeway). A list of its own for *Monthly Records*: period, worker, paid, off-standard, NAM, gross, deductions, net, leeway, threshold minutes, excess, M1, M2, grade, payable, with totals. Search: *Above Threshold*, *Payable*, *Graded* (G2 and above), *Earned without Paid Time* |
-| `views/ie_incentive_report_views.xml` | Step 3. Pivots and graphs: *Incentive Health* (monthly records by period and grade: excess, above threshold, M2), *Ramp Days* (worker-days, ramp day against normal day, by month: NAM, M1, threshold, net against threshold), *Ramp Allowance* (ramp lines by line and style), *Runs against Curve* (run days in rows, ramp class in columns: efficiency, curve; filters *Proven Families*, *New*, *Return*) |
-| `views/ie_incentive_menus.xml` | *Industrial Engineering → Bonus* (sequence 19): *Monthly Records* (step 2), *Earned without Paid Time*. *Reporting* (step 3): *Incentive Health* 50, *Ramp Days* 60, *Ramp Allowance* 70, *Runs against Curve* 80 |
+| `views/ie_worker_day_views.xml` | Worker-day list: `theta_day` and `tm`, shown; `em_unpaid`, optional. Form: threshold, threshold minutes, earned above paid time when there is any, and a page *Ramp* with the ramp lines. Search: *Ramp Days*, *Earned above Paid Time*. The action *Paid Time to Check*, with a list of its own: date, worker, line, paid minutes, production minutes, minutes above |
+| `views/ie_period_views.xml` | Period form: a notice with `ie_unpaid_count` and a button to the list, when it is not 0 and the period is not closed |
+| `views/ie_worker_period_views.xml` | Step 2. *Worker Grades'* form gets a page *Bonus* (time, output, threshold, excess, metrics, mode, payable) and a page *Families* (the lines behind the leeway). A list of its own for *Monthly Records*: period, worker, paid, off-standard, NAM, gross, deductions, net, leeway, threshold minutes, excess, M1, M2, grade, payable, with totals. Search: *Above Threshold*, *Payable*, *Graded* (G2 and above), *Earned above Paid Time* |
+| `views/ie_incentive_report_views.xml` | Step 3. Pivots and graphs: *Incentive Health* (monthly records by period and grade: excess, above threshold, M2), *Ramp Days* (worker-days, ramp day against normal day, by month: NAM, M1, threshold, net against threshold), *Ramp Allowance* (ramp lines by line and product type, by month), *Runs against Curve* (run days in rows, ramp class in columns: efficiency, curve; filters *Proven Families*, *New*, *Return*), *Line and Style Efficiency* (the same rows by line and product type, by month; by style through *Group By*; a graph by week) |
+| `views/ie_incentive_menus.xml` | *Industrial Engineering → Bonus* (sequence 19): *Monthly Records* (step 2), *Paid Time to Check*. *Reporting* (step 3): *Incentive Health* 50, *Ramp Days* 60, *Ramp Allowance* 70, *Runs against Curve* 80, *Line and Style Efficiency* 90 |
 
 All lists and forms carry `create="0" edit="0" delete="0"`.
 
@@ -231,22 +233,23 @@ All classes are `@tagged("post_install", "-at_install")`.
 
 ### `tests/common.py` — `IeIncentiveCommon(IeSkillCommon)`
 
-Helpers: `_ramp_run(style class, days)`, a run with its days and curve; `_month(worker, families, paid, grants, …)`, worker-days
-written directly, for the calculated cases.
+The style has class R2. IE starts on 1 September 2026, so runs from 30 November on take their class. Helpers: `_run(line)`;
+`_override(run, ramp class)`, as an IE engineer; `_ramp(day)`, the day's ramp lines as tuples. Step 2: `_month(worker, families,
+paid, grants, …)`, worker-days written directly, for the calculated cases.
 
 ### Step 1: `tests/test_threshold.py`
 
 | Test | Asserts |
 |---|---|
 | `test_theta_formula` | TC-INC-07: the seven bars, on `_ie_theta` |
-| `test_ramp_day` | credits on an R2 run's day 1: 35.0%, `tm`, one ramp line with day, r and share; an established day: 70% and no line |
+| `test_ramp_day` | credits on an R2 run's day 1: 35.0%, `tm`, one ramp line with day, r and share; an established day: 70% and no line; both grouped: Σ TM ÷ Σ NAM |
 | `test_mixed_day` | half the output on the run, half on another style: 52.5%; a passed repair in the day counts at r = 1 |
 | `test_day_without_output` | paid, no credits: 70% |
 | `test_late_credits` | TC-CO-07: 38.5% for the late credit at day 2's r; 70% without a run day; two late credits from two days of one run give two lines |
 | `test_allowance` | the lines add up to (θ − θ_day) × NAM, with one run, two runs and the floor |
 | `test_override` | an override changes the bar after a rebuild, and triggers it |
 | `test_parameter_dates` | TC-INC-10: θ 0.72 from 1 December applies to December; a version of the 15th from January |
-| `test_unpaid` | output without attendance on a final day: `em_unpaid`, the period's count; 0 on a provisional day, for a late credit, for a repair, and once attendance is there |
+| `test_unpaid` | TC-INC-13: output without attendance on a final day: `em_unpaid`, the period's count and list; the difference with too little attendance; 0 on a provisional day, for a repair, and once attendance is there. A late credit: in `test_late_credits` |
 
 ### Step 2: `tests/test_monthly_record.py`
 
@@ -271,8 +274,8 @@ written directly, for the calculated cases.
 |---|---|
 | `test_grouped_ratios` | M2, threshold and net against threshold grouped as ratios of sums |
 | `test_above_threshold` | the share of graded workers with excess |
-| `test_ramp_days` | ramp and normal days separated; net against threshold on each |
-| `test_run_observation` | efficiency per run day against r; a worker on two runs in a day split by output; learners left out by *proven* |
+| `test_ramp_days` | ramp and normal days separated; net against threshold on each; the ramp allowance by product type and line; the flag after an override |
+| `test_run_observation` | efficiency per run day against r; a worker on two runs in a day split by output; learners left out by *proven*; output without paid time left out of the efficiency; by product type; read as an IE user |
 
 **Checked by hand:** the screens, as an IE user and as an IE manager.
 
@@ -281,4 +284,4 @@ written directly, for the calculated cases.
 | File | Content |
 |---|---|
 | `readme/DESCRIPTION.md` | The bonus part of industrial engineering: a threshold per worker-day, lower while a line learns a new style; extra credit for workers learning a family; and, per month, the minutes earned above the threshold. No money: payroll decides what they are worth |
-| `readme/USAGE.md` | *Bonus → Monthly Records* shows each worker's month, up to yesterday while the month is open. Before closing a month, look at *Earned without Paid Time*: these days have output but no paid minutes, so all of it counts above the threshold. Correct the attendance, approve the overtime, or move the credit. In shadow mode the figures are complete but not payable. Payroll reads closed months only |
+| `readme/USAGE.md` | *Bonus → Monthly Records* shows each worker's month, up to yesterday while the month is open. Before closing a month, look at *Paid Time to Check*: on these days a worker earned more minutes than they were paid for, so the bonus is too high. Correct the attendance, approve the overtime, or move the credit. In shadow mode the figures are complete but not payable. Payroll reads closed months only |

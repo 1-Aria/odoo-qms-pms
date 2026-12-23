@@ -74,6 +74,7 @@
 | DEC-43 | **Every attributed defect ends in an outcome** (§6.7): its pieces are repaired, or closed without repair with QC's usage decision (accept, scrap, return to supplier, downgrade to seconds). A decision changes no IE figure and moves no stock. | Agreed 2026-12-21 (Peter) |
 | DEC-44 | **Quality analysis is QC's; IE keeps the worker's figures** (§6.6). Defects by code, checkpoint, severity and line, DHU and the Pareto are QMS's quality report, which takes each order's line from its bundles. Defects by operation are QC's, from the attributions, without workers. IE keeps what pay and skill read: deductions, repair credits, and the defect rate per worker and family, shown with skill. IE has no line defect rate of its own. | Agreed 2026-12-22 (Peter) |
 | DEC-45 | **Repairs are scanned like production** (§4.2, §6.5). A defect that names its operation, on a confirmed inspection, with pieces open, is cleared for repair. The worker scans the *Repair* card, then the bundle's coupon: a repair credit for the open pieces, timed by its scans like any bundle, counting once QC passes it. No repair SAM: the operation's SAM; shadow mode measures repair time against it (OPEN-17). | Agreed 2026-12-22 (Peter); replaces repairs recorded on a form (2026-12-21) |
+| DEC-46 | **Attendance stays the clock; days whose output exceeds their paid minutes are shown before the close** (§5.1, §11.2).<br>• **Considered:** working minutes derived from the day's first and last scan. Not adopted: the worker controls when they scan, while a late arrival, an early departure or a missing attendance record already costs them more pay than a bonus could return.<br>• **What remains** is an attendance record to correct: IE lists the days, figures follow the corrected attendance while the period is open, and nothing is blocked. | Agreed 2026-12-23 (Peter); confirms DEC-02 and DEC-32 |
 | DEC-37 | **Bundle time and idle time are analytics.** Idle time per worker-day = paid − granted − bundle minutes. It is reported per worker, line and day, and is the evidence leaders use when granting off-standard time. Neither enters pay. | Agreed 2026-12-11 |
 
 ### 0.2 Decisions of v0.6 no longer in force
@@ -294,6 +295,7 @@ Scans can arrive hours after they were made (DEC-27). Each is judged when it arr
 - **Provisional days:** until attendance for a day is complete, its A is provisional, using the working calendar's expected minutes.
   - Each period records the date up to which attendance is complete.
   - A period closes only once that date has reached the period's last day (§11.2).
+- **Output above paid time** (DEC-46). A day whose attendance is missing or too short, or whose overtime was not approved, has output with too little time against it, or none, which raises the excess. Once attendance is complete for the day, IE lists every worker-day whose production of that day earned more minutes than were paid, with the difference. Late credits and repairs do not count, since both may be booked on a day the worker was away. No figure changes: attendance is corrected, overtime approved or the credit moved while the period is open.
 
 ### 5.2 Off-standard grants (DEC-31)
 **A grant records** worker, date, code, minutes and note; who requested it; and who approved or refused it, and when.
@@ -525,6 +527,7 @@ The curve gives r(d), the share of the normal threshold on run day d. After the 
 - **Repair credits** count at r = 1.
 - **Late credits** count at the r of their run on their credit date, or at r = 1 without one (§8.1).
 - **A day without EM_g** has θ_day = θ.
+- **The ramp allowance** of a day is (θ − θ_day) × NAM: the threshold minutes the ramp gave away. Reported per run, line and style, it shows what a changeover costs and helps tune the curves. It enters no pay figure.
 - **θ** `[P 0.70]` must be reachable by a typical worker on an established style, in families they have proven. **θ_floor** `[P 0.30]`.
 
 *Examples (θ = 0.70):*
@@ -705,7 +708,7 @@ A period can be closed when:
 - attendance is complete through its last day (§5.1);
 - no grant request dated in the period is waiting for approval (§5.2).
 
-Open review items do not block it; they are listed (DEC-33). Neither do pending repairs, which are booked when QC sets their result (§6.5). The close then:
+Open review items do not block it; they are listed (DEC-33). Nor do days whose output exceeds their paid minutes, which are counted on the period (§5.1, DEC-46). Neither do pending repairs, which are booked when QC sets their result (§6.5). The close then:
 1. makes the period's worker-days and monthly records final;
 2. evaluates the families (§9.3, §9.4), proposes grades for the next period (§9.6) and applies inactivity (§9.7);
 3. locks the period.
@@ -814,7 +817,8 @@ What payroll pays during shadow mode is payroll's decision (OPEN-12).
 - valuation from IE's SAM: `mrp_bom_conversion_cost` values MOs meanwhile;
 - SAM dispute records (v0.6 §5.4);
 - costing: CPM, CM cost, E_plan (v0.6 §6);
-- the self-funding check (v0.6 §11.8): payroll plans to provide labour cost per period;
+- the self-funding check (v0.6 §11.8): payroll plans to provide labour cost per period. To be designed right after the v1 modules and before the simulation (Peter, 2026-12-23), since management needs it to approve the scheme;
+- capture monitoring (review list volume, coverage and finish scans by line, terminals not synced), deferred on 2026-12-23;
 - analytics beyond the reports named in this spec.
 
 **Out of scope:**
@@ -931,3 +935,4 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 1.1 | 2026-12-22 | **Quality analysis is QC's** (Peter): new DEC-44; §6.6 rewritten. IE keeps the worker and family defect rate (a skill criterion) and failed repairs by repairer; defects by code, checkpoint, line and operation, DHU and the Pareto are QMS's; IE's line defect rate is dropped. |
 | 1.1 | 2026-12-22 (skill and repairs) | **Skill revised and repairs scanned** (Peter, 2026-12-22).<br>• **DEC-29 revised:** families are data (*proven* or *below*, no approval); not working in a family does not lower it; the grade is the IE's decision, proposed at every close while the profile differs, a rejection giving its reason each time; inactivity after 180 days without credits; no grades by hand at the start. §9.3–9.8 rewritten; the warning, the two-strike rule and the per-family lapse removed.<br>• **A family is evaluated** only with credited production pieces in the window (§9.3).<br>• **New DEC-45:** repairs are scanned and timed as credits, counting once QC passes them; §4.2, §4.3, §6.5, §9.2; OPEN-17 (repair time against the SAM).<br>• DEC-05, DEC-07 and DEC-12 reworded; §1.1, §2 (credit, proven family, grade), §8.4, §10.1, §10.4–10.5, §11.2, §11.4, §11.5, §12, §13, §14 carried through. |
 | 1.1 | 2026-12-23 | **Inactivity** (Peter), DEC-29, §9.7, §12: `[P 365]` days instead of 180, which a maternity leave can pass; a grade set by hand counts as activity. |
+| 1.1 | 2026-12-23 (before the bonus) | New DEC-46 (Peter): attendance stays the clock, and days whose output exceeds their paid minutes are listed before the close (§5.1, §11.2). §8.4: the ramp allowance, reported only. §15: the self-funding check designed right after the v1 modules; capture monitoring deferred. |

@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_worker_period_view_form" model="ir.ui.view">
+        <field name="name">ie.worker.period.form.incentive</field>
+        <field name="model">ie.worker.period</field>
+        <field name="inherit_id" ref="ie_skill.ie_worker_period_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='evaluations']" position="before">
+                <page name="bonus" string="Bonus">
+                    <div class="alert alert-warning" role="alert"
+                         invisible="not em_unpaid or period_state == 'closed'">
+                        Some days earned more minutes than were paid, which raises the excess. Check their attendance in <b>Bonus / Paid Time to Check</b>.
+                    </div>
+                    <group>
+                        <group string="Time">
+                            <field name="paid_minutes"/>
+                            <field name="os_minutes"/>
+                            <field name="os_summary" invisible="not os_summary"/>
+                            <field name="nam"/>
+                            <field name="em_unpaid" invisible="not em_unpaid"/>
+                        </group>
+                        <group string="Output">
+                            <field name="em_gross"/>
+                            <field name="dd"/>
+                            <field name="em_net"/>
+                            <field name="leeway"/>
+                        </group>
+                        <group string="Excess">
+                            <field name="im"/>
+                            <field name="tm"/>
+                            <field name="excess"/>
+                            <field name="mode"/>
+                            <field name="payable"/>
+                        </group>
+                        <group string="Ratios">
+                            <field name="m1"/>
+                            <field name="m2"/>
+                            <field name="m3"/>
+                        </group>
+                    </group>
+                </page>
+                <page name="families" string="Families">
+                    <field name="family_figure_ids">
+                        <list create="0" edit="0" delete="0">
+                            <field name="family_id"/>
+                            <field name="skill_evaluated"/>
+                            <field name="proven"/>
+                            <field name="em_before"/>
+                            <field name="em_period" sum="Total"/>
+                            <field name="leeway" sum="Total"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="ie_worker_period_view_search" model="ir.ui.view">
+        <field name="name">ie.worker.period.search.incentive</field>
+        <field name="model">ie.worker.period</field>
+        <field name="inherit_id" ref="ie_skill.ie_worker_period_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='inactive_workers']" position="after">
+                <separator/>
+                <filter name="above_threshold" string="Above Threshold" domain="[('excess', '>', 0)]"/>
+                <filter name="payable" string="Payable" domain="[('payable', '=', True)]"/>
+                <filter name="graded" string="Graded" domain="[('grade', '!=', 'G1')]"/>
+                <filter name="with_time" string="With Available Time" domain="[('nam', '>', 0)]"/>
+                <filter name="unpaid" string="Earned above Paid Time" domain="[('em_unpaid', '>', 0)]"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="ie_worker_period_view_list_monthly" model="ir.ui.view">
+        <field name="name">ie.worker.period.list.monthly</field>
+        <field name="model">ie.worker.period</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <list string="Monthly Records" create="0" edit="0" delete="0">
+                <field name="period_id"/>
+                <field name="employee_id"/>
+                <field name="paid_minutes" sum="Total"/>
+                <field name="os_minutes" sum="Total"/>
+                <field name="nam" sum="Total"/>
+                <field name="em_gross" sum="Total"/>
+                <field name="dd" sum="Total" optional="show"/>
+                <field name="em_net" sum="Total"/>
+                <field name="leeway" sum="Total"/>
+                <field name="im" sum="Total" optional="hide"/>
+                <field name="tm" sum="Total"/>
+                <field name="excess" sum="Total"/>
+                <field name="m1"/>
+                <field name="m2"/>
+                <field name="m3" optional="hide"/>
+                <field name="em_unpaid" sum="Total" optional="hide"/>
+                <field name="grade"/>
+                <field name="payable"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_ie_monthly_record" model="ir.actions.act_window">
+        <field name="name">Monthly Records</field>
+        <field name="res_model">ie.worker.period</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="ie_skill.ie_worker_period_view_search"/>
+        <field name="context">{'search_default_this_month': 1}</field>
+        <field name="view_ids" eval="[
+            Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('ie_worker_period_view_list_monthly')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('ie_skill.ie_worker_period_view_form')}),
+        ]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No monthly records yet</p>
+            <p>Each worker's month: time, output, threshold and the minutes above it. The nightly rebuild keeps open months up to date.</p>
+        </field>
+    </record>
+</odoo>

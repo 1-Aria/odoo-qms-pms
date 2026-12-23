@@ -97,7 +97,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 3. Earned minutes, defects, repair, SAM | TC-EM-01 … 10 | 2.2, 2.3, 5.6, 6.2, 7.5 |
 | 4. Metrics | TC-MET-01 … 03 | 6.3, 8.10 |
 | 5. Skill | TC-SK-01 … 14 | 6.4, 6.5, 7.7, 8.11 |
-| 6. Bonus | TC-INC-01 … 12 | 6.6, 6.7, 7.1–7.3 |
+| 6. Bonus | TC-INC-01 … 13 | 6.6, 6.7, 7.1–7.3 |
 | 7. Ramp-up | TC-CO-01 … 07 | 4.5, 8.8 |
 | 8. Periods and payroll | TC-PER-01 … 03, TC-PAY-01 … 02 | 7.8, 10.1–10.3 |
 
@@ -690,6 +690,15 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
   - No leeway on families that are not skill-evaluated (buttonholing).
   - Leeway on a skill-evaluated family not proven by the period's first day. A family proven at a close loses its leeway from the next period, with no approval (TC-SK-08).
 
+### TC-INC-13 · Output above paid time
+**Spec:** §5.1, §11.2, DEC-46 · **Type:** Rule · **Priority:** P1
+- **Given:** Attendance is complete through 10 November. On 9 November a worker's own production earned 400 minutes, and no attendance is recorded.
+- **Then:**
+  - The day is listed with **400** minutes above paid time, and the period shows one such day. No figure changes and the close is not blocked.
+  - **Attendance recorded for 300 minutes only:** listed with **100**.
+  - **Attendance corrected to 480 minutes:** no longer listed after the rebuild, and the day's threshold is 0.70 × 480 = 336.
+  - **Not listed:** a day whose attendance is not complete yet; late credits; repairs.
+
 ---
 
 ## 7. Ramp-up
@@ -879,3 +888,4 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 1.1 | 2026-12-22 | Spec DEC-44 (Peter): **TC-EM-04**'s material defect is counted in QC's analysis, not in an IE line rate. No figure changes; still 70 cases, 49 computed or checked. |
 | 1.1 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45 (Peter). **TC-SK-07 to 14 rewritten:** families proven or below as data; repairs alone do not make a family evaluated; upgrades and downgrades proposed every close and decided by the IE, rejections with reasons; no lapse per family; inactivity after 180 days; a grade by hand applies to the month it is made in; no grades by hand at the start. **TC-SK-01, 04** wording. **TC-EM-06:** the repair scanned and timed, scans not cleared to the review list, a repair set by hand. **TC-INC-01 to 06, 12**, TC-PER-01, TC-PAY-01, F3, F4 and Appendix A: *proven* and *approved grade*. Still **70 cases**; the calculator's skill rules are rewritten to match and it computes or checks 49. |
 | 1.1 | 2026-12-23 | Spec §9.7 (Peter): **TC-SK-10**, inactivity after 365 days instead of 180, and a grade by hand counts as activity. Still 70 cases, 49 computed or checked. |
+| 1.1 | 2026-12-23 (before the bonus) | Spec DEC-46 (Peter): new **TC-INC-13**, output above paid time. 71 cases, 49 computed or checked. |

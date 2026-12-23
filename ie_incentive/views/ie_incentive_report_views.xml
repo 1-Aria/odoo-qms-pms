@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <!-- Incentive health (function map 8.6): monthly records -->
+    <record id="ie_worker_period_view_pivot_health" model="ir.ui.view">
+        <field name="name">ie.worker.period.pivot.health</field>
+        <field name="model">ie.worker.period</field>
+        <field name="arch" type="xml">
+            <pivot string="Incentive Health">
+                <field name="period_id" type="row"/>
+                <field name="grade" type="row"/>
+                <field name="nam" type="measure"/>
+                <field name="excess" type="measure"/>
+                <field name="above_threshold" type="measure"/>
+                <field name="m1" type="measure"/>
+                <field name="m2" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="ie_worker_period_view_graph_health" model="ir.ui.view">
+        <field name="name">ie.worker.period.graph.health</field>
+        <field name="model">ie.worker.period</field>
+        <field name="arch" type="xml">
+            <graph string="Excess Minutes" type="bar">
+                <field name="period_id"/>
+                <field name="excess" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_ie_incentive_health" model="ir.actions.act_window">
+        <field name="name">Incentive Health</field>
+        <field name="res_model">ie.worker.period</field>
+        <field name="view_mode">pivot,graph,list,form</field>
+        <field name="search_view_id" ref="ie_skill.ie_worker_period_view_search"/>
+        <field name="context">{'search_default_with_time': 1}</field>
+        <field name="view_ids" eval="[
+            Command.clear(),
+            Command.create({'view_mode': 'pivot', 'view_id': ref('ie_worker_period_view_pivot_health')}),
+            Command.create({'view_mode': 'graph', 'view_id': ref('ie_worker_period_view_graph_health')}),
+            Command.create({'view_mode': 'list', 'view_id': ref('ie_worker_period_view_list_monthly')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('ie_skill.ie_worker_period_view_form')}),
+        ]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No monthly records yet</p>
+            <p>Excess minutes and the share of workers above the threshold, by month and grade. An open month is up to yesterday.</p>
+        </field>
+    </record>
+
+    <!-- Ramp days against normal days (8.6) -->
+    <record id="ie_worker_day_view_pivot_ramp" model="ir.ui.view">
+        <field name="name">ie.worker.day.pivot.ramp</field>
+        <field name="model">ie.worker.day</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <pivot string="Ramp Days">
+                <field name="ramp_day" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="nam" type="measure"/>
+                <field name="m1" type="measure"/>
+                <field name="theta_day" type="measure"/>
+                <field name="on_threshold" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_ie_ramp_days" model="ir.actions.act_window">
+        <field name="name">Ramp Days</field>
+        <field name="res_model">ie.worker.day</field>
+        <field name="view_mode">pivot,list,form</field>
+        <field name="search_view_id" ref="ie_time.ie_worker_day_view_search"/>
+        <field name="domain">[('nam', '>', 0)]</field>
+        <field name="view_ids" eval="[
+            Command.clear(),
+            Command.create({'view_mode': 'pivot', 'view_id': ref('ie_worker_day_view_pivot_ramp')}),
+            Command.create({'view_mode': 'list', 'view_id': ref('ie_time.ie_worker_day_view_list')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('ie_time.ie_worker_day_view_form')}),
+        ]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No worker-days yet</p>
+            <p>Net against Threshold compares ramp days with normal days: similar figures mean the ramp is fair.</p>
+        </field>
+    </record>
+
+    <!-- Ramp allowance: threshold minutes given away -->
+    <record id="ie_worker_day_ramp_view_pivot" model="ir.ui.view">
+        <field name="name">ie.worker.day.ramp.pivot</field>
+        <field name="model">ie.worker.day.ramp</field>
+        <field name="arch" type="xml">
+            <pivot string="Ramp Allowance">
+                <field name="line_id" type="row"/>
+                <field name="product_type_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="allowance" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="ie_worker_day_ramp_view_list" model="ir.ui.view">
+        <field name="name">ie.worker.day.ramp.list</field>
+        <field name="model">ie.worker.day.ramp</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="date"/>
+                <field name="employee_id"/>
+                <field name="run_id"/>
+                <field name="product_type_id"/>
+                <field name="ramp_class"/>
+                <field name="day_number"/>
+                <field name="r"/>
+                <field name="share"/>
+                <field name="allowance" sum="Total"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_worker_day_ramp_view_search" model="ir.ui.view">
+        <field name="name">ie.worker.day.ramp.search</field>
+        <field name="model">ie.worker.day.ramp</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="line_id"/>
+                <field name="product_type_id"/>
+                <field name="product_tmpl_id"/>
+                <field name="run_id"/>
+                <field name="employee_id"/>
+                <filter name="r1" string="R1" domain="[('ramp_class', '=', 'R1')]"/>
+                <filter name="r2" string="R2" domain="[('ramp_class', '=', 'R2')]"/>
+                <filter name="r3" string="R3" domain="[('ramp_class', '=', 'R3')]"/>
+                <separator/>
+                <filter name="filter_date" string="Date" date="date"/>
+                <group>
+                    <filter name="group_line" string="Line" context="{'group_by': 'line_id'}"/>
+                    <filter name="group_product_type" string="Product Type" context="{'group_by': 'product_type_id'}"/>
+                    <filter name="group_style" string="Style" context="{'group_by': 'product_tmpl_id'}"/>
+                    <filter name="group_run" string="Run" context="{'group_by': 'run_id'}"/>
+                    <filter name="group_class" string="Ramp Class" context="{'group_by': 'ramp_class'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_ramp_allowance" model="ir.actions.act_window">
+        <field name="name">Ramp Allowance</field>
+        <field name="res_model">ie.worker.day.ramp</field>
+        <field name="view_mode">pivot,list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No ramp days yet</p>
+            <p>The threshold minutes that runs in their ramp gave away: what changeovers cost, by line and product type.</p>
+        </field>
+    </record>
+
+    <!-- Runs against their curve (8.8), and line and style efficiency (8.13): one query -->
+    <record id="ie_run_observation_view_search" model="ir.ui.view">
+        <field name="name">ie.run.observation.search</field>
+        <field name="model">ie.run.observation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="line_id"/>
+                <field name="product_type_id"/>
+                <field name="product_tmpl_id"/>
+                <field name="run_id"/>
+                <field name="family_id"/>
+                <field name="employee_id"/>
+                <filter name="ramped" string="Runs with a Ramp" domain="[('ramp_class', '!=', 'R0')]"/>
+                <filter name="r1" string="R1" domain="[('ramp_class', '=', 'R1')]"/>
+                <filter name="r2" string="R2" domain="[('ramp_class', '=', 'R2')]"/>
+                <filter name="r3" string="R3" domain="[('ramp_class', '=', 'R3')]"/>
+                <separator/>
+                <filter name="new" string="New" domain="[('familiarity', '=', 'new')]"/>
+                <filter name="return" string="Return" domain="[('familiarity', '=', 'return')]"/>
+                <filter name="repeat" string="Repeat" domain="[('familiarity', '=', 'repeat')]"/>
+                <separator/>
+                <filter name="proven" string="Proven Families" domain="[('proven', '=', True)]"/>
+                <separator/>
+                <filter name="filter_date" string="Date" date="date"/>
+                <group>
+                    <filter name="group_line" string="Line" context="{'group_by': 'line_id'}"/>
+                    <filter name="group_product_type" string="Product Type" context="{'group_by': 'product_type_id'}"/>
+                    <filter name="group_style" string="Style" context="{'group_by': 'product_tmpl_id'}"/>
+                    <filter name="group_run" string="Run" context="{'group_by': 'run_id'}"/>
+                    <filter name="group_class" string="Ramp Class" context="{'group_by': 'ramp_class'}"/>
+                    <filter name="group_familiarity" string="Familiarity" context="{'group_by': 'familiarity'}"/>
+                    <filter name="group_family" string="Family" context="{'group_by': 'family_id'}"/>
+                    <filter name="group_employee" string="Worker" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_month" string="Month" context="{'group_by': 'date:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="ie_run_observation_view_pivot_efficiency" model="ir.ui.view">
+        <field name="name">ie.run.observation.pivot.efficiency</field>
+        <field name="model">ie.run.observation</field>
+        <field name="arch" type="xml">
+            <pivot string="Line and Style Efficiency">
+                <field name="line_id" type="row"/>
+                <field name="product_type_id" type="row"/>
+                <field name="date" interval="month" type="col"/>
+                <field name="em" type="measure"/>
+                <field name="efficiency" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="ie_run_observation_view_graph_efficiency" model="ir.ui.view">
+        <field name="name">ie.run.observation.graph.efficiency</field>
+        <field name="model">ie.run.observation</field>
+        <field name="arch" type="xml">
+            <graph string="Efficiency" type="line" stacked="0">
+                <field name="date" interval="week"/>
+                <field name="line_id"/>
+                <field name="efficiency" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="ie_run_observation_view_pivot_curve" model="ir.ui.view">
+        <field name="name">ie.run.observation.pivot.curve</field>
+        <field name="model">ie.run.observation</field>
+        <field name="priority">100</field>
+        <field name="arch" type="xml">
+            <pivot string="Runs against Curve">
+                <field name="day_number" type="row"/>
+                <field name="ramp_class" type="col"/>
+                <field name="efficiency" type="measure"/>
+                <field name="curve" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="ie_run_observation_view_list" model="ir.ui.view">
+        <field name="name">ie.run.observation.list</field>
+        <field name="model">ie.run.observation</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="date"/>
+                <field name="line_id"/>
+                <field name="product_type_id"/>
+                <field name="product_tmpl_id"/>
+                <field name="day_number"/>
+                <field name="ramp_class"/>
+                <field name="familiarity"/>
+                <field name="employee_id"/>
+                <field name="family_id"/>
+                <field name="proven"/>
+                <field name="em" sum="Total"/>
+                <field name="nam" sum="Total"/>
+                <field name="efficiency"/>
+                <field name="curve" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_ie_run_curve" model="ir.actions.act_window">
+        <field name="name">Runs against Curve</field>
+        <field name="res_model">ie.run.observation</field>
+        <field name="view_mode">pivot,list</field>
+        <field name="search_view_id" ref="ie_run_observation_view_search"/>
+        <field name="context">{'search_default_ramped': 1}</field>
+        <field name="view_ids" eval="[
+            Command.clear(),
+            Command.create({'view_mode': 'pivot', 'view_id': ref('ie_run_observation_view_pivot_curve')}),
+            Command.create({'view_mode': 'list', 'view_id': ref('ie_run_observation_view_list')}),
+        ]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No runs with a ramp yet</p>
+            <p>The efficiency reached on each day of a run, beside the share of the threshold its curve asks. Filter Proven Families to leave learners out.</p>
+        </field>
+    </record>
+
+    <record id="action_ie_line_efficiency" model="ir.actions.act_window">
+        <field name="name">Line and Style Efficiency</field>
+        <field name="res_model">ie.run.observation</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="search_view_id" ref="ie_run_observation_view_search"/>
+        <field name="view_ids" eval="[
+            Command.clear(),
+            Command.create({'view_mode': 'pivot', 'view_id': ref('ie_run_observation_view_pivot_efficiency')}),
+            Command.create({'view_mode': 'graph', 'view_id': ref('ie_run_observation_view_graph_efficiency')}),
+            Command.create({'view_mode': 'list', 'view_id': ref('ie_run_observation_view_list')}),
+        ]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No production yet</p>
+            <p>Efficiency by line, product type and month. Group by Style for the styles behind it.</p>
+        </field>
+    </record>
+</odoo>

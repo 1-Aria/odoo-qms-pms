@@ -179,6 +179,7 @@ NAM  = max(0, A − OS)        the time the worker is accountable for output
 ### 4.4 Edge checks
 - **A day of pure downtime** (A = 480, OS = 480): NAM = 0. The day adds nothing to the month's figures, good or bad.
 - **Grants above paid minutes** are refused at approval. When attendance later comes in shorter than the approved grants, NAM stops at 0 and the day is listed for the approver to correct.
+- **Output without paid time.** A worker sews 400 earned minutes on a day whose attendance record is missing: NAM is 0, the threshold is 0, and all 400 minutes would count as excess. The worker has no reason to want this, since the unrecorded day costs its whole pay. It is an error to find, not a game to prevent: the day is listed, attendance is corrected, and the next rebuild sets the threshold right (DEC-46).
 - **An unexplained 30-minute chat** stays in NAM, and efficiency falls, as it should.
 - **Statutory breaks for women,** taken at the start or end of the shift, are not in A, so they lower nothing. Taken mid-shift, they are granted.
 - **A whole day off-site:** requested and approved under OS-10, which has no cap, and the day drops out.
@@ -515,6 +516,17 @@ Under the earlier rule every return after 90 days got the full 495.2 minutes, ho
 - **A late scan from a run's last day:** it counts at that day's r, booked in the open month; no new run day appears.
 - **Changeover setup time** (machines, attachments) is granted under OS-09. It is separate from the ramp.
 
+**What a changeover gives away.** The ramp allowance, (θ − θ_day) × NAM, for a line of 30 workers with 480 minutes each on a new R2 style:
+
+| Run day | θ_day | Minutes given away |
+|---------|-------|--------------------|
+| 1 | 35.0% | 5,040 |
+| 2 | 48.1% | 3,150 |
+| 3 | 61.3% | 1,260 |
+| **Total** | | **9,450** |
+
+It is reported per run, line and style, and enters no pay figure. A curve that gives away more than lines need shows up here beside the observed efficiency of its runs.
+
 ---
 
 ## 10. Periods, close and payroll
@@ -615,6 +627,7 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | Pauses with reasons (v0.6 channel 1) | Overlap rules, approvals and automatic pauses; grants cover the same cases more simply |
 | Skill from pace (spec v1.0) | The worker controls bundle time, so pace can be gamed |
 | Splitting time by earned minutes | Every family would show the worker's overall efficiency |
+| Working minutes from the day's first and last scan (considered 2026-12-23) | It would free IE from attendance, but the worker chooses when to scan: with 360 earned minutes, a day shortened from 480 to 450 minutes nearly doubles its excess, from 24 to 45. Shortening attendance instead costs the worker pay (DEC-46) |
 | Bundle time cut to attendance intervals (v0.6 option B) | Interval arithmetic, a calendar fallback and an exception, only to refine shares that calendar breaks already handle |
 | A hard 60-minute grant cap | Made long non-production work impossible to protect. Caps per code keep a cap where it states policy |
 | Grants approved by entry, with limits by role (v1.1 until 2026-12-18) | A leader could change a manager's grant and the limit counted only leaders' grants; minutes that become money were decided without anyone above the line |
@@ -664,3 +677,4 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | 1.1 | 2026-12-22 | Spec DEC-44 (Peter): §5.3 gains why quality analysis stays with QC; §5.4's material defects are counted in QC's analysis, not in an IE line rate. |
 | 1.1 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45 (Peter): §7 rewritten (families proven or below as data; the IE decides the grade on proposals made every month, rejections with reasons; no lapse per family; inactivity; no grades by hand at the start); §5 repairs scanned and timed, why, and their edge checks; §1, §2, §8 (leeway on families not yet proven, stopping the next month), §10, §12–15 carried through. |
 | 1.1 | 2026-12-23 | Spec §9.7 (Peter): §7, inactivity after 365 days, why a year, and why a grade by hand counts as activity. |
+| 1.1 | 2026-12-23 (before the bonus) | Spec DEC-46 (Peter): §4.4, output without paid time; §14, working minutes from scans considered and set aside; the ramp section gains what a changeover gives away. |

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <menuitem id="menu_ie_bonus"
+              name="Bonus"
+              parent="ie_base.menu_ie_root"
+              sequence="19"/>
+    <menuitem id="menu_ie_monthly_record"
+              name="Monthly Records"
+              parent="menu_ie_bonus"
+              action="action_ie_monthly_record"
+              sequence="10"/>
+    <menuitem id="menu_ie_unpaid"
+              name="Paid Time to Check"
+              parent="menu_ie_bonus"
+              action="action_ie_unpaid"
+              sequence="20"/>
+    <menuitem id="menu_ie_incentive_health"
+              name="Incentive Health"
+              parent="ie_time.menu_ie_reporting"
+              action="action_ie_incentive_health"
+              sequence="50"/>
+    <menuitem id="menu_ie_ramp_days"
+              name="Ramp Days"
+              parent="ie_time.menu_ie_reporting"
+              action="action_ie_ramp_days"
+              sequence="60"/>
+    <menuitem id="menu_ie_ramp_allowance"
+              name="Ramp Allowance"
+              parent="ie_time.menu_ie_reporting"
+              action="action_ie_ramp_allowance"
+              sequence="70"/>
+    <menuitem id="menu_ie_run_curve"
+              name="Runs against Curve"
+              parent="ie_time.menu_ie_reporting"
+              action="action_ie_run_curve"
+              sequence="80"/>
+    <menuitem id="menu_ie_line_efficiency"
+              name="Line and Style Efficiency"
+              parent="ie_time.menu_ie_reporting"
+              action="action_ie_line_efficiency"
+              sequence="90"/>
+</odoo>

@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ie_worker_day_ramp_user,ie.worker.day.ramp user,model_ie_worker_day_ramp,ie_base.group_ie_user,1,0,0,0
+access_ie_worker_period_family_user,ie.worker.period.family user,model_ie_worker_period_family,ie_base.group_ie_user,1,0,0,0
+access_ie_run_observation_user,ie.run.observation user,model_ie_run_observation,ie_base.group_ie_user,1,0,0,0

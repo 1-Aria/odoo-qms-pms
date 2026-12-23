@@ -273,8 +273,15 @@ decides the implementation, business and technical, with Peter's confirmation.
   record, the leeway from the monthly record's proven families. Its step 1 code (evaluations, family results, monthly
   records, proposals, inactivity) done 2026-12-23 (17 post-tests; UI checked). Step 2 code (*Approve*, *Reject*, *Set Grade*,
   *Grade Review*) done 2026-12-23 (26 post-tests; UI checked): **`ie_skill`
-  complete.** `ie_incentive`'s module doc (`docs/modules/ie_incentive.md`, 3 steps) written 2026-12-23, awaiting Peter's
-  review (P1 to P3).
+  complete.** `ie_incentive`'s module doc (`docs/modules/ie_incentive.md`, 4 steps) agreed
+  2026-12-23 (spec DEC-46, TD-84): attendance stays the clock (working minutes from scans considered and set aside), days
+  with output above paid time listed before the close; the ramp allowance as a report figure; line and style efficiency
+  and the worker's monthly sheet added; capture monitoring deferred; the self-funding analysis designed next after this
+  module. The function map's *Built in* column shows the state of every function: update it with each finished step.
+  Cases: 71 (calculator 49). **`ie_incentive` step 1 done** 2026-12-23 (thresholds, ramp lines, *Paid Time to Check*;
+  9 post-tests, 137 with `ie_time`, `ie_quality` and `ie_skill`; UI checked). **Step 2 done** 2026-12-23 (leeway, the monthly
+  record, the payroll read; 149 post-tests; UI checked). Step 3 code (reports, with product type beside style at Peter's
+  suggestion; 4 tests) delivered 2026-12-23. Next: its tests and UI check, then step 4 (the worker's monthly sheet).
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

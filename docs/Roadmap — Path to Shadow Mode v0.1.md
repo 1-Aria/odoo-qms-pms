@@ -17,12 +17,12 @@ and `addons/CLAUDE.md`.
 - **Stable before live.** A production simulation on the test instance is the gate (item 6). Everything is made
   functional, viable and stable there first.
 
-## 2. Where things stand (2026-12-18)
+## 2. Where things stand (2026-12-23)
 
-- **MES:** `mes_capture` steps 1, 1.1, 2 and 2.1 done. `mes_terminal` step 1 installed, checked with `curl`; its
-  device checks wait on hardware, which is now available for testing.
-- **IE:** `ie_base` and `ie_time` complete (179 post-tests with `mes_capture`). `ie_quality`, `ie_skill` and
-  `ie_incentive` not started.
+- **MES:** `mes_capture` steps 1 to 2.2 done. `mes_terminal` steps 1 and 1.1 installed, checked with `curl`; its
+  device checks wait on the hardware.
+- **IE:** `ie_base`, `ie_time`, `ie_quality` and `ie_skill` complete. `ie_incentive` specified, 4 steps.
+- **Function by function:** the *Built in* column of `docs/IE-MES/IE_Module_Function_Map_v1.1.md`.
 - **Everything runs on the test instance only.** Nothing of IE-MES is on production.
 
 ## 3. Workstreams
@@ -96,7 +96,8 @@ On the test instance, with test data only: no real line and no real data collect
 ## 4. Order and parallel work
 
 - Items 1, 3, 4 and 5 run in parallel.
-- Item 2 is designed once the v1 modules (item 1) are built; its analysis needs their figures.
+- Item 2 is designed once the v1 modules (item 1) are built; its analysis needs their figures. The self-funding
+  analysis comes first, right after `ie_incentive` and before the simulation (Peter, 2026-12-23).
 - Item 6 follows items 1, 2 and 4, and uses what item 5 shows.
 - Item 7 comes last.
 
@@ -111,3 +112,4 @@ before item 7.
 | Version | Date | Change |
 |---------|------|--------|
 | 0.1 | 2026-12-18 | First version, from Peter's direction of 2026-12-18 and the state of the IE-MES modules. |
+| 0.1 | 2026-12-23 | §2 brought up to date; §4: the self-funding analysis first among the extended functions (Peter). |

@@ -53,6 +53,7 @@
 | TD-81 | **Quality analysis is QC's** (spec DEC-44).<br>• **IE:** no quality report of its own and no line rate. The worker and family defect rate is computed where skill reads it (§8.1, `ie.skill.evaluation.defect_rate`) from the worker-day family lines' `defective_qty` and `qty`; failed repairs by repairer are a grouping of the repairs list.<br>• **QC's line:** a bridge module, `qms_quality_report_mes` (`qms_quality_report`, `mes_capture`; installed automatically with both), gives an inspection the line of its order's bundles when they share one, before the work orders' work centre. Work orders exist on few orders (155 of 2,000 on test) and carry the BoM's planned work centre, not the line that sewed the bundles.<br>• **Defects by operation** for QC: a pivot on `ie_quality`'s defect follow-up, without workers (`ie_quality` step 3). | Agreed 2026-12-22 (Peter) |
 | TD-82 | **Repairs are scanned as credits** (spec DEC-45, MES-26), replacing repairs entered on a form (TD-79's recording).<br>• **`mes.credit.kind`** `production` / `repair`. The unique index on active credits covers `production` only; a bundle operation may hold several repair credits over time.<br>• **The scan:** `mes.scan.event_type` `repair` (the *Repair* key or the `MES-REPAIR` card, then a coupon). Judging asks the hook `mes.credit._mes_repair_clearance(bundle, operation)` for the pieces cleared for repair; `mes_capture` answers none, `ie_quality` answers the open pieces of the defects of confirmed inspections that name that operation. Cleared: a repair credit with `qty` = those pieces. Not: `review`, type `repair_not_cleared`. A repair credit never touches the production credit.<br>• **Order:** a coupon's repair starts are judged like production scans (TD-55) among its repair credits still pending a result: the earliest holds the cleared pieces, a decided repair credit stands. The worker's scans of the coupon after their repair start belong to the repair: the first after the repeat window is its finish.<br>• **`ie.repair` stays as the allocation:** one line per defect the repair credit covers (`credit_id`, `attribution_id`, `qty`, `result`), created by `ie_quality` when the credit is created. QC's pass, fail, partly passed, return to pending and the outcomes (TD-80) work on these lines as before. The repairer is the credit's worker.<br>• **Figures:** the repair credit's earned minutes are its passed lines' pieces × SAM (`ie_quality` sets `ie_em_gross`); its booking is the later of the result date and the inspection's final date, empty while nothing is decided (`ie_quality` extends the booking). Its bundle minutes come from its own scans, on its credit date, like any credit (§6.3).<br>• **Worker-days** (`ie_time`): `em_production` and `qty` count production credits only; `em_repair` the repair credits; `em_gross` both. The further earned minutes of `ie_time` step 5 (D13) are no longer used by `ie_quality`; the extension point stays.<br>• **By hand:** a supervisor, or QC from the defect, sets a repair credit by hand (`source = manual`), with no bundle minutes. | Agreed 2026-12-22 (Peter) |
 | TD-83 | **Skill: family results as data, the grade decided by the IE** (spec DEC-29 revised), replacing `ie.qualification` and its confirmations (§8).<br>• **`ie.skill.evaluation`** per close × worker × family: the window's figures and the result `proven` / `below` / `not_evaluated`, with the family's grade as it was (a snapshot; only skill-evaluated families are evaluated), so closed periods never change when master data does.<br>• **`ie.skill.family`** per worker × family: the current result and the evaluation it comes from; the history is the evaluations.<br>• **`ie.worker.period`** per worker × period: the profile's grade (from the families proven at the previous close), the approved grade, the proposal (`upgrade` / `downgrade` / none) and its target grade, `inactive`. The approved grade is a plain field written by decisions and the close, never a compute, so it freezes at the close.<br>• **`ie.grade.decision`** keeps every proposal's outcome and every grade set by hand or by inactivity: worker, period, from, to, kind (`approve`, `reject`, `manual`, `inactivity`), reason, user, date. A rejection needs a reason.<br>• **The close** evaluates, refreshes the families, then creates the next period's records: the approved grade carried, unless a decision already made in that period stands; the proposal when the profile's grade differs; inactivity applied. A proposal is recreated at every close while it differs.<br>• **No** `qualified`, warning, failure count or per-family lapse. Parameters `ie.fails_to_lose` and `ie.lapse_days` give way to `ie.inactive_days` (365; 180 until 2026-12-23). | Agreed 2026-12-22 (Peter) |
+| TD-84 | **The bonus module** (`docs/modules/ie_incentive.md`; spec DEC-46).<br>• **No step of its own in the close:** the monthly figures are written with the worker-days' rebuild, which the close runs for its period. They depend on nothing `ie_skill`'s step writes, which only touches the next period.<br>• **Ramp lines per run day,** with the ramp allowance (TD-OPEN-15).<br>• **Output above paid time:** a figure on the worker-day and a count on the period; nothing blocked.<br>• **Reports:** 8.6, 8.8's observed runs and 8.13 (line and style efficiency) here, the worker's monthly sheet (8.14) as its last step; 8.12 deferred. | Agreed 2026-12-23 (Peter) |
 
 ### 0.2 Review of v0.4's decisions (spec OPEN-16)
 
@@ -144,7 +145,7 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | 4 | `ie_time` | TC-TA-01 to 09, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass (M1 without deductions; TC-MET-01's 76.4% in `ie_quality`). The simulation (§14.3) is built with it. Done 2026-12-18 (steps 1–3, 47 tests; UI checked; module doc `docs/modules/ie_time.md`) |
 | 5 | `ie_quality` | TC-EM-01 to 06, 09, 10 pass, and TC-MET-01's M1 (76.4%) |
 | 6 | `ie_skill` | TC-SK-01 to 14 pass |
-| 7 | `ie_incentive` | TC-INC-01 to 12, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
+| 7 | `ie_incentive` | TC-INC-01 to 13, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
 
 Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is done.
 
@@ -696,7 +697,7 @@ Unique `(line_id, product_tmpl_id, date_start)`.
 - **r** for day n is `curve[n−1]`, or 1 beyond the curve.
 - **Credits get `ie_run_id`:** a credit on a run day gets that run. A late credit gets the run of its line and style that has its `credit_date` as a run day, if any; otherwise none (r = 1).
 - **Rebuilds** start, for each line, at the earliest of the changed credits' dates and the start of the runs they were linked to (a credit can move later or be archived), raised past the last `closed` period. Runs starting earlier keep their records and their earlier days; a run spanning the rebuild date is reset to those days. Runs starting on or after it are set aside, without their days and invisible to the walk, until a run with the same line, style and first day reuses the record, override and chatter included; the rest are deleted. A run that began in a closed period keeps its days there and continues into the open period.
-- **Overrides:** an IE engineer sets `ramp_class` (R0–R3) and `override_reason` through an action; `class_source` becomes `override`. The curve is re-read, and θ is rebuilt for the run's days in open periods.
+- **Overrides:** an IE engineer sets `ramp_class` (R0–R3) and `override_reason` through an action; `class_source` becomes `override`. The curve is re-read, and `ie_incentive` triggers the worker-day rebuild, which sets θ again on the run's days in open periods.
 - **Reports:** class mix, familiarity labels and overrides per line and month (a pivot over runs), and the observed-curve report by label (§11).
 
 ---
@@ -981,9 +982,10 @@ For period p, after `ie_quality`'s step:
 
 ### 9.1 θ per day (spec §8.4)
 Added to `ie.worker.day`:
-- `theta_day`: max(θ_floor, θ × [Σ s_k r_k + (1 − Σ s_k)]), where s_k is the share of the day's `em_gross` in credits of run k with r < 1 that day. Repair credits count at r = 1. A late credit counts at the r of its run on its `credit_date`, or at 1 without a run (§5.7, spec §8.4). A day without EM_g has θ.
+- `theta_day`: max(θ_floor, θ × [Σ s_k r_k + (1 − Σ s_k)]), where s_k is the share of the day's `em_gross` in credits of run k with r < 1 that day. Repair credits count at r = 1. A late credit counts at the r of its run on its `credit_date`, or at 1 without a run (§5.7, spec §8.4). A day without EM_g has θ. Stored as a percentage, like M1 to M8.
 - `tm` = `theta_day` × `nam`.
-- `ramp_line_ids` (`ie.worker.day.ramp`): `run_id`, `day_number`, `r`, `share`.
+- `ramp_line_ids` (`ie.worker.day.ramp`): `run_id`, `day_number`, `r`, `share`, `allowance`; one line per run day, since late credits of two days of a run can be booked on one date. `allowance` splits the day's (θ − θ_day) × `nam` over its lines by share × (1 − r).
+- `em_unpaid`: the production earned minutes booked on their own date above `paid_minutes`, on a day that is not provisional (spec §5.1, DEC-46). `ie.period` counts such days.
 
 θ and θ_floor are read on the period's first day (DEC-21a).
 
@@ -1006,10 +1008,12 @@ Added to `ie.worker.period`:
 | `tm` | Σ of the days' `tm` |
 | `excess` | max(0, `im − tm`) |
 | `m1`, `m2`, `m3` | `em_net ÷ nam`, `im ÷ nam`, `em_gross ÷ paid` |
+| `em_unpaid` | Σ over worker-days |
 | `mode`, `payable` | The period's mode; `payable` = live |
-| `state` | Mirrors the period |
 
-**Refreshed** by the builder while open; **frozen** at close.
+Minutes with 2 decimals, from unrounded sums. The period's state is `ie_skill`'s `period_state`.
+
+**Refreshed** with the worker-days' rebuild while open, the close's included; **frozen** at close.
 
 ### 9.4 Payroll read (TD-49)
 `hr.employee.ie_period_record(date)`:
@@ -1041,8 +1045,8 @@ Open review items do not block the close (spec DEC-33); their count is shown.
 **The job.** The button then triggers a scheduled job (`ir.cron._trigger`, `odoo/odoo/addons/base/models/ir_cron.py:644`). The job runs with elevated rights, inside a savepoint, and each module adds its step by inheritance:
 1. **`ie_base`, `ie_time`, `ie_quality`:** enrich credits, build runs, compute bundle minutes and rebuild worker-days for the period.
 2. **`ie_skill`:** evaluate, refresh the family results, apply inactivity, create the next period's monthly records with their proposals (§8.4).
-3. **`ie_incentive`:** final monthly figures (§9.3).
-4. **Lock:** `closed`, `closed_by`, `closed_at`.
+   `ie_incentive` has no step here: step 1's rebuild writes the final monthly figures (§9.3, TD-84).
+3. **Lock:** `closed`, `closed_by`, `closed_at`.
 
 On an error everything rolls back, the period returns to `open`, and the error goes to `close_message`.
 
@@ -1065,11 +1069,12 @@ There is no reopening.
 | 8.3 | Lost time by code, line and worker | worker-day off-standard lines |
 | 8.4 | Quality (TD-81): the worker and family defect rate in the skill screens (8.11); failed repairs by repairer, grouped in *Repairs*; defects by operation in the follow-up's pivot. Defects by code, checkpoint and line, DHU and the Pareto are QMS's quality report | evaluations; repairs; attributions; QMS |
 | 8.6 | Incentive health: projected excess, share above threshold, ramp days against normal days | monthly records, worker-days |
-| 8.8 | Class mix and overrides; observed line efficiency per run day against the curve | runs and run days, worker-days by line |
+| 8.8 | Class mix and overrides (`ie_base`); observed efficiency per run day against the curve | runs; `ie.run.observation` |
 | 8.9 | Grant audit: approved grants by code, requester, approver and line; refused requests by requester; worker-days with grants above paid minutes | grants, worker-days |
 | 8.10 | Idle time by worker, line and day | worker-days |
 | 8.11 | Grade review, skill matrix, decisions | monthly records, evaluations, family results, grade decisions |
-| 8.12 | Capture monitoring: review volume and age, coverage and finish-scan share by line, stale terminals | review items, credits, terminals |
+| 8.13 | Efficiency by line, product type, style and month | `ie.run.observation` |
+| 8.14 | The worker's monthly sheet, printed | monthly records |
 
 Lists, pivots and graphs on stored fields; Excel through the views' export.
 
@@ -1216,7 +1221,7 @@ Data and configuration, not design:
 | TD-OPEN-16 | **Watch, shadow mode (2026-12-18):** family shares of credits without bundle minutes. On a mixed day, credits set by hand, moved or late have earned minutes but no bundle minutes, so their family gets earned minutes without a share of NAM, which raises its efficiency. Measured in shadow mode; no spec change. A possible rule, not adopted: such credits count their standard minutes as bundle time for the shares. **Repairs added 2026-12-21:** a worker who sews part of the day and repairs in another family has the same effect, and it is larger for a regular repairer. **2026-12-22:** scanned repairs now have bundle minutes (TD-82); repairs set by hand remain in this watch. |
 | TD-OPEN-19 | **Watch, shadow mode (2026-12-22):** repair time against the SAM (spec OPEN-17). Repair credits' pace (earned ÷ bundle minutes) by operation, against production pace; a repair factor only if the data shows a consistent gap. |
 | TD-OPEN-17 | **Watch, simulation (2026-12-18):** bundle groups ending at the cap. Calendar breaks are lunch lines only (`odoo/addons/hr_contract/models/hr_employee.py:225-245`), so a day's last bundle without a finish runs overnight into the cap (spec TC-CAP-08a) and gives its family up to 3 × its standard minutes. The simulation measures the share of groups at the cap. |
-| TD-OPEN-15 | Proposed by a reviewer, not agreed: per run, the minutes the ramp gave away, Σ (θ − θ_day) × NAM over its ramp days, as the cost of the ramp. To be put to Peter in `ie_incentive`'s module doc. |
+| TD-OPEN-15 | **Closed 2026-12-23** (Peter): adopted as the ramp allowance, on the worker-day's ramp lines (TD-84). Per run, the minutes the ramp gave away, Σ (θ − θ_day) × NAM over its ramp days. |
 | TD-OPEN-14 | **Closed 2026-12-14.** Cancelling an MO cancels its bundles and keeps their credits; the reference set includes bundles of MOs done within the last 7 days (§3.9, §3.11). Was: for `mes_capture` step 2: what cancelling an MO does to bundles that already hold credits (spec §4.1 "a cancelled bundle earns nothing" against refusing to cancel a credited bundle), and whether the reference set includes bundles of done MOs, whose late scans are valid. |
 
 ### 17.2 Flags of the spec and the MES specification
@@ -1278,3 +1283,4 @@ Data and configuration, not design:
 | 1.0 | 2026-12-22 | New TD-81 (Peter, spec DEC-44): quality analysis is QC's; IE keeps the worker and family defect rate in skill; the bridge `qms_quality_report_mes` gives QMS's report the bundles' line; defects by operation as a pivot on the follow-up. §11 (8.4), §16. |
 | 1.0 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45, MES-26 (Peter). New TD-82: repairs scanned as repair credits (`kind`, the unique index on production credits only, the `repair` event and judging, the clearance hook, `ie.repair` as the allocation to defects, worker-days counting kinds); TD-79's recording amended. New TD-83: §8 rewritten (evaluations with snapshots, current family results, the approved grade written not computed, proposals at every close, decisions with reasons, inactivity); §9.2 leeway on families not proven. §1, §3.5–3.8, §6.3, §6.4, §7.2, §10–12, §15, §16; TD-OPEN-16 updated, new TD-OPEN-19. |
 | 1.0 | 2026-12-23 | Before `ie_skill` (Peter; `docs/modules/ie_skill.md`). TD-83, §5.5, §8, §9.2: `ie.inactive_days` 365, a grade by hand counts as activity; decisions made on the current period's record; no `skill_evaluated` snapshot; records stop after inactivity and archived employees get no proposals; the leeway reads the monthly record's proven families, since the close refreshes the current results before the pay step. |
+| 1.0 | 2026-12-23 (before `ie_incentive`) | New TD-84 (Peter; spec DEC-46; `docs/modules/ie_incentive.md`). §5.7, §9.1, §9.3, §10, §11; TD-OPEN-15 closed. Capture monitoring (8.12) deferred, 8.13 and 8.14 added. |
