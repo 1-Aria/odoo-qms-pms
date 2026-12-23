@@ -265,8 +265,9 @@ decides the implementation, business and technical, with Peter's confirmation.
   the pieces cleared for repair, timed like any bundle, counting once QC passes it; `ie.repair` becomes its allocation to
   defects. Watch items OPEN-17 / TD-OPEN-19 (repair time against the SAM). **Repair rework done** 2026-12-22:
   `mes_capture` step 2.2, `ie_base` 3.3, `ie_time` 6 (bundle time on standard minutes, pieces × SAM), `ie_quality` 4
-  (migration deleted the test repairs); 246 post-tests with `mes_capture`, 154 with `qms_quality_control`. Next:
-  `mes_terminal`'s *Repair* key and `MES-REPAIR` card (its step doc first), then `ie_skill`'s module doc.
+  (migration deleted the test repairs); 246 post-tests with `mes_capture`, 154 with `qms_quality_control`.
+  `mes_terminal` step 1.1 (the *Repair* key and `MES-REPAIR` card, R1–R5) specified 2026-12-23, awaiting Peter's review.
+  Next: its code; then `ie_skill`'s module doc on TD-83 (spec §9 revised).
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 
