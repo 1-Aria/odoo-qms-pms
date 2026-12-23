@@ -22,6 +22,7 @@ Design: `docs/IE-MES/IE_Technical_Design_v1.0.md` §7 (TD-78, TD-79, TD-80, TD-8
 | 2.1 | The outcome of every defect: a status, *Close Without Repair* with a usage decision, one list *Defect Follow-up* in place of *To Repair* (D14). QC works in the inspection: status and buttons on each defect, a *Repairs* page, *Record and Pass* (D15). Repair results before the inspection's approval, counted from the approval day (D10). The coupon fix (D3). Tests (8 new, 3 changed) | done | 2026-12-22, `-u ie_quality` with tests: 44 post-tests; `-u mes_capture,qms_quality_control`: 329 post-tests; both `exit=0`, no failures. UI checked by Peter: statuses, *Record and Pass*, *Close Without Repair* and *Reopen*, the coupon corrected by hand, a result before the approval left uncounted, *Defect Follow-up*, a line leader's buttons. The nightly rebuild of 2026-12-22 02:00 ran before the upgrade and failed on the missing columns; the next run redoes it |
 | 4 | **Repairs as repair credits** (TD-82, D16): the clearance and decision hooks answered; `ie.repair` becomes the allocation of a repair credit to defects; *Record Repair* credits by hand; the credit's earned minutes and booking from its lines; the worker-day repair figures move to `ie_time` step 6; existing repairs removed by a migration. `18.0.4.0.0`, on `mes_capture` step 2.2 and `ie_time` step 6. Tests (`test_repairs.py` rewritten, 21; `test_outcomes.py` adapted) | done | 2026-12-22. First `-u mes_capture` with tests: 246 post-tests, 3 failures, all in `ie_quality`'s repair-credit refresh (fixed: it skips credits without lines, and the rebuild also refreshes the repair credits of its periods' defects). Then `-u ie_time`: `exit=0`, 101 post-tests; `-u qms_quality_control`: `exit=0`, 154 post-tests. The migration deleted the four test repairs |
 | 3 | Defects by operation for QC (D13): pivot and graph on *Defect Follow-up*. Replaces the quality figures first planned here (spec DEC-44, TD-81): QC's analysis is QMS's, the line comes through `qms_quality_report_mes`, the worker and family defect rate goes to `ie_skill`. `18.0.3.0.0`. Tests (1) | done | 2026-12-22, `-u ie_quality` with tests: `exit=0`, 45 post-tests. UI checked by Peter: the follow-up's pivot and graph by code and operation as a QC user, without workers or deductions. **`ie_quality` complete** |
+| 5 | **Passed pieces and kind on credits** (Peter, 2026-12-23, from the check of QC-001020: a repair credit of 2 pieces with 1 passed read as 2 credited): D24. `18.0.5.0.0`. Tests (1) | done | 2026-12-23, `-u ie_quality` with tests: `exit=0`, 49 post-tests. UI checked by Peter |
 
 ## Points decided (Peter, 2026-12-21)
 
@@ -107,6 +108,7 @@ ie_quality/
 │   ├── ie_defect_attribution_views.xml
 │   ├── ie_repair_views.xml              (step 2)
 │   ├── ie_worker_day_views.xml
+│   ├── mes_credit_views.xml             (step 5)
 │   ├── ie_quality_menus.xml
 │   └── qc_inspection_views.xml
 ├── tests/
@@ -125,10 +127,10 @@ ie_quality/
 |---|---|
 | `name` | `IE Quality` |
 | `summary` | `Industrial engineering quality: QC defects attributed to bundle operations, repairs, deductions on worker-days` |
-| `version` | `18.0.1.0.0`; step 2 `18.0.2.0.0`; step 2.1 `18.0.2.1.0`; step 3 `18.0.3.0.0`; step 4 `18.0.4.0.0` |
+| `version` | `18.0.1.0.0`; step 2 `18.0.2.0.0`; step 2.1 `18.0.2.1.0`; step 3 `18.0.3.0.0`; step 4 `18.0.4.0.0`; step 5 `18.0.5.0.0` |
 | `author`, `website`, `license`, `category` | as `ie_base` |
 | `depends` | `ie_time`, `qms_quality_control`, `quality_control_mrp_oca` |
-| `data` | `security/ir.model.access.csv`, `security/ie_quality_security.xml`, `views/ie_defect_attribution_views.xml`, `views/qc_inspection_views.xml`, `views/ie_worker_day_views.xml`, `views/ie_quality_menus.xml`; step 2 adds `wizards/ie_repair_partial_views.xml` and `views/ie_repair_views.xml` before `views/ie_defect_attribution_views.xml`; step 2.1 adds `data/ie_quality_data.xml` and `wizards/ie_defect_close_views.xml` |
+| `data` | `security/ir.model.access.csv`, `security/ie_quality_security.xml`, `views/ie_defect_attribution_views.xml`, `views/qc_inspection_views.xml`, `views/ie_worker_day_views.xml`, `views/ie_quality_menus.xml`; step 2 adds `wizards/ie_repair_partial_views.xml` and `views/ie_repair_views.xml` before `views/ie_defect_attribution_views.xml`; step 2.1 adds `data/ie_quality_data.xml` and `wizards/ie_defect_close_views.xml`; step 5 adds `views/mes_credit_views.xml` before the menus |
 | `installable` | `True` |
 
 ## Access
@@ -363,6 +365,7 @@ The coupon search is asserted in `test_pending_reserves`, on the *To Repair* dom
 | D21 | **Worker-days:** `em_repair`, `_ie_repairs` and the repair part of `_ie_day_extras`, `_ie_workers` and `_ie_in_scope` are removed: `ie_time` step 6 counts repair credits. |
 | D23 | **As built:** a repair credit's SAM, family and method are set at once by `_ie_repair_refresh` (bundle time needs them before any result); the rebuild's `_ie_prepare` refreshes the repair credits booked in the periods, so their earned minutes follow their defects' SAM; *Remove* archives the credit as removed; `mes.credit` read for QC users; line leaders read repairs only |
 | D22 | **Migration** (`migrations/18.0.4.0.0/pre-migrate.py`): the existing `ie_repair` rows, made on the test instance before this step, are deleted, and the attributions' repair figures recomputed by the upgrade. Nothing of IE runs on production. |
+| D24 | **Step 5: what a repair credit shows.** `mes.credit.ie_passed_qty` (*Passed Pieces*), Float, `digits="Product Unit of Measure"`, computed from its lines' `qty` and `result`, not stored, read with elevated rights since supervisors do not read `ie.repair`. `qty` stays the pieces repaired: bundle time is shared on them. `views/mes_credit_views.xml`: IE's credit list and form (`ie_base`) gain `kind` and `ie_passed_qty`, its search the filters *Production* and *Repairs* and the group *Kind*; the shop floor's list and form (`mes_capture`), which already show the kind, gain `ie_passed_qty`. The field shows on repair credits only. |
 
 **Manifest:** `depends` unchanged (`ie_time` brings `mes_capture`); version `18.0.4.0.0`. **Access:** `ie.repair` read for QC users, line leaders and IE users; no create, write or unlink by ACL. `ie.repair.record`: QC user. **Views:** the repair list and form show the credit, its start and finish and bundle minutes; *Record Repair* opens the wizard; *Remove* on pending lines.
 
@@ -377,6 +380,7 @@ The coupon search is asserted in `test_pending_reserves`, on the *To Repair* dom
 | `test_by_hand` | *Record Repair* credits the chosen worker by hand, no bundle minutes; *Record and Pass* passes it |
 | `test_remove_pending` | *Remove* deletes a pending repair's credit and lines; refused once a line has a result |
 | `test_booking_follows_lines` | the credit has no booking while pending; passed on 6 November it books on the 6th; returned to pending it loses it |
+| `test_passed_qty` (step 5) | a repair of 3: 0 passed while pending, 2 of 3 once partly passed, 0 returned to pending; a supervisor without access to repairs reads it; both lists hold `kind` and `ie_passed_qty` |
 | `test_lines_locked` | a QC user writing a line's `qty` or deleting it is refused; the result actions work |
 
 ## Readme

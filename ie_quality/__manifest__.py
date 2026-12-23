@@ -3,7 +3,7 @@
     "name": "IE Quality",
     "summary": "Industrial engineering quality: QC defects attributed to bundle operations, repairs, "
     "usage decisions, deductions on worker-days",
-    "version": "18.0.4.0.0",
+    "version": "18.0.5.0.0",
     "author": "1-Aria",
     "website": "https://github.com/1-Aria/odoo-qms-pms",
     "license": "AGPL-3",
@@ -20,6 +20,7 @@
         "views/ie_defect_attribution_views.xml",
         "views/qc_inspection_views.xml",
         "views/ie_worker_day_views.xml",
+        "views/mes_credit_views.xml",
         "views/ie_quality_menus.xml",
     ],
     "installable": True,

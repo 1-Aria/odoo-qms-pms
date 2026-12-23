@@ -35,7 +35,7 @@ P1 = {
     "k_learn": 1.20, "leeway_cap": 2400.0,       # §10.1
     "eff_min": 0.80, "dr_max": 0.015,            # §9.4
     "min_volume": 600.0, "window_days": 60,      # §9.3
-    "inactive_days": 180,                        # §9.7
+    "inactive_days": 365,                        # §9.7
     "grades": [("G4", 6, 2), ("G3", 4, 1), ("G2", 2, 0)],   # §9.5: (grade, families, of which Grade A)
     "ramp": {                                    # §8.3: r(d) per run day; r = 1 after the list
         "R0": [],
@@ -503,7 +503,7 @@ def _():
 @case("TC-SK-10")
 def _():
     assert family_result(0.0, 0.0, 0, 0, "proven") == "proven"           # a year without collar work
-    assert not inactive(179) and inactive(180)
+    assert not inactive(364) and inactive(365)
     return {}
 
 

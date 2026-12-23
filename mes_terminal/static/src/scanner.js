@@ -8,6 +8,7 @@
     // Core's Badge ID rule: letters and digits, at most 18.
     const BADGE_RE = /^[A-Za-z0-9]{1,18}$/;
     const UNDO_CODE = "MES-UNDO";
+    const REPAIR_CODE = "MES-REPAIR";
     // A longer pause between keys starts a new read, so typing by hand rarely forms a code.
     const GAP_MS = 300;
 
@@ -26,6 +27,9 @@
         }
         if (value.toUpperCase() === UNDO_CODE) {
             return { kind: "undo", value: UNDO_CODE };
+        }
+        if (value.toUpperCase() === REPAIR_CODE) {
+            return { kind: "repair", value: REPAIR_CODE };
         }
         if (COUPON_RE.test(value)) {
             return { kind: "coupon", value: value.toUpperCase() };

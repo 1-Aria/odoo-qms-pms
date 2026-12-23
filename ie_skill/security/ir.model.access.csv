@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ie_skill_evaluation_user,ie.skill.evaluation user,model_ie_skill_evaluation,ie_base.group_ie_user,1,0,0,0
+access_ie_skill_family_user,ie.skill.family user,model_ie_skill_family,ie_base.group_ie_user,1,0,0,0
+access_ie_worker_period_user,ie.worker.period user,model_ie_worker_period,ie_base.group_ie_user,1,0,0,0
+access_ie_grade_decision_user,ie.grade.decision user,model_ie_grade_decision,ie_base.group_ie_user,1,0,0,0
+access_ie_grade_decide_engineer,ie.grade.decide engineer,model_ie_grade_decide,ie_base.group_ie_engineer,1,1,1,1

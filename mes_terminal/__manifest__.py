@@ -2,7 +2,7 @@
 {
     "name": "MES Terminal",
     "summary": "Offline-first shop-floor scanning app at /mes/, for MES Capture",
-    "version": "18.0.1.0.0",
+    "version": "18.0.1.1.0",
     "author": "1-Aria",
     "website": "https://github.com/1-Aria/odoo-qms-pms",
     "license": "AGPL-3",

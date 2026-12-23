@@ -306,7 +306,7 @@ defect rate_f = defective pieces attributed in f ÷ pieces credited in f
 **Family result** (data, no approval):
 - **Proven** when efficiency_f ≥ `[P 80%]` and defect rate_f ≤ `[P 1.5%]`, with volume ≥ `[P 600]` minutes and credited pieces in the family.
 - **Below** when evaluated and under either criterion. Not working in a family keeps its last result.
-- **Inactive** after `[P 180]` days without any credits: the profile starts again, and the grade returns to G1.
+- **Inactive** after `[P 365]` days without any credits or a grade set by hand: the profile starts again, and the grade returns to G1.
 
 **Grade:** the profile's grade from the proven families; the **approved grade**, which pay reads, is the IE's decision on proposals made at every close while the two differ.
 
@@ -364,7 +364,9 @@ The total stays 435: inflating one family costs another. A worker gains nothing 
 - **Families are data.** A family is proven or below by the criteria. If the data meets the criteria, nothing else disqualifies the family; what remains to judge is the grade it leads to.
 - **Not working in a family is not losing it.** A worker moved to easier operations has been given other work, not lost a skill. Only performing below the criteria lowers a family, and then a person decides whether the grade follows. One bad month never costs a grade unless someone decides it should.
 - **Proposed every month, rejected with a reason every time.** A worker who meets the criteria keeps being put forward, so a rejection cannot quietly become permanent; each one is made again, with its reason, and the history shows who decided what and why. That is fairness to the worker and proof for the company.
-- **Inactivity** is the only decay: after 180 days without any work, the profile starts again, as for a new worker. Coming back is graded on new data or by a test.
+- **Inactivity** is the only decay: after a year without any work, the profile starts again, as for a new worker. Coming back is graded on new data or by a test.
+  - **Why a year:** maternity leave alone is 181 to 184 days. A limit of 180 would send some workers back to G1 for having taken it.
+  - **A grade set by hand counts as activity.** Someone tested and graded at the end of a month, before their first scans, would otherwise be reset by that month's close.
 
 **One grade, no levels per family (DEC-29).**
 - Practice is one grade per operator, from the operations they can do.
@@ -375,7 +377,7 @@ The total stays 435: inflating one family costs another. A worker gains nothing 
 - **Only repairs in a family:** the repairs add to the volume and the efficiency, but without credited pieces the defect rate cannot be judged, so the family is not evaluated on them alone.
 - **One bad month in a proven family:** the family turns *below*, and a downgrade may be proposed. The IE can reject it, with a reason, and is asked again next month if the data still says so.
 - **No work in a family for a year:** the family stays proven; the worker keeps their grade.
-- **No work at all for 180 days:** inactive. The profile starts again and the grade returns to G1.
+- **No work at all for a year:** inactive. The profile starts again and the grade returns to G1.
 - **A day with no production** (a whole day of meetings, not granted) gives no family any time. It lowers the bonus, but not skill: it says nothing about skill.
 - **The first shadow month:** nobody is proven yet, so everyone is G1 and the leeway applies widely. Nobody is graded by hand at the start: shadow mode gives the data time to propose grades. A grade by hand stays available at any time.
 
@@ -661,3 +663,4 @@ The gap between line and pooled worker efficiency is exactly the 110 deducted mi
 | 1.1 | 2026-12-16 | §5.3: why families group skill that carries over and stay a short list (spec §3.1, 2026-12-16). |
 | 1.1 | 2026-12-22 | Spec DEC-44 (Peter): §5.3 gains why quality analysis stays with QC; §5.4's material defects are counted in QC's analysis, not in an IE line rate. |
 | 1.1 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45 (Peter): §7 rewritten (families proven or below as data; the IE decides the grade on proposals made every month, rejections with reasons; no lapse per family; inactivity; no grades by hand at the start); §5 repairs scanned and timed, why, and their edge checks; §1, §2, §8 (leeway on families not yet proven, stopping the next month), §10, §12–15 carried through. |
+| 1.1 | 2026-12-23 | Spec §9.7 (Peter): §7, inactivity after 365 days, why a year, and why a grade by hand counts as activity. |

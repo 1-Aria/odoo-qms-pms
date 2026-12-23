@@ -12,6 +12,19 @@ class MesCredit(models.Model):
     ie_repair_ids = fields.One2many(
         comodel_name="ie.repair", inverse_name="credit_id", string="Repairs", readonly=True
     )
+    # Not stored: read from the lines, with elevated rights for supervisors who do not read repairs
+    ie_passed_qty = fields.Float(
+        string="Passed Pieces",
+        digits="Product Unit of Measure",
+        compute="_compute_ie_passed_qty",
+        help="Of a repair credit's pieces, those quality control passed: only they earn minutes.",
+    )
+
+    @api.depends("ie_repair_ids.qty", "ie_repair_ids.result")
+    def _compute_ie_passed_qty(self):
+        for credit in self:
+            passed = credit.sudo().ie_repair_ids.filtered(lambda line: line.result == "pass")
+            credit.ie_passed_qty = sum(passed.mapped("qty"))
 
     # ------------------------------------------------------------------
     # mes_capture's hooks (D16)

@@ -39,8 +39,14 @@ body {
 .message.tone-badge { background: #234; }
 .message.tone-soft { background: #333; }
 .message.tone-warn { background: #b26a00; }
+.message.tone-repair { background: #b26a00; }
 .message.tone-error { background: #b3261e; }
-.undo {
+.keys {
+    display: flex;
+    gap: 3vw;
+    min-height: 9vh;
+}
+.undo, .repair {
     font-size: 4vh;
     padding: 2vh 4vw;
     border: 0;
@@ -48,6 +54,7 @@ body {
     background: #555;
     color: #fff;
 }
+.repair.armed { background: #b26a00; }
 .notice {
     font-size: 4vh;
     padding: 2vh 3vw;

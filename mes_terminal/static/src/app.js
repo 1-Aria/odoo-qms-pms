@@ -1,11 +1,18 @@
 /* License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). */
-/* The terminal's rules: setup, identity, coupons, undo, status (mes_terminal D8-D14). */
+/* The terminal's rules: setup, identity, coupons, undo, status (mes_terminal D8-D14, R2-R4). */
 (function () {
     "use strict";
     const MES = (window.MES = window.MES || {});
     const store = () => MES.store;
     const screen = () => MES.screen;
-    const state = { worker: null, lastActivity: 0, day: null, online: false, undoTimer: null };
+    const state = {
+        worker: null,
+        lastActivity: 0,
+        day: null,
+        online: false,
+        undoTimer: null,
+        repairArmed: false, // the next coupon is a repair (R2)
+    };
 
     function today() {
         const now = new Date();
@@ -31,6 +38,11 @@
         };
     }
 
+    function setRepairArmed(armed) {
+        state.repairArmed = armed;
+        screen().repairButton(Boolean(state.worker), armed);
+    }
+
     async function checkIdentity() {
         if (!state.worker) {
             return;
@@ -38,6 +50,7 @@
         const timeoutMs = ((await settings()).identity_timeout_min || 120) * 60000;
         if (Date.now() - state.lastActivity > timeoutMs || today() !== state.day) {
             state.worker = null;
+            setRepairArmed(false);
             screen().prompt();
         }
     }
@@ -61,12 +74,28 @@
         state.worker = { badge: value, name: row ? row[1] : null };
         state.lastActivity = Date.now();
         state.day = today();
+        setRepairArmed(false);
         screen().showWorker(state.worker.name || MES.t("unknown_badge", { badge: value }));
         screen().message("scan_coupon", {}, "badge");
     }
 
-    /* What the screen says about a coupon, before Odoo judges it (D10). */
-    async function feedback(code, now) {
+    /* The Repair key or the MES-REPAIR card: the next coupon is a repair; again cancels (R2). */
+    async function armRepair() {
+        await checkIdentity();
+        if (!state.worker) {
+            screen().message("badge_first", {}, "error");
+            return;
+        }
+        setRepairArmed(!state.repairArmed);
+        if (state.repairArmed) {
+            screen().message("repair_armed", {}, "repair");
+        } else {
+            screen().message("repair_cancelled", {}, "soft");
+        }
+    }
+
+    /* What the screen says about a coupon, before Odoo judges it (D10, R4). */
+    async function feedback(code, now, repair) {
         const reference = (await store().get("reference")) || {};
         const match = /^M(\d+)-(\d+)$/.exec(code);
         const bundleId = Number(match[1]);
@@ -78,15 +107,38 @@
             return ["unknown_ticket", {}, "warn"];
         }
         const name = state.worker.name || state.worker.badge;
-        const history = (await store().recentFor(code))
+        const label = operation[1] + ". " + operation[2];
+        if (repair) {
+            return ["repair_started", { name, style: bundle[2], operation: label }, "repair"];
+        }
+        const repeatMs = ((await settings()).repeat_window_s || 30) * 1000;
+        const scans = (await store().recentFor(code))
             .filter((scan) => !scan.undone)
             .sort((a, b) => a.device_time - b.device_time);
+        // As Odoo does, a worker's plain scans after their own repair start belong to the repair.
+        const startsBefore = (badgeCode, time) =>
+            scans.filter((scan) => scan.repair && scan.badge === badgeCode && scan.device_time < time);
+        const repairStart = startsBefore(state.worker.badge, now).pop();
+        if (repairStart) {
+            const since = (time) => time - repairStart.device_time;
+            const finished = scans.some(
+                (scan) =>
+                    !scan.repair && scan.badge === state.worker.badge && since(scan.device_time) > repeatMs
+            );
+            if (finished || since(now) <= repeatMs) {
+                return ["already", {}, "soft"];
+            }
+            const minutes = Math.round(since(now) / 60000);
+            return ["repair_finished", { name, operation: operation[2], minutes }, "ok"];
+        }
+        const history = scans.filter(
+            (scan) => !scan.repair && !startsBefore(scan.badge, scan.device_time).length
+        );
         if (history.length) {
             const first = history[0];
             if (first.badge !== state.worker.badge) {
                 return ["taken", { name: first.name || first.badge }, "warn"];
             }
-            const repeatMs = ((await settings()).repeat_window_s || 30) * 1000;
             if (history.length > 1 || now - first.device_time <= repeatMs) {
                 return ["already", {}, "soft"];
             }
@@ -95,7 +147,7 @@
         }
         return [
             "started",
-            { name, style: bundle[2], operation: operation[1] + ". " + operation[2], qty: bundle[3] },
+            { name, style: bundle[2], operation: label, qty: bundle[3] },
             "ok",
         ];
     }
@@ -106,10 +158,13 @@
             screen().message("badge_first", {}, "error");
             return;
         }
+        const repair = state.repairArmed;
+        setRepairArmed(false);
+        const type = repair ? "repair" : "scan";
         const event = newEvent(
-            Object.assign({ type: "scan", badge: state.worker.badge, coupon: code }, await clockFields())
+            Object.assign({ type, badge: state.worker.badge, coupon: code }, await clockFields())
         );
-        const [key, params, tone] = await feedback(code, event.device_time);
+        const [key, params, tone] = await feedback(code, event.device_time, repair);
         await store().enqueue(event);
         await store().remember({
             uuid: event.uuid,
@@ -117,6 +172,7 @@
             badge: event.badge,
             name: state.worker.name,
             device_time: event.device_time,
+            repair,
             undone: false,
         });
         state.lastActivity = event.device_time;
@@ -163,6 +219,9 @@
         if (read.kind === "undo") {
             return undo();
         }
+        if (read.kind === "repair") {
+            return armRepair();
+        }
         if (read.kind === "badge") {
             return badge(read.value);
         }
@@ -192,11 +251,15 @@
         document.getElementById("undo").addEventListener("click", () => {
             isSetUp().then((setUp) => setUp && undo());
         });
+        document.getElementById("repair").addEventListener("click", () => {
+            isSetUp().then((setUp) => setUp && armRepair());
+        });
         MES.scanner.start((read) => {
             onRead(read).catch(() => screen().message("invalid", {}, "error"));
         });
         screen().prompt();
         screen().undoButton(false);
+        setRepairArmed(false);
         if (!(await isSetUp())) {
             screen().notice("not_set_up");
         } else {

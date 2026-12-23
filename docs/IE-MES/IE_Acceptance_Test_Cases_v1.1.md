@@ -80,7 +80,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 |-----------|-------|-----------|-------|
 | θ, θ_floor | 0.70, 0.30 | k_def | 1.0 |
 | k_learn, leeway cap | 1.20, 2,400 minutes per family | Efficiency criterion, defect-rate limit | 80%, 1.5% |
-| Minimum volume, window | 600 minutes, 60 days | Inactivity | 180 days without credits |
+| Minimum volume, window | 600 minutes, 60 days | Inactivity | 365 days without credits or a grade by hand |
 | Grades | G4 ≥ 6 (≥ 2 A); G3 ≥ 4 (≥ 1 A); G2 ≥ 2 | Ramp R1 / R2 / R3 | 0.75, 0.90 / 0.500, 0.6875, 0.875 / 0.40, 0.55, 0.70, 0.85, 0.95 |
 | Default class, repeat window, return window, run break | R1, 90 days, 365 days, 2 production days | Bundle-time cap, combined-scan gap | 3 × standard, 2 min |
 | Repeat-scan window, undo window | 30 s, 60 s | Grant caps per code | none at the start; TC-TA-08 sets 120 on OS-03 |
@@ -496,8 +496,9 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 **Spec:** §9.4, §9.7 · **Type:** Rule · **Priority:** P2
 - **Given / Then:**
   - C, proven in collar setting, works only on hemming for a year: collar setting **stays proven**, and C's grade does not change.
-  - A worker with no credits at all for **179** days up to a period's last day → still active.
-  - **180** days → **inactive**: every family result starts again at *not yet*, the history is kept, and the approved grade returns to **G1** without a decision.
+  - A worker with no credits at all for **364** days up to a period's last day → still active.
+  - **365** days → **inactive**: every family result starts again at *not yet*, the history is kept, and the approved grade returns to **G1** without a decision.
+  - No credits for 365 days, but a grade set by hand within them → still active, and the grade stands.
   - Back at work, the worker is graded like a new worker: proposals as families are proven again, or a grade by hand after a test.
 
 ### TC-SK-11 · The defect rate gates a family
@@ -842,7 +843,7 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | TC-SK-01 | TC-SK-01 | Family results instead of levels |
 | TC-SK-02 Minimum volume | TC-SK-07 | |
 | TC-SK-03 Downgrade grace | TC-SK-09 | Downgrades proposed and decided by the IE (DEC-29 revised) |
-| TC-SK-04 Dormancy | TC-SK-10 | Inactivity after 180 days without any credits; no lapse per family |
+| TC-SK-04 Dormancy | TC-SK-10 | Inactivity after 365 days without any credits; no lapse per family |
 | TC-SK-05 Level O | — | No expert level (DEC-29); the defect-rate gate is TC-SK-11 |
 | TC-SK-06 Tiers | TC-SK-12 | Grades without machine classes |
 | TC-SK-07 Not-skill-evaluated share | TC-SK-04 | |
@@ -877,3 +878,4 @@ python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md  # also c
 | 1.1 | 2026-12-21 (outcomes) | Spec DEC-43, §6.7 and §6.5 (Peter): **TC-EM-06** changes the repair decided before the inspection's approval (it now counts from the approval) and gains a defect closed without repair. No calculated figure changes; still **70 cases**, 49 computed or checked. |
 | 1.1 | 2026-12-22 | Spec DEC-44 (Peter): **TC-EM-04**'s material defect is counted in QC's analysis, not in an IE line rate. No figure changes; still 70 cases, 49 computed or checked. |
 | 1.1 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45 (Peter). **TC-SK-07 to 14 rewritten:** families proven or below as data; repairs alone do not make a family evaluated; upgrades and downgrades proposed every close and decided by the IE, rejections with reasons; no lapse per family; inactivity after 180 days; a grade by hand applies to the month it is made in; no grades by hand at the start. **TC-SK-01, 04** wording. **TC-EM-06:** the repair scanned and timed, scans not cleared to the review list, a repair set by hand. **TC-INC-01 to 06, 12**, TC-PER-01, TC-PAY-01, F3, F4 and Appendix A: *proven* and *approved grade*. Still **70 cases**; the calculator's skill rules are rewritten to match and it computes or checks 49. |
+| 1.1 | 2026-12-23 | Spec §9.7 (Peter): **TC-SK-10**, inactivity after 365 days instead of 180, and a grade by hand counts as activity. Still 70 cases, 49 computed or checked. |

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <menuitem id="menu_ie_skill"
+              name="Skill"
+              parent="ie_base.menu_ie_root"
+              sequence="18"/>
+    <menuitem id="menu_ie_grade_review"
+              name="Grade Review"
+              parent="menu_ie_skill"
+              action="action_ie_grade_review"
+              groups="ie_base.group_ie_engineer"
+              sequence="10"/>
+    <menuitem id="menu_ie_worker_period"
+              name="Worker Grades"
+              parent="menu_ie_skill"
+              action="action_ie_worker_period"
+              sequence="20"/>
+    <menuitem id="menu_ie_skill_family"
+              name="Skill Matrix"
+              parent="menu_ie_skill"
+              action="action_ie_skill_family"
+              sequence="30"/>
+    <menuitem id="menu_ie_skill_evaluation"
+              name="Evaluations"
+              parent="menu_ie_skill"
+              action="action_ie_skill_evaluation"
+              sequence="40"/>
+    <menuitem id="menu_ie_grade_decision"
+              name="Grade Decisions"
+              parent="menu_ie_skill"
+              action="action_ie_grade_decision"
+              sequence="50"/>
+    <menuitem id="menu_ie_grade_decide"
+              name="Set Grade"
+              parent="menu_ie_skill"
+              action="action_ie_grade_decide"
+              groups="ie_base.group_ie_engineer"
+              sequence="60"/>
+</odoo>

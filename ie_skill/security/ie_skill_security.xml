@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_skill_evaluation_company_rule" model="ir.rule">
+        <field name="name">Skill Evaluation: multi-company</field>
+        <field name="model_id" ref="model_ie_skill_evaluation"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="ie_skill_family_company_rule" model="ir.rule">
+        <field name="name">Worker Skill: multi-company</field>
+        <field name="model_id" ref="model_ie_skill_family"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="ie_worker_period_company_rule" model="ir.rule">
+        <field name="name">Worker Month: multi-company</field>
+        <field name="model_id" ref="model_ie_worker_period"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="ie_grade_decision_company_rule" model="ir.rule">
+        <field name="name">Grade Decision: multi-company</field>
+        <field name="model_id" ref="model_ie_grade_decision"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

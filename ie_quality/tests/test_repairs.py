@@ -109,6 +109,29 @@ class TestRepairs(IeQualityCommon):
         self.assertEqual(attribution.failures, 1)
         self.assertAlmostEqual(attribution.open_qty, 1)
 
+    def test_passed_qty(self):
+        repair = self._repair(self._found(), self.worker_b)
+        credit = repair.credit_id
+        self.assertAlmostEqual(credit.ie_passed_qty, 0)
+        self._partly(repair, 2)
+        self.assertAlmostEqual(credit.qty, 3)
+        self.assertAlmostEqual(credit.ie_passed_qty, 2)
+        self._qc(repair).action_ie_reset()
+        self.assertAlmostEqual(credit.ie_passed_qty, 0)
+        self._qc(repair).action_ie_pass()
+        # a supervisor reads it without access to the repairs
+        supervisor = self._user(
+            "test.ie.quality.supervisor", ["base.group_user", "mes_capture.group_mes_supervisor"]
+        )
+        Credit = self._as(supervisor)["mes.credit"]
+        self.assertFalse(self._as(supervisor)["ie.repair"].has_access("read"))
+        self.env.invalidate_all()  # so that the supervisor computes it, not the cache
+        self.assertAlmostEqual(Credit.browse(credit.id).ie_passed_qty, 2)
+        for xmlid in ("ie_base.ie_credit_view_list", "mes_capture.mes_credit_view_list"):
+            arch = self.env["mes.credit"].get_view(self.env.ref(xmlid).id, "list")["arch"]
+            self.assertIn('name="kind"', arch)
+            self.assertIn('name="ie_passed_qty"', arch)
+
     def test_operation_needed(self):
         a, b = self.worker_a, self.worker_b
         bundle = self._credited(a, D4)

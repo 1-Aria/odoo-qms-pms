@@ -20,7 +20,7 @@ of record). The sync route, its refusal codes, the reference set and the setting
 | # | Scope | Status | Result |
 |---|---|---|---|
 | 1 | The app: shell, service worker, IndexedDB stores, setup, scanner input, identity, local feedback, queue and sync loop, clock offset, undo, warnings, refusals. The routes serving it. The command card. Python tests of the asset map; manual checks on a device | code installed; device checks pending | 2026-12-14: scripts checked with `node --check`. `-i` with tests: `exit=0`, 5 tests. Routes checked with `curl` inside the container: `/mes` → 302 to `/mes/`; `/mes/` 200, HTML, `Cache-Control: no-cache` and the security policy; `/mes/sw` 200 with `Service-Worker-Allowed: /mes/`; `/mes/asset/app` 200; `/mes/asset/nothing` 404. The manual device checks wait for the terminal hardware |
-| 1.1 | **Repair scans** (MES-26, `mes_capture` step 2.2): the *Repair* key and the `MES-REPAIR` code arm the next coupon as a repair, sent as a `repair` event; local feedback for repair starts and finishes; the command card gains the *Repair* card; five texts. `18.0.1.1.0`. Tests (3 new, 1 changed) | specified 2026-12-23, awaiting Peter's review | |
+| 1.1 | **Repair scans** (MES-26, `mes_capture` step 2.2): the *Repair* key and the `MES-REPAIR` code arm the next coupon as a repair, sent as a `repair` event; local feedback for repair starts and finishes; the command card gains the *Repair* card; five texts. `18.0.1.1.0`. Tests (3 new, 1 changed) | code installed; card and device checks pending | 2026-12-23, `-u` with tests: `exit=0`, 8 tests, at install. Before it, the scanner and app scripts were run outside a browser with simulated storage and clock, 31 checks passed. Three points amended with Peter's agreement: the repeat window after a repair start (R4), the lit key (R2), one amber tone (R2, R4) |
 | 2 | The sync test V5 (technical design §14.3): a script outside `addons/` sends a synthetic day of 4,000 scans from several terminals at once, in batches; it measures throughput with `workers = 2` and checks the outcome equals the same scans sent in order | planned | |
 | 3 | Export of the unsent queue to a file (MES-14), with `mes_capture` step 3 | later | |
 
@@ -64,9 +64,9 @@ All agreed by Peter on 2026-12-14, as recommended, and recorded in the MES speci
 | # | Decision |
 |---|---|
 | R1 | **The code.** `scanner.js` reads `MES-REPAIR` (any case) as `{kind: "repair"}`, checked beside `MES-UNDO`, before coupons and badges (D7). Constant `REPAIR_CODE = "MES-REPAIR"`. |
-| R2 | **Arming.** The *Repair* key (a large button beside *Undo*, shown whenever the terminal is set up and a worker is identified) or the `MES-REPAIR` code arms the next coupon as a repair: *Repair: scan the ticket*, amber, with the soft beep. Without an identity: *Scan your badge first*, nothing armed. Pressing the key or scanning the code again disarms it: *Repair cancelled*. A badge, the identity clearing (D8) or a page reload disarm it too. Arming is not saved and sends nothing. |
-| R3 | **The repair scan.** A coupon read while armed is queued as `{uuid, type: "repair", badge, coupon, device_time, clock_offset_ms, clock_verified}`, the same fields as a scan (D9), and remembered in `recent` with `repair: true`. The terminal then returns to normal scanning. Undo works on it like on any coupon scan (D11). |
-| R4 | **Local feedback** (D10, before Odoo judges):<br>• a repair scan: the reference set's checks as for a coupon (*Unknown ticket*), else *name — Repair: style · operation, saved for checking*, amber, with the low double tone: the terminal cannot know what QC cleared;<br>• a plain coupon whose latest scan by this worker on this device is a repair start, not undone and without a later scan: *name — Repair finished: operation · minutes min*, green;<br>• otherwise D10's rules, over this coupon's scans that are not repairs, so a repair never shows *Started by …* to the repairer nor to the coupon's first worker. |
+| R2 | **Arming.** The *Repair* key (a large button beside *Undo*, shown whenever the terminal is set up and a worker is identified) or the `MES-REPAIR` code arms the next coupon as a repair: *Repair: scan the ticket*, tone `repair` (amber, short beep). The key stays amber while armed, whatever message is on screen. Without an identity: *Scan your badge first*, nothing armed. Pressing the key or scanning the code again disarms it: *Repair cancelled*. A badge, the identity clearing (D8) or a page reload disarm it too. Arming is not saved and sends nothing. |
+| R3 | **The repair scan.** A coupon read while armed is queued as `{uuid, type: "repair", badge, coupon, device_time, clock_offset_ms, clock_verified}`, the same fields as a scan (D9), and remembered in `recent` with `repair: true`. The terminal then returns to normal scanning. Undo works on it like on any coupon scan (D11). An armed coupon is always a new repair start, also on a repair the worker has not finished: finish scans are optional, so it may be a second repair after QC failed the first. Only a plain scan finishes a repair (`mes_capture` R6). |
+| R4 | **Local feedback** (D10, before Odoo judges):<br>• a repair scan: the reference set's checks as for a coupon (*Unknown ticket*), else *name — Repair: style · operation, saved for checking*, tone `repair`: the terminal cannot know what QC cleared;<br>• a plain coupon this worker has a repair start on, not undone, on this device: within the repeat window of the latest start, or once a later plain scan has finished it, *Already scanned*, soft beep; otherwise *name — Repair finished: operation · minutes min*, green;<br>• otherwise D10's rules, over this coupon's scans that are neither repair starts nor plain scans following the same worker's repair start, so a repair never shows *Started by …* to the repairer nor to the coupon's first worker. |
 | R5 | **What the app never does** (D17) now reads: send anything but scan, repair and undo events. |
 
 **The command card** (`report_mes_command_card`) prints two cards on one page: *Hủy lần quét cuối / Undo last scan* with `MES-UNDO`, and *Sửa hàng / Repair* with `MES-REPAIR`, each as Code 128 with the code in text beneath.
@@ -81,7 +81,7 @@ All agreed by Peter on 2026-12-14, as recommended, and recorded in the MES speci
 | `repair_started` | {name} — Repair: {style} · {operation}, saved for checking | {name} — Sửa hàng: {style} · {operation}, đã lưu để kiểm tra |
 | `repair_finished` | {name} — Repair finished: {operation} · {minutes} min | {name} — Sửa xong: {operation} · {minutes} phút |
 
-**Files:** `scanner.js` (R1), `app.js` (R2–R4: `state.repairArmed`, `armRepair()`, the coupon path, `feedback()`), `screen.js` (`repairButton(visible)`), `terminal.html` (the button), `terminal.css` (its style), `texts.js`, the card's template. Version `18.0.1.1.0`, so the service worker installs the new app (D16).
+**Files:** `scanner.js` (R1), `app.js` (R2–R4: `state.repairArmed`, `armRepair()`, the coupon path, `feedback()`), `screen.js` (`repairButton(visible, armed)`, tone `repair`), `terminal.html` (the button, with *Undo* in a `keys` row), `terminal.css` (its style), `texts.js`, the card's template. Version `18.0.1.1.0`, so the service worker installs the new app (D16).
 
 **Tests** (`tests/test_assets.py`):
 
@@ -90,7 +90,7 @@ All agreed by Peter on 2026-12-14, as recommended, and recorded in the MES speci
 | `test_texts_complete` (changed) | the 27 keys appear in `texts.js` |
 | `test_repair_code` | `scanner.js` holds `REPAIR_CODE = "MES-REPAIR"` and returns `kind: "repair"`; `app.js` queues `type: "repair"` |
 | `test_repair_button` | `terminal.html` holds the `repair` button beside `undo` |
-| `test_command_card` | the card's template holds both `MES-UNDO` and `MES-REPAIR` |
+| `test_command_card` | the card's template file holds both `MES-UNDO` and `MES-REPAIR` |
 
 **Manual checks** added: 9. Repair: the key, then a coupon another worker started: *Repair: …, saved for checking*; the same coupon again: *Repair finished*; in Odoo, a repair credit when the defect is cleared, else a *Not Cleared for Repair* item. The `MES-REPAIR` card does the same; pressing the key twice cancels; a badge disarms.
 
@@ -129,7 +129,7 @@ mes_terminal/
 |---|---|
 | `name` | `MES Terminal` |
 | `summary` | `Offline-first shop-floor scanning app at /mes/, for MES Capture` |
-| `version` | `18.0.1.0.0` |
+| `version` | `18.0.1.1.0` |
 | `author` | `1-Aria` |
 | `website` | `https://github.com/1-Aria/odoo-qms-pms` |
 | `license` | `AGPL-3` |
@@ -187,10 +187,10 @@ IndexedDB access (D6): `open()`, `get(key)`, `set(key, value)`, `enqueue(event)`
 Every text of the screens, by key, in Vietnamese, with the English source beside it for maintenance (Q6, *Texts* below).
 
 ### `screen.js` — `MES.screen`
-`showWorker(name)`, `prompt()`, `message(key, params, tone)` (tones `ok`, `soft`, `warn`, `error`), `status({online, unsent, lastSync, warnOld})`, `undoButton(visible)`, `setupNotice(text)`, and the sounds of D15.
+`showWorker(name)`, `prompt()`, `message(key, params, tone)` (tones `badge`, `ok`, `soft`, `repair`, `warn`, `error`), `status({online, unsent, lastSync, warnOld})`, `undoButton(visible)`, `repairButton(visible, armed)`, `notice(key, params)`, and the sounds of D15.
 
 ### `scanner.js` — `MES.scanner`
-The keyboard buffer and classification of D7: `MES.scanner.start(onRead)` calls `onRead({kind, value})` with `kind` in `setup`, `undo`, `coupon`, `badge`, `invalid`. `COUPON_RE = /^M\d{1,9}-\d{1,9}$/i`.
+The keyboard buffer and classification of D7: `MES.scanner.start(onRead)` calls `onRead({kind, value})` with `kind` in `setup`, `undo`, `repair`, `coupon`, `badge`, `invalid`. `COUPON_RE = /^M\d{1,9}-\d{1,9}$/i`.
 
 ### `sync.js` — `MES.sync`
 The loop of D12: `start()`, `now()` (a sync as soon as possible), and the refusal pause of Q5. It is the only code that calls the network.

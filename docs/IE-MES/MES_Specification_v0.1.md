@@ -211,7 +211,7 @@ Every terminal works the same way (MES-03, MES-04):
 - **Finish:** when the bundle is done, the worker scans the same coupon again. This is encouraged, never required (MES-08).
 - **Repeats:** a repeat within `[P 30 s]` of the start is an accidental double scan and is ignored.
 - **No more scans after a finish:** a scan of a coupon the worker has already finished is ignored; there is no resume.
-- **Repair** (MES-26): to repair defective pieces, the worker presses *Repair*, or scans the `MES-REPAIR` card, then scans the coupon of the operation to redo. Only the next coupon is a repair; the terminal then returns to normal scanning. The same worker's next scan of that coupon, with or without the card, finishes the repair. No quantity is typed: the repair covers the pieces QC cleared.
+- **Repair** (MES-26): to repair defective pieces, the worker presses *Repair*, or scans the `MES-REPAIR` card, then scans the coupon of the operation to redo. Only the next coupon is a repair; the terminal then returns to normal scanning. The same worker's next plain scan of that coupon, without *Repair*, finishes the repair; like any finish, it is optional. *Repair* always starts a repair: used again on the same coupon, it is a new one, and goes to the review list when nothing more is cleared. No quantity is typed: the repair covers the pieces QC cleared.
 - **Nothing else:** no pause, nothing at breaks or shift end, no quantities.
 
 ### 5.3 What the worker sees
@@ -445,3 +445,4 @@ HR gives each worker a Badge ID and prints the card with core's tools. The MES b
 | 0.1 | 2026-12-14 (step 2) | OPEN-M6 closed by Peter: an MO's cancel keeps earned credits (§4.1); bundles of MOs done within 7 days stay in the reference set. |
 | 0.1 | 2026-12-14 (terminal) | `mes_terminal`'s questions agreed by Peter: MES-12 amended (undo by button and the `MES-UNDO` command card); MES-24 (kiosk browser, no installation, 1D/2D HID scanners, no camera); MES-25 (refusal pause); §5.3 finish message without the standard minutes; the Vietnamese screen texts of the module doc. |
 | 0.1 | 2026-12-22 (repairs) | **MES-26** (Peter, IE DEC-45): repair scans with the *Repair* key or the `MES-REPAIR` card, then the coupon; the next scan of it finishes the repair; Odoo credits cleared pieces and sends the rest to the review list. §1.2–1.4, §3, §5.2, §5.3, §6, §7 and §10 updated. |
+| 0.1 | 2026-12-23 | §5.2 corrected (Peter), MES-26: only a plain scan finishes a repair; *Repair* used again on the same coupon starts a new one. It said "with or without the card", which Odoo does not do and which would lose a second repair after QC failed the first. |

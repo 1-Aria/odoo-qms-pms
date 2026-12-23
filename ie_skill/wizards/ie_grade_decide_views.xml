@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_grade_decide_view_form" model="ir.ui.view">
+        <field name="name">ie.grade.decide.form</field>
+        <field name="model">ie.grade.decide</field>
+        <field name="arch" type="xml">
+            <form string="Decide on a Grade">
+                <p invisible="kind != 'manual'">The new grade applies to the whole current month.</p>
+                <p invisible="kind != 'reject'">The approved grade stays. The next close proposes again if the worker's proven families still give another grade.</p>
+                <group>
+                    <field name="kind" invisible="1"/>
+                    <field name="company_id" invisible="1"/>
+                    <field name="worker_period_id" invisible="1" force_save="1"/>
+                    <field name="employee_id" readonly="worker_period_id" force_save="1"
+                           options="{'no_open': True, 'no_create': True}"/>
+                    <field name="current_grade"/>
+                    <field name="proposal_grade" invisible="kind != 'reject'"/>
+                    <field name="grade" invisible="kind != 'manual'" required="kind == 'manual'"/>
+                    <field name="reason" placeholder="e.g. tested on collar setting on the line"/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Set Grade" class="btn-primary"
+                            invisible="kind != 'manual'"/>
+                    <button name="action_confirm" type="object" string="Reject" class="btn-primary"
+                            invisible="kind != 'reject'"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_ie_grade_decide" model="ir.actions.act_window">
+        <field name="name">Set Grade</field>
+        <field name="res_model">ie.grade.decide</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

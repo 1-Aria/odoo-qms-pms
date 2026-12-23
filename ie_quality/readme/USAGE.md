@@ -22,6 +22,10 @@ it in the same inspection:
 Name the operation on every defect whose repair means redoing it, whatever the cause: only those can be repaired here.
 Deductions and repairs count from the day the supervisor approves the inspection, so there is no need to wait for it.
 
+In the lists of credits, *Kind* tells repairs from production. A repair's quantity is the pieces repaired;
+*Passed Pieces* are those quality control passed, and only they earn minutes. A repair with no passed piece is
+not counted yet: it is under *Unbooked Credits*, not *Credits*.
+
 *Defect Follow-up* lists the defects that are not finished, over all inspections; scan a coupon into its search to find
 the piece in hand. Its pivot and graph show defects by code and operation: remove *Not
 Finished* to see all of them. Defects by line, DHU and the Pareto by code are in *Quality Control → Reporting*.

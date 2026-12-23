@@ -15,6 +15,11 @@
         badge_first: "Vui lòng quét thẻ trước", // Scan your badge first
         undone: "Đã hủy lần quét cuối", // Last scan undone
         nothing_to_undo: "Không có lần quét nào để hủy", // Nothing to undo
+        repair_button: "Sửa hàng", // Repair
+        repair_armed: "Sửa hàng: mời quét phiếu", // Repair: scan the ticket
+        repair_cancelled: "Đã hủy sửa hàng", // Repair cancelled
+        repair_started: "{name} — Sửa hàng: {style} · {operation}, đã lưu để kiểm tra", // {name} — Repair: …, saved for checking
+        repair_finished: "{name} — Sửa xong: {operation} · {minutes} phút", // {name} — Repair finished: … min
         undo_button: "Hủy lần quét cuối", // Undo last scan
         not_set_up: "Máy chưa được cài đặt: quét mã cài đặt", // This terminal is not set up: scan its setup code
         set_up: "Đã cài đặt máy số {id}", // Terminal {id} set up

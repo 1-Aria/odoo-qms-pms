@@ -2,7 +2,10 @@
 
 import re
 
+from lxml import etree
+
 from odoo.tests import TransactionCase
+from odoo.tools import file_open
 
 from odoo.addons.mes_terminal.controllers import main
 
@@ -10,7 +13,8 @@ TEXT_KEYS = (
     "scan_badge", "scan_coupon", "unknown_badge", "started", "finished", "already",
     "unknown_ticket", "taken", "badge_first", "undone", "nothing_to_undo", "undo_button",
     "not_set_up", "set_up", "wrong_server", "refused", "invalid", "online", "offline",
-    "unsent", "last_sync", "old_unsent",
+    "unsent", "last_sync", "old_unsent", "repair_button", "repair_armed", "repair_cancelled",
+    "repair_started", "repair_finished",
 )
 
 
@@ -55,3 +59,19 @@ class TestAssets(TransactionCase):
         texts = main.read_asset("texts")[0]
         for key in TEXT_KEYS:
             self.assertRegex(texts, rf"\b{key}: \"", key)
+
+    def test_repair_code(self):
+        scanner = main.read_asset("scanner")[0]
+        self.assertIn('const REPAIR_CODE = "MES-REPAIR";', scanner)
+        self.assertIn('kind: "repair"', scanner)
+        self.assertIn('repair ? "repair" : "scan"', main.read_asset("app")[0])
+
+    def test_repair_button(self):
+        page = etree.HTML(main.shell())
+        self.assertEqual(page.xpath("//div[@class='keys']/button/@id"), ["repair", "undo"])
+
+    def test_command_card(self):
+        with file_open("mes_terminal/report/mes_terminal_command_card_templates.xml") as file:
+            template = file.read()
+        self.assertIn("'MES-UNDO'", template)
+        self.assertIn("'MES-REPAIR'", template)

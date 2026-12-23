@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <!-- IE's credits (step 5): the kind, and a repair's passed pieces beside the repaired ones -->
+    <record id="ie_credit_view_list" model="ir.ui.view">
+        <field name="name">mes.credit.list.ie.quality</field>
+        <field name="model">mes.credit</field>
+        <field name="inherit_id" ref="ie_base.ie_credit_view_list"/>
+        <field name="arch" type="xml">
+            <field name="qty" position="before">
+                <field name="kind" optional="show"/>
+            </field>
+            <field name="qty" position="after">
+                <field name="ie_passed_qty" optional="show" invisible="kind != 'repair'"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="ie_credit_view_form" model="ir.ui.view">
+        <field name="name">mes.credit.form.ie.quality</field>
+        <field name="model">mes.credit</field>
+        <field name="inherit_id" ref="ie_base.ie_credit_view_form"/>
+        <field name="arch" type="xml">
+            <field name="qty" position="before">
+                <field name="kind"/>
+            </field>
+            <field name="qty" position="after">
+                <field name="ie_passed_qty" invisible="kind != 'repair'"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="ie_credit_view_search" model="ir.ui.view">
+        <field name="name">mes.credit.search.ie.quality</field>
+        <field name="model">mes.credit</field>
+        <field name="inherit_id" ref="ie_base.ie_credit_view_search"/>
+        <field name="arch" type="xml">
+            <filter name="no_method" position="before">
+                <filter name="production" string="Production" domain="[('kind', '=', 'production')]"/>
+                <filter name="repairs" string="Repairs" domain="[('kind', '=', 'repair')]"/>
+                <separator/>
+            </filter>
+            <filter name="group_period" position="before">
+                <filter name="group_kind" string="Kind" context="{'group_by': 'kind'}"/>
+            </filter>
+        </field>
+    </record>
+
+    <!-- The shop floor's credits already show the kind (mes_capture step 2.2) -->
+    <record id="mes_credit_view_list" model="ir.ui.view">
+        <field name="name">mes.credit.list.quality</field>
+        <field name="model">mes.credit</field>
+        <field name="inherit_id" ref="mes_capture.mes_credit_view_list"/>
+        <field name="arch" type="xml">
+            <field name="qty" position="after">
+                <field name="ie_passed_qty" optional="show" invisible="kind != 'repair'"/>
+            </field>
+        </field>
+    </record>
+
+    <record id="mes_credit_view_form" model="ir.ui.view">
+        <field name="name">mes.credit.form.quality</field>
+        <field name="model">mes.credit</field>
+        <field name="inherit_id" ref="mes_capture.mes_credit_view_form"/>
+        <field name="arch" type="xml">
+            <field name="qty" position="after">
+                <field name="ie_passed_qty" invisible="kind != 'repair'"/>
+            </field>
+        </field>
+    </record>
+</odoo>

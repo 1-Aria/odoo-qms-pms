@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_worker_period_view_list" model="ir.ui.view">
+        <field name="name">ie.worker.period.list</field>
+        <field name="model">ie.worker.period</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_ie_approve" type="object" string="Approve"
+                            groups="ie_base.group_ie_engineer"/>
+                </header>
+                <field name="period_id"/>
+                <field name="employee_id"/>
+                <field name="grade"/>
+                <field name="profile_grade"/>
+                <field name="proposal" widget="badge"
+                       decoration-success="proposal == 'upgrade'"
+                       decoration-warning="proposal == 'downgrade'"/>
+                <field name="proposal_grade"/>
+                <field name="proven_family_ids" widget="many2many_tags"/>
+                <field name="inactive" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_worker_period_view_form" model="ir.ui.view">
+        <field name="name">ie.worker.period.form</field>
+        <field name="model">ie.worker.period</field>
+        <field name="arch" type="xml">
+            <form string="Worker Month" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_ie_approve" type="object" string="Approve" class="btn-primary"
+                            groups="ie_base.group_ie_engineer"
+                            invisible="not proposal or period_state == 'closed'"/>
+                    <button name="action_ie_reject" type="object" string="Reject"
+                            groups="ie_base.group_ie_engineer"
+                            invisible="not proposal or period_state == 'closed'"/>
+                    <button name="action_ie_set_grade" type="object" string="Set Grade"
+                            groups="ie_base.group_ie_engineer"
+                            invisible="period_state == 'closed'"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id" options="{'no_open': True}"/>
+                            <field name="period_id" options="{'no_open': True}"/>
+                            <field name="period_state"/>
+                            <field name="inactive"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="grade"/>
+                            <field name="profile_grade"/>
+                            <field name="proposal" invisible="not proposal"/>
+                            <field name="proposal_grade" invisible="not proposal"/>
+                            <field name="proven_family_ids" widget="many2many_tags"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="evaluations" string="Last Evaluations">
+                            <field name="evaluation_ids">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="family_id"/>
+                                    <field name="family_grade"/>
+                                    <field name="volume"/>
+                                    <field name="efficiency"/>
+                                    <field name="defect_rate"/>
+                                    <field name="pieces"/>
+                                    <field name="result"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="history" string="Grade History">
+                            <field name="history_ids">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="decided_at"/>
+                                    <field name="period_id"/>
+                                    <field name="kind"/>
+                                    <field name="grade_from"/>
+                                    <field name="grade_to"/>
+                                    <field name="reason"/>
+                                    <field name="decided_by_id"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ie_worker_period_view_search" model="ir.ui.view">
+        <field name="name">ie.worker.period.search</field>
+        <field name="model">ie.worker.period</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="period_id"/>
+                <filter name="this_month" string="This Month"
+                        domain="[('date_from', '=', context_today().strftime('%Y-%m-01'))]"/>
+                <filter name="open_periods" string="Open Periods" domain="[('period_id.state', '!=', 'closed')]"/>
+                <separator/>
+                <filter name="proposals" string="Proposals" domain="[('proposal', '!=', False)]"/>
+                <filter name="upgrades" string="Upgrades" domain="[('proposal', '=', 'upgrade')]"/>
+                <filter name="downgrades" string="Downgrades" domain="[('proposal', '=', 'downgrade')]"/>
+                <separator/>
+                <filter name="inactive_workers" string="Inactive" domain="[('inactive', '=', True)]"/>
+                <group>
+                    <filter name="group_period" string="Period" context="{'group_by': 'period_id'}"/>
+                    <filter name="group_grade" string="Approved Grade" context="{'group_by': 'grade'}"/>
+                    <filter name="group_proposal" string="Proposal" context="{'group_by': 'proposal'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_worker_period" model="ir.actions.act_window">
+        <field name="name">Worker Grades</field>
+        <field name="res_model">ie.worker.period</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="ie_worker_period_view_search"/>
+        <field name="context">{'search_default_this_month': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No worker records yet</p>
+            <p>Each worker with credits gets one record per IE period, with the approved grade. The nightly rebuild creates them.</p>
+        </field>
+    </record>
+
+    <record id="action_ie_grade_review" model="ir.actions.act_window">
+        <field name="name">Grade Review</field>
+        <field name="res_model">ie.worker.period</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="ie_worker_period_view_search"/>
+        <field name="domain">[('proposal', '!=', False), ('period_id.state', '!=', 'closed')]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No proposals waiting</p>
+            <p>Each period close proposes a grade for every worker whose proven families give another grade than the approved one.</p>
+        </field>
+    </record>
+</odoo>

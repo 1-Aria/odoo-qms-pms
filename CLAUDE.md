@@ -266,8 +266,15 @@ decides the implementation, business and technical, with Peter's confirmation.
   defects. Watch items OPEN-17 / TD-OPEN-19 (repair time against the SAM). **Repair rework done** 2026-12-22:
   `mes_capture` step 2.2, `ie_base` 3.3, `ie_time` 6 (bundle time on standard minutes, pieces × SAM), `ie_quality` 4
   (migration deleted the test repairs); 246 post-tests with `mes_capture`, 154 with `qms_quality_control`.
-  `mes_terminal` step 1.1 (the *Repair* key and `MES-REPAIR` card, R1–R5) specified 2026-12-23, awaiting Peter's review.
-  Next: its code; then `ie_skill`'s module doc on TD-83 (spec §9 revised).
+  **`mes_terminal` step 1.1 installed** 2026-12-23 (the *Repair* key and `MES-REPAIR` card; 8 tests; device checks wait for the
+  hardware); MES §5.2 corrected: only a plain scan finishes a repair. **`ie_quality` step 5 done** 2026-12-23 (*Passed Pieces*
+  and *Kind* on credits; 49 post-tests; UI checked). **`ie_skill`** (`docs/modules/ie_skill.md`, 2 steps) agreed 2026-12-23:
+  inactivity after 365 days (`ie_base` step 3.4), a grade by hand counts as activity, decisions on the current period's
+  record, the leeway from the monthly record's proven families. Its step 1 code (evaluations, family results, monthly
+  records, proposals, inactivity) done 2026-12-23 (17 post-tests; UI checked). Step 2 code (*Approve*, *Reject*, *Set Grade*,
+  *Grade Review*) done 2026-12-23 (26 post-tests; UI checked): **`ie_skill`
+  complete.** `ie_incentive`'s module doc (`docs/modules/ie_incentive.md`, 3 steps) written 2026-12-23, awaiting Peter's
+  review (P1 to P3).
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="ie_skill_family_view_pivot" model="ir.ui.view">
+        <field name="name">ie.skill.family.pivot</field>
+        <field name="model">ie.skill.family</field>
+        <field name="arch" type="xml">
+            <pivot string="Skill Matrix">
+                <field name="employee_id" type="row"/>
+                <field name="family_id" type="col"/>
+                <field name="proven" type="measure"/>
+                <field name="efficiency" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="ie_skill_family_view_list" model="ir.ui.view">
+        <field name="name">ie.skill.family.list</field>
+        <field name="model">ie.skill.family</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="employee_id"/>
+                <field name="family_id"/>
+                <field name="result" widget="badge"
+                       decoration-success="result == 'proven'"
+                       decoration-warning="result == 'below'"
+                       decoration-muted="result == 'not_yet'"/>
+                <field name="efficiency"/>
+                <field name="defect_rate"/>
+                <field name="result_date"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="ie_skill_family_view_form" model="ir.ui.view">
+        <field name="name">ie.skill.family.form</field>
+        <field name="model">ie.skill.family</field>
+        <field name="arch" type="xml">
+            <form string="Worker Skill" create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id" options="{'no_open': True}"/>
+                            <field name="family_id" options="{'no_open': True}"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="result"/>
+                            <field name="result_date"/>
+                            <field name="evaluation_id"/>
+                            <field name="efficiency"/>
+                            <field name="defect_rate"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="ie_skill_family_view_search" model="ir.ui.view">
+        <field name="name">ie.skill.family.search</field>
+        <field name="model">ie.skill.family</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="employee_id"/>
+                <field name="family_id"/>
+                <filter name="proven" string="Proven" domain="[('result', '=', 'proven')]"/>
+                <filter name="below" string="Below" domain="[('result', '=', 'below')]"/>
+                <filter name="not_yet" string="Not Yet" domain="[('result', '=', 'not_yet')]"/>
+                <group>
+                    <filter name="group_employee" string="Worker" context="{'group_by': 'employee_id'}"/>
+                    <filter name="group_family" string="Family" context="{'group_by': 'family_id'}"/>
+                    <filter name="group_result" string="Result" context="{'group_by': 'result'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_ie_skill_family" model="ir.actions.act_window">
+        <field name="name">Skill Matrix</field>
+        <field name="res_model">ie.skill.family</field>
+        <field name="view_mode">pivot,list,form</field>
+        <field name="search_view_id" ref="ie_skill_family_view_search"/>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No family results yet</p>
+            <p>A family appears once a worker has enough work in it at a period close: 1 is proven, 0 is below or not yet.</p>
+        </field>
+    </record>
+</odoo>

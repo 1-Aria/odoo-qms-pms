@@ -6,6 +6,7 @@
     const SOUNDS = {
         badge: { freqs: [880], length: 0.08, volume: 0.2 },
         ok: { freqs: [660, 990], length: 0.1, volume: 0.25 },
+        repair: { freqs: [880], length: 0.08, volume: 0.2 },
         soft: { freqs: [520], length: 0.06, volume: 0.1 },
         warn: { freqs: [330, 330], length: 0.15, volume: 0.3 },
         error: { freqs: [180], length: 0.45, volume: 0.35, type: "square" },
@@ -68,6 +69,13 @@
             const button = el("undo");
             button.textContent = MES.t("undo_button");
             button.hidden = !visible;
+        },
+        /* Lit while the next coupon is a repair, whatever message is on screen. */
+        repairButton(visible, armed) {
+            const button = el("repair");
+            button.textContent = MES.t("repair_button");
+            button.hidden = !visible;
+            button.classList.toggle("armed", Boolean(armed));
         },
         notice(key, params) {
             const notice = el("notice");
