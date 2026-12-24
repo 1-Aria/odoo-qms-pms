@@ -53,6 +53,13 @@ class L10nVnContractVersion(models.Model):
         version = self.sudo()
         if version.kind != "annex" or version.state != "approved":
             raise UserError(self.env._("Only an approved annex prints."))
+        if not version.number:
+            raise UserError(
+                self.env._(
+                    "Version %(version)s has no annex to print: nothing printed changed.",
+                    version=version.sequence,
+                )
+            )
         contract = version.contract_id.sudo()
         values = contract._l10n_vn_document_values(terms=version.terms["render"])
         doc = self.env["l10n_vn.contract.document"]

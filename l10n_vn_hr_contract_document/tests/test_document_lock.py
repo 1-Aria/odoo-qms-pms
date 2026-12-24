@@ -3,7 +3,7 @@
 from dateutil.relativedelta import relativedelta
 
 from odoo import Command, fields
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 
@@ -100,56 +100,34 @@ class TestDocumentLock(ContractDocumentCase):
         self.assertEqual(contract.state, "close")
 
     def test_pay_lines_locked(self):
+        """Every pay line of an approved contract, whatever it prints as (D30, step 7.1)."""
         contract = self._approved()
         base_line = contract.l10n_vn_line_ids.filtered(lambda line: line.component_id == self.base)
         prod_line = contract.l10n_vn_line_ids.filtered(lambda line: line.component_id == self.prod)
         Line = self.env["l10n_vn.payroll.contract.line"]
-        with self.assertRaises(ValidationError):
-            base_line.amount = 5000000
-        with self.assertRaises(ValidationError):
-            Line.create(
-                {
-                    "contract_id": contract.id,
-                    "component_id": self.base.id,
-                    "amount": 5000000,
-                    "date_from": D(2027, 1, 1),
-                }
-            )
-        with self.assertRaises(ValidationError):
-            base_line.unlink()
-        # a level review: the old line ends, a new one starts
-        prod_line.date_to = D(2026, 12, 31)
-        new_prod = Line.create(
-            {
-                "contract_id": contract.id,
-                "component_id": self.prod.id,
-                "amount": 1000000,
-                "date_from": D(2027, 1, 1),
-            }
-        )
-        perf = self._component(
-            "PERF2", legal_nature="variable_salary", variable=True, attainment_source="manager"
-        )
-        with self.assertRaises(ValidationError):
-            Line.create(
-                {
-                    "contract_id": contract.id,
-                    "component_id": perf.id,
-                    "amount": 1000000,
-                    "date_from": D(2027, 1, 1),
-                }
-            )
-        new_prod.unlink()
-        with self.assertRaises(ValidationError):
-            prod_line.unlink()
-        Line.create(
-            {
-                "contract_id": contract.id,
-                "component_id": self.phone.id,
-                "amount": 200000,
-                "date_from": D(2027, 1, 1),
-            }
-        )
+        for line, vals in (
+            (base_line, {"amount": 5000000}),
+            (prod_line, {"amount": 1000000}),
+            (prod_line, {"date_to": D(2026, 12, 31)}),
+        ):
+            with self.assertRaises(ValidationError):
+                line.write(vals)
+        for component in (self.base, self.prod, self.phone):
+            with self.assertRaises(ValidationError):
+                Line.create(
+                    {
+                        "contract_id": contract.id,
+                        "component_id": component.id,
+                        "amount": 200000,
+                        "date_from": D(2027, 1, 1),
+                    }
+                )
+        for line in (base_line, prod_line):
+            with self.assertRaises(ValidationError):
+                line.unlink()
+        # positive control: what is not a term still changes
+        prod_line.write({"note": "Reviewed", "review_date": D(2027, 6, 30)})
+        self.assertEqual(prod_line.note, "Reviewed")
 
     def test_unapproved_not_locked(self):
         contract = self._doc_contract("labour")
@@ -159,3 +137,54 @@ class TestDocumentLock(ContractDocumentCase):
         base_line.amount = 5000000
         self.assertEqual(contract.job_id, other_job)
         self.assertEqual(base_line.amount, 5000000)
+
+    # ------------------------------------------------------------------ steps 7 and 7.1: every pay line
+    def _line_of(self, contract, component):
+        return contract.l10n_vn_line_ids.filtered(lambda line: line.component_id == component)
+
+    def _new_line(self, contract, component, amount, date_from):
+        return self.env["l10n_vn.payroll.contract.line"].create(
+            {
+                "contract_id": contract.id,
+                "component_id": component.id,
+                "amount": amount,
+                "date_from": date_from,
+            }
+        )
+
+    def test_amendment_governs_every_line(self):
+        contract = self._approved()
+        contract._l10n_vn_amend(D(2027, 1, 1), "Phụ cấp điện thoại")
+        with self.assertRaises(ValidationError):
+            self._new_line(contract, self.phone, 200000, D(2026, 12, 1))
+        line = self._new_line(contract, self.phone, 200000, D(2027, 1, 1))
+        self.assertEqual(line.date_from, D(2027, 1, 1))
+
+    def test_pay_only_amendment(self):
+        contract = self._approved()
+        contract._l10n_vn_amend(D(2027, 1, 1), "Nâng bậc năng suất")
+        self._line_of(contract, self.prod).date_to = D(2026, 12, 31)
+        self._new_line(contract, self.prod, 800000, D(2027, 1, 1))
+        version = contract.action_l10n_vn_approve_amendment() or contract.l10n_vn_version_id
+        self.assertEqual(version.state, "approved")
+        self.assertFalse(version.number)
+        self.assertEqual(version.terms["changes"], [])
+        with self.assertRaises(UserError):
+            version._l10n_vn_annex_values()
+        # the next printed annex is the first one: the unnumbered version leaves no gap
+        contract._l10n_vn_amend(D(2027, 2, 1), "Điều chỉnh lương cơ bản")
+        base_line = self._line_of(contract, self.base)
+        base_line.date_to = D(2027, 1, 31)
+        self._new_line(contract, self.base, 5000000, D(2027, 2, 1))
+        contract.action_l10n_vn_approve_amendment()
+        annex = contract.l10n_vn_version_id
+        number = contract.l10n_vn_version_ids.filtered(lambda v: v.sequence == 0).number
+        self.assertEqual(annex.number, f"01/{number}")
+
+    def test_amendment_nothing_changed(self):
+        contract = self._approved()
+        contract._l10n_vn_amend(D(2027, 1, 1), "Không thay đổi")
+        with self.assertRaises(UserError) as caught:
+            contract.action_l10n_vn_approve_amendment()
+        self.assertIn("Nothing printed", str(caught.exception))
+

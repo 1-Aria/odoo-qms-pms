@@ -758,6 +758,19 @@ class HrContract(models.Model):
             "individual_terms_body": None if is_html_empty(individual) else str(individual),
         }
 
+    def _l10n_vn_pay_lines_changed(self, raw_before):
+        """Whether the pay lines differ from those kept when the amendment opened (D84)."""
+        self.ensure_one()
+
+        def keys(lines):
+            return {
+                (line["id"], line["component_id"], line["date_from"], line["date_to"])
+                for line in lines
+            }
+
+        before = keys(raw_before.get("pay_lines") or [])
+        return before != keys(self._l10n_vn_document_raw()["pay_lines"])
+
     def _l10n_vn_document_raw(self):
         """The locked values and pay lines, for step 3's comparison and cancellation (D24)."""
         self.ensure_one()
@@ -1225,7 +1238,9 @@ class HrContract(models.Model):
             render = contract._l10n_vn_document_terms(date)
             current = (contract.l10n_vn_version_id.terms or {}).get("render") or {}
             changes = contract._l10n_vn_changes(current, render, kind)
-            if not changes:
+            raw_before = (version.terms or {}).get("raw_before") or {}
+            # D84: a change of pay lines alone is approved unprinted
+            if not changes and not contract._l10n_vn_pay_lines_changed(raw_before):
                 raise UserError(
                     _(
                         "Nothing printed in contract %(contract)s changes on %(date)s.",
@@ -1234,8 +1249,15 @@ class HrContract(models.Model):
                     )
                 )
             contract_number = contract._l10n_vn_version_zero().number
-            if contract_number:
-                number = f"{version.sequence:02d}/{contract_number}"
+            if contract_number and changes:
+                # D84: annexes are counted, so an unnumbered version leaves no gap
+                printed = contract.l10n_vn_version_ids.filtered(
+                    lambda other: other.kind == "annex"
+                    and other.state == "approved"
+                    and other.number
+                    and other != version
+                )
+                number = f"{len(printed) + 1:02d}/{contract_number}"
         version.write(
             {
                 "number": number,

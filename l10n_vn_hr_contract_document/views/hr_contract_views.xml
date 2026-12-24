@@ -107,7 +107,7 @@
                                     string="Print"
                                     icon="fa-print"
                                     groups="payroll.group_payroll_user"
-                                    invisible="kind != 'annex' or state != 'approved'"/>
+                                    invisible="kind != 'annex' or state != 'approved' or not number"/>
                         </list>
                     </field>
                 </page>

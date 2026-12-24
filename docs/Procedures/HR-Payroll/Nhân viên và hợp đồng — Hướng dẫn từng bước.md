@@ -100,10 +100,12 @@ Phải thấy: **Lương** ở đầu hợp đồng hiện lương cơ bản (3.
 4. Giám đốc và nhân viên ký. Điền **Signing Date** (ngày ký). Lưu giữ bản giấy.
 
 Sau khi duyệt, các điều khoản in trên hợp đồng bị khóa: công việc, địa điểm làm việc, ngày tháng, thử việc, thỏa thuận
-riêng, và các dòng lương in thành số tiền. **Nội dung soạn sẵn của công ty** (*Nhân viên → Cấu hình → Contract Wording*)
+riêng, và **mọi dòng lương** (lương cơ bản, lương năng suất, lương hiệu quả, phụ cấp): mọi thay đổi về lương phải qua
+điều chỉnh hợp đồng (mục 4). **Nội dung soạn sẵn của công ty** (*Nhân viên → Cấu hình → Contract Wording*)
 không bị khóa: nội dung này được đọc mỗi lần in hợp đồng. Phải chốt trước khi in hợp đồng để ký.
 
-Làm việc thời vụ không có hợp đồng bằng văn bản, không có gì để duyệt.
+Làm việc thời vụ không có hợp đồng bằng văn bản để in hay ký. Vẫn duyệt để khóa các dòng lương: hợp đồng không có số,
+và mọi thay đổi đều qua điều chỉnh hợp đồng như các hợp đồng khác.
 
 ---
 
@@ -111,16 +113,17 @@ Làm việc thời vụ không có hợp đồng bằng văn bản, không có g
 
 Cho một nhân viên (đổi công việc, tăng lương, đổi địa điểm làm việc):
 
-1. Hợp đồng → **Amend** → **Effective Date** (ngày hiệu lực, từ tháng chưa trả lương trở đi) và **Reason** (lý do) →
-   **Open Amendment**. Một dòng thông báo hiện *Amendment in progress*.
+1. Hợp đồng → **Amend** → **Effective Date** (ngày hiệu lực, từ tháng chưa trả lương trở đi; chọn ngày 1 để thay đổi
+   cả tháng) và **Reason** (lý do) → **Open Amendment**. Một dòng thông báo hiện *Amendment in progress*.
 2. Thực hiện thay đổi. Với lương: kết thúc dòng lương cũ vào ngày trước ngày hiệu lực (**Date To**) và thêm dòng mới từ
-   ngày hiệu lực. Không bao giờ sửa số tiền của một dòng đã được trả lương.
-3. **Approve Amendment**. Bị từ chối nếu không có điều khoản in nào thay đổi.
-4. Tab **Versions** → phiên bản mới → **Print**: phụ lục (*Phụ lục hợp đồng*), số *01/0012/2026/HĐLĐ-QP*. Ký như hợp
-   đồng.
+   ngày hiệu lực. Không thể xóa hay sửa dòng lương theo cách khác.
+3. **Approve Amendment**. Bị từ chối nếu không có gì thay đổi.
+4. Nếu có điều khoản in thay đổi: tab **Versions** → phiên bản mới → **Print**: phụ lục (*Phụ lục hợp đồng*), số
+   *01/0012/2026/HĐLĐ-QP*. Ký như hợp đồng. Thay đổi không in ở đâu cả, như đổi bậc năng suất, được duyệt **không có phụ
+   lục**: phiên bản không có số, không có *Print*, không cần ký.
 5. Hoặc **Cancel Amendment** để hủy mọi thay đổi từ khi bấm **Amend**.
 
-Cho nhiều nhân viên cùng lúc (ví dụ tăng lương cơ bản từ một ngày): sửa thang lương hoặc các dòng lương, rồi *Nhân viên
+Cho nhiều nhân viên cùng lúc (ví dụ tăng lương cơ bản từ một ngày): sửa thang lương, rồi *Nhân viên
 → Hợp đồng*, chọn các hợp đồng → *Tác vụ* (⚙) → **Annexes for a Date** → **Date**, **Reason** → **Find Changes** (liệt
 kê các hợp đồng có điều khoản in thay đổi) → **Confirm**. Phụ lục in từ tab *Versions* của từng hợp đồng.
 

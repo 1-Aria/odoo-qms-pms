@@ -92,11 +92,13 @@ reads the pay lines.
 3. **Print → Contract**: the final contract, numbered, without the draft mark. Two copies.
 4. The director and the employee sign. Enter the **Signing Date**. Keep the paper.
 
-After approval the printed terms are locked: job, workplace, dates, probation, individual terms, and the pay lines
-that print as amounts. **The company's wording** (*Employees → Configuration → Contract Wording*) is not locked: it is
+After approval the printed terms are locked: job, workplace, dates, probation, individual terms, and **every pay
+line** (base salary, productivity and performance pay, allowances): any pay change goes through an amendment
+(section 4). **The company's wording** (*Employees → Configuration → Contract Wording*) is not locked: it is
 read each time a contract prints. Settle it before printing for signature.
 
-Casual work has no written contract and nothing to approve.
+Casual work has no written contract to print or sign. Approve it all the same to lock its pay lines: it gets no
+number, and its changes go through an amendment like any other contract.
 
 ---
 
@@ -104,16 +106,17 @@ Casual work has no written contract and nothing to approve.
 
 For one employee (a new job, a pay rise, a new workplace):
 
-1. The contract → **Amend** → **Effective Date** (on or after the next unpaid month) and **Reason** → **Open
-   Amendment**. A banner shows *Amendment in progress*.
+1. The contract → **Amend** → **Effective Date** (on or after the next unpaid month; the 1st of the month to change
+   the whole month) and **Reason** → **Open Amendment**. A banner shows *Amendment in progress*.
 2. Make the change. For pay: end the old pay line on the day before the effective date (**Date To**) and add the new
-   line from the effective date. Never change the amount of a line already paid.
-3. **Approve Amendment**. Refused if nothing printed has changed.
-4. Tab **Versions** → the new version → **Print**: the annex (*Phụ lục hợp đồng*), numbered *01/0012/2026/HĐLĐ-QP*.
-   Signed like the contract.
+   line from the effective date. Lines cannot be deleted or edited otherwise.
+3. **Approve Amendment**. Refused if nothing has changed.
+4. If a printed term changed: tab **Versions** → the new version → **Print**: the annex (*Phụ lục hợp đồng*), numbered
+   *01/0012/2026/HĐLĐ-QP*. Signed like the contract. A change that prints nowhere, such as a new productivity level, is
+   approved **without an annex**: its version has no number and no *Print*, and nothing is signed.
 5. **Cancel Amendment** instead, to undo everything changed since **Amend**.
 
-For many employees at once (e.g. a base salary rise from a date): change the scale or the pay lines, then
+For many employees at once (e.g. a base salary rise from a date): change the scale, then
 *Employees → Contracts*, select the contracts → *Action* → **Annexes for a Date** → **Date**, **Reason** → **Find
 Changes** (lists the contracts whose printed terms change) → **Confirm**. The annexes print from each contract's
 *Versions*.
