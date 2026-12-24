@@ -1278,6 +1278,50 @@ class HrContract(models.Model):
         )
         return version
 
+    def _l10n_vn_document_payslips(self):
+        """The employee's payslips, not rejected, whose period meets the contract's (D88)."""
+        self.ensure_one()
+        contract = self.sudo()
+        domain = [
+            ("employee_id", "=", contract.employee_id.id),
+            ("state", "!=", "cancel"),
+            ("date_to", ">=", contract.date_start),
+        ]
+        if contract.date_end:
+            domain.append(("date_from", "<=", contract.date_end))
+        return self.env["hr.payslip"].sudo().search(domain)
+
+    def action_l10n_vn_cancel_contract(self):
+        """Cancel contracts made by mistake that no payslip has used (D88)."""
+        self._l10n_vn_check_manager()
+        _ = self.env._
+        for contract in self.sudo():
+            if contract.state not in ("draft", "open"):
+                raise UserError(
+                    _("Contract %(contract)s is expired or cancelled.", contract=contract.name)
+                )
+            if contract.l10n_vn_amendment_id:
+                raise UserError(
+                    _(
+                        "Contract %(contract)s has an amendment in progress: cancel the "
+                        "amendment first.",
+                        contract=contract.name,
+                    )
+                )
+            payslip = contract._l10n_vn_document_payslips()[:1]
+            if payslip:
+                raise UserError(
+                    _(
+                        "Contract %(contract)s cannot be cancelled: payslip %(payslip)s covers its "
+                        "period. Set its end date instead, or remove the payslip first.",
+                        contract=contract.name,
+                        payslip=payslip.display_name,
+                    )
+                )
+            contract.with_context(**{UNLOCK: True}).write({"state": "cancel"})
+            contract._message_log(body=_("Contract cancelled: made by mistake, no payslip used it."))
+        return False
+
     def action_l10n_vn_amend(self):
         self.ensure_one()
         self._l10n_vn_check_manager()

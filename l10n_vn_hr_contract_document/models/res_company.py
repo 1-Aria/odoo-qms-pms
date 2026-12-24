@@ -1,6 +1,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from odoo import fields, models
+from odoo.exceptions import UserError
 
 
 class ResCompany(models.Model):
@@ -24,3 +25,16 @@ class ResCompany(models.Model):
         string="Contracts Run Only When Approved",
         help="A contract becomes Running only through approval of its contract document.",
     )
+
+    def write(self, vals):
+        # D87: once a company runs contracts only when approved, it stays that way
+        if (
+            "l10n_vn_contract_approval" in vals
+            and not vals["l10n_vn_contract_approval"]
+            and any(company.l10n_vn_contract_approval for company in self)
+        ):
+            raise UserError(
+                self.env._("Contracts Run Only When Approved cannot be turned off once it is on.")
+            )
+        return super().write(vals)
+

@@ -154,5 +154,19 @@ không, bảng lương sẽ có cảnh báo).
 3. Các khoản cuối cùng, nhập trên bảng tổng hợp tháng: *Tiền lương ngày phép chưa nghỉ* (hướng dẫn chạy lương, bước 4);
    quyết định bồi thường cho tài sản không trả lại (bước 5).
 
+Hợp đồng kết thúc nhưng nhân viên vẫn làm (chuyển sang hợp đồng khác): đặt **Ngày kết thúc** là ngày làm cuối cùng,
+hoặc dùng **Next Contract** (mục 5). Hợp đồng đã duyệt vẫn cho phép đặt ngày kết thúc sớm hơn.
+
 Không được: hủy hợp đồng của người đã làm việc. *Đã hủy* nghĩa là hợp đồng chưa bao giờ có hiệu lực, và bảng lương sẽ bỏ
 qua nó.
+
+## 7. Hợp đồng tạo nhầm
+
+- **Chưa duyệt:** xóa hợp đồng.
+- **Đã duyệt:** hợp đồng → **Cancel Contract** → xác nhận. Bị từ chối khi đã có phiếu lương trong thời gian của hợp đồng
+  (hợp đồng đã được trả lương, hoặc bảng lương đang chuẩn bị): khi đó kết thúc hợp đồng bằng **Ngày kết thúc**.
+- **Đã duyệt và đã trả lương, sai điều khoản:** điều chỉnh hợp đồng (mục 4); sai loại hợp đồng hoặc ngày bắt đầu: kết
+  thúc hợp đồng và tạo hợp đồng đúng bằng **Next Contract** (mục 5).
+
+Thanh trạng thái phía trên hợp đồng không bấm được: hợp đồng bắt đầu chạy qua **Approve**, kết thúc qua ngày kết thúc
+hoặc ngày nghỉ việc của nhân viên, và chỉ hủy được qua **Cancel Contract**.

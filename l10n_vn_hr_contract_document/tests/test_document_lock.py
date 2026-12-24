@@ -188,3 +188,54 @@ class TestDocumentLock(ContractDocumentCase):
             contract.action_l10n_vn_approve_amendment()
         self.assertIn("Nothing printed", str(caught.exception))
 
+    # ------------------------------------------------------------------ step 7.2: the switch one-way
+    def test_switch_one_way(self):
+        self.company.l10n_vn_contract_approval = True
+        self.assertTrue(self.company.l10n_vn_contract_approval)
+        with self.assertRaises(UserError):
+            self.company.l10n_vn_contract_approval = False
+        self.assertTrue(self.company.l10n_vn_contract_approval)
+        self.company.l10n_vn_contract_approval = True
+        self.assertTrue(self.company.l10n_vn_contract_approval)
+
+    def test_switch_off_stays_off(self):
+        self.assertFalse(self.company.l10n_vn_contract_approval)
+        self.company.l10n_vn_contract_approval = False
+        self.assertFalse(self.company.l10n_vn_contract_approval)
+        # positive control: a company with the switch on still saves its other fields
+        self.company.l10n_vn_contract_approval = True
+        self.company.l10n_vn_contract_code = "QP2"
+        self.assertEqual(self.company.l10n_vn_contract_code, "QP2")
+
+    # ------------------------------------------------------------------ step 7.2: cancelling a mistake
+    def test_cancel_mistaken_contract(self):
+        self.company.l10n_vn_contract_approval = True
+        approved = self._approved()
+        approved.action_l10n_vn_cancel_contract()
+        self.assertEqual(approved.state, "cancel")
+        draft = self._doc_contract("labour", employee_id=self._new_employee("Mistake").id)
+        draft.action_l10n_vn_cancel_contract()
+        self.assertEqual(draft.state, "cancel")
+        with self.assertRaises(UserError):
+            draft.action_l10n_vn_cancel_contract()
+
+    def test_cancel_refused_after_payslip(self):
+        contract = self._approved()
+        payslip = self.env["hr.payslip"].create(
+            {
+                "name": "November",
+                "employee_id": contract.employee_id.id,
+                "contract_id": contract.id,
+                "date_from": D(2026, 11, 1),
+                "date_to": D(2026, 11, 30),
+            }
+        )
+        with self.assertRaises(UserError) as caught:
+            contract.action_l10n_vn_cancel_contract()
+        self.assertIn("end date", str(caught.exception))
+        self.assertEqual(contract.state, "open")
+        # positive control: once the payslip is rejected, the contract can be cancelled
+        payslip.state = "cancel"
+        contract.action_l10n_vn_cancel_contract()
+        self.assertEqual(contract.state, "cancel")
+

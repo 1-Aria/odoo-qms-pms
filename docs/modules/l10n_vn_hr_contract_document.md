@@ -21,6 +21,7 @@ forms' text: `docs/HR-Contract-Payroll/Contract Forms — Research and Drafts v0
 | 6 | A legal-basis line on annexes, typed on *Amend* or *Annexes for a Date*, kept on the annex and printed among its *Căn cứ* lines: the decree on the minimum-wage annex (form 04) (D81–D82) | done | 2026-12-07: `-u l10n_vn_hr_contract_document --test-enable`, 91 post-tests passed (Peter) |
 | 7 | *Lock All Pay Lines When Approved* per company (D83–D86, divergence 10): every pay line of an approved contract changes only through an amendment; an amendment that changes only pay lines is approved without an annex; an unnumbered version has no *Print*; version 18.0.1.6.0. Deferred on 2026-12-16, taken up again on 2026-12-24 (Peter) | done | 2026-12-24: `-u l10n_vn_hr_contract_document --test-enable`, `exit=0`, 95 post-tests (Peter). Its company switch removed in step 7.1 |
 | 7.1 | The lock without a switch (Peter, 2026-12-24): every pay line of every approved contract changes only through an amendment; `l10n_vn_contract_lock_all_lines` and its column removed; D30, D41, D83, D84 rewritten; version 18.0.1.6.1 | done | 2026-12-24: `-u l10n_vn_hr_contract_document --test-enable`, 94 post-tests passed, the column dropped (Peter). UI checked by Peter on the test copy: no switch on the company form, a productivity and a welfare line refused on an approved contract, a pay-only amendment approved without number or *Print*, the next annex numbered `01/…` |
+| 7.2 | The approval switch made one-way (D87, divergence 11): once *Contracts Run Only When Approved* is on for a company, it cannot be turned off; shown read-only once on; *Cancel Contract* for contracts made by mistake that no payslip has used (D88); version 18.0.1.6.2 | done | 2026-12-24: `-u l10n_vn_hr_contract_document --test-enable`, 98 post-tests passed (Peter). Found in the UI check: the switch did not save once ticked, because the form leaves read-only fields out; `force_save="1"` added. A clickable status bar was tried and reverted the same day in favour of *Cancel Contract* (D32 kept). UI checked by Peter: the switch kept once saved and read-only, the status bar read-only, a mistaken approved contract cancelled, a paid one refused |
 
 ## Divergences from the design
 
@@ -36,6 +37,7 @@ forms' text: `docs/HR-Contract-Payroll/Contract Forms — Research and Drafts v0
 | 8 | §1.4: *Cancel Amendment* cancels the draft version | It deletes the draft version, which never had a number or a print (D44) | A cancelled version would keep its sequence and leave a gap in the annex numbers |
 | 9 | §1.3, §1.4: an amendment unlocks the locked fields except end date, type and probation form | It also keeps the start date, the probation clause and the training kind locked, and refuses adding or removing a training commitment (D40) | Each of these is part of article 1, the term, which an annex may not change (Art. 22.2), or changes the article numbering an annex cites |
 | 10 | §1.3: the lock covers the printed terms only | every pay line of an approved contract is locked, whatever it prints as, so that every pay change goes through an amendment and its approval (steps 7, 7.1; D30, D83) | Pay changes are the control an amendment exists for, whether or not they print: a productivity level prints as *according to the pay regulation*, so a raise changes no printed term. A company switch, as in step 7, would make the control bypassable (Peter, 2026-12-16 and 2026-12-24) |
+| 11 | §1.2: the approval switch is a company setting, on or off | once on, it stays on (step 7.2, D87) | A control an administrator can switch off is bypassable (Peter, 2026-12-24). It stays per company: the rule refuses running contracts, which every payroll module's tests create without approval, so it cannot apply to every company |
 
 ## Decisions
 
@@ -127,6 +129,8 @@ forms' text: `docs/HR-Contract-Payroll/Contract Forms — Research and Drafts v0
 | D84 | **An amendment that changes only pay lines** (step 7): *Approve Amendment* on a contract with a form compares, besides the printed groups (D42, D43), the pay lines of `raw_before` with the contract's current ones, as sets of (`id`, `component_id`, `date_from`, `date_to`). When no printed group changed but the pay lines did, the version is approved without a number and with `changes` `[]`: there is no annex to print or sign, and the version records who approved the change and when. When neither changed, D42's refusal stands. An annex's number counts the contract's approved, numbered annexes before it (`{n:02d}/{contract number}`, n from 1) instead of taking the version's `sequence`, so an unnumbered version leaves no gap; for contracts without unnumbered versions the numbers are the same as before |
 | D85 | **Unnumbered versions print nothing** (step 7): an approved annex without a number — D84's, or any amendment of a contract without a form (kind `none`, D42) — shows no *Print* in the *Versions* tab, and `_l10n_vn_annex_values()` refuses it: *Version %(version)s has no annex to print: nothing printed changed.* Before step 7 the button showed for a casual contract's amendment |
 | D86 | **Annexes for a Date is unchanged** (step 7): it finds contracts whose printed terms change on its date (D47), for changes made outside the contracts (scale, parameters). Pay lines changed under D83 go through *Amend* one contract at a time |
+| D87 | **The switch is one-way** (step 7.2): a write setting `l10n_vn_contract_approval` False on a company that has it True is refused for every user, the superuser included, with a `UserError` *Contracts Run Only When Approved cannot be turned off once it is on.* Turning it on, and writing it False on a company that has it False, pass. The company form shows it read-only once it is on. D27 is otherwise unchanged: contracts already running when it is turned on keep running |
+| D88 | **Cancel Contract** (step 7.2, Peter 2026-12-24): with the status bar read-only under the switch (D32) and approved contracts not deleted (D35), a contract made by mistake is cancelled by `action_l10n_vn_cancel_contract()`: contract administration and payroll rights (D53); the contract `draft` or `open`, without an amendment in progress; and no payslip of its employee, other than a rejected one, whose period meets the contract's (`_l10n_vn_document_payslips()`: `date_to` ≥ the contract's start and, when it has an end, `date_from` ≤ it), so a contract any payslip may have read is ended by its end date instead. Then `state` `cancel` under the unlock key and a chatter note through `_message_log`. Approved or not, with the switch on or off. Refusals: *Contract %(contract)s is expired or cancelled.*; *… has an amendment in progress: cancel the amendment first.*; *… cannot be cancelled: payslip %(payslip)s covers its period. Set its end date instead, or remove the payslip first.* |
 
 ## Folder structure
 
@@ -1043,3 +1047,26 @@ Version `18.0.1.6.1`.
 | `test_lock_all_amendment_rules`, `test_lock_all_pay_only_amendment`, `test_lock_all_nothing_changed` | renamed `test_amendment_governs_every_line`, `test_pay_only_amendment`, `test_amendment_nothing_changed`; the switch no longer set |
 
 94 tests in all.
+
+## Step 7.2: the approval switch one-way
+
+Version `18.0.1.6.2`.
+
+| Part | Change |
+|---|---|
+| `res.company.write(vals)` (`models/res_company.py`) | D87: when `"l10n_vn_contract_approval" in vals`, the value is falsy and one of `self` has it True: `UserError`; then `super()` |
+| `hr.contract` (`models/hr_contract.py`) | `_l10n_vn_document_payslips()` and `action_l10n_vn_cancel_contract()` (D88) |
+| `views/hr_contract_views.xml` | header button *Cancel Contract* (`action_l10n_vn_cancel_contract`, `groups="hr_contract.group_hr_contract_manager"`, invisible when `state not in ('draft', 'open')`, `confirm` *Cancel this contract? Only a contract made by mistake that no payslip has used can be cancelled; a contract that has been paid is ended with its end date.*) |
+| `views/res_company_views.xml` | `l10n_vn_contract_approval` gets `readonly="l10n_vn_contract_approval"` and `force_save="1"`: the box turns read-only as soon as it is ticked, and a form leaves read-only fields out of what it saves unless forced (found in the UI check) |
+| `__manifest__.py` | `version` `18.0.1.6.2` |
+
+### Tests — added to `tests/test_document_lock.py`
+
+| Test | Asserts |
+|---|---|
+| `test_switch_one_way` | the company's switch turned on: saved; written False: `UserError`, still True; written True again: saved |
+| `test_switch_off_stays_off` | a company with the switch off written False again, and another field of a company with it on written: both saved (positive control) |
+| `test_cancel_mistaken_contract` | switch on: an approved contract and an unapproved draft cancelled; cancelling the cancelled draft again: `UserError` |
+| `test_cancel_refused_after_payslip` | an approved contract with a November payslip of its employee: `UserError` naming the end date, the contract still `open`; the payslip rejected: the contract cancelled (positive control) |
+
+4 new tests, 98 in all.

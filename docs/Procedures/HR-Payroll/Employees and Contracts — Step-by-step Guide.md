@@ -148,5 +148,19 @@ otherwise).
 3. Final pay items, entered in the month's summary: **Untaken leave pay** (pay run guide, step 4); a damage decision
    for property not returned (step 5).
 
+A contract that ends while the employee stays (a move to another contract): set its **End Date** to the last day,
+or use **Next Contract** (section 5). An earlier end date is allowed on an approved contract.
+
 Do not cancel the contract of someone who has worked: *Cancelled* means it never took effect, and payroll then
 ignores it.
+
+## 7. A contract made by mistake
+
+- **Not approved:** delete it.
+- **Approved:** the contract → **Cancel Contract** → confirm. Refused once a payslip covers the contract's period
+  (the contract has been paid, or a pay run is being prepared): end it with its **End Date** instead.
+- **Approved and paid, with wrong terms:** an amendment (section 4); a wrong type or start date: end it and make the
+  right one with **Next Contract** (section 5).
+
+The status bar at the top of the contract cannot be clicked: contracts start through **Approve**, end through their
+end date or the employee's departure, and are cancelled only through **Cancel Contract**.

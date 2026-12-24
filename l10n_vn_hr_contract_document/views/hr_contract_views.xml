@@ -7,6 +7,12 @@
         <field name="arch" type="xml">
             <xpath expr="//header" position="inside">
                 <field name="l10n_vn_company_approval" invisible="1"/>
+                <button name="action_l10n_vn_cancel_contract"
+                        type="object"
+                        string="Cancel Contract"
+                        groups="hr_contract.group_hr_contract_manager"
+                        invisible="state not in ('draft', 'open')"
+                        confirm="Cancel this contract? Only a contract made by mistake that no payslip has used can be cancelled; a contract that has been paid is ended with its end date."/>
                 <button name="action_l10n_vn_approve"
                         type="object"
                         string="Approve"
