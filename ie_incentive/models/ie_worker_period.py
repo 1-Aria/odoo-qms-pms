@@ -222,3 +222,56 @@ class IeWorkerPeriod(models.Model):
                 for family_id, values in families.items()
             ]
         )
+
+    # ------------------------------------------------------------------
+    # The worker's monthly sheet (D13)
+    # ------------------------------------------------------------------
+
+    def _ie_sheet_values(self):
+        """What the printed sheet shows beside the record's own figures, in Vietnamese where names have
+        a translation. The worker's badge is left out: it signs scans."""
+        self.ensure_one()
+        record = self.sudo().with_context(lang="vi_VN")
+        days = record.env["ie.worker.day"].search(
+            [("employee_id", "=", record.employee_id.id), ("period_id", "=", record.period_id.id)]
+        )
+        time_by_line = {}
+        for day in days.filtered("line_id"):
+            time_by_line[day.line_id] = time_by_line.get(day.line_id, 0.0) + day.nam
+        line = max(time_by_line, key=lambda line: (time_by_line[line], -line.id), default=None)
+        os_by_code = record.os_by_code or {}
+        codes = record.env["ie.offstandard.code"].with_context(active_test=False).search(
+            [("code", "in", list(os_by_code))]
+        )
+        names = {code.code: code.name for code in codes}
+        closed = record.period_id.state == "closed"
+        last = max(days.mapped("date"), default=None)
+        return {
+            "company": record.company_id.name,
+            "month": record.date_from.strftime("%m/%Y"),
+            "worker": record.employee_id.name,
+            "department": record.employee_id.department_id.name or "",
+            "line": line.name if line else "",
+            "grade": record.grade,
+            "closed": closed,
+            "through": last.strftime("%d/%m/%Y") if last else "",
+            "payable": record.payable,
+            "check_attendance": record.em_unpaid > 0 and not closed,
+            "grants": [(names.get(code, code), os_by_code[code]) for code in sorted(os_by_code)],
+            "threshold": record.tm / record.nam * 100 if record.nam else 0.0,
+            "missing": max(0.0, record.tm - record.im),
+            "ramp": any(days.mapped("ramp_day")),
+            "families": [
+                {
+                    "name": figure.family_id.name,
+                    "minutes": figure.em_period,
+                    "state": "proven"
+                    if figure.proven
+                    else "not_yet"
+                    if figure.skill_evaluated
+                    else "not_evaluated",
+                    "leeway": figure.leeway,
+                }
+                for figure in record.family_figure_ids.sorted(lambda figure: (-figure.em_period, figure.id))
+            ],
+        }

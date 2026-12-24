@@ -19,8 +19,8 @@ TC-PAY-01, TC-PAY-02, the bars of TC-CO-01 to 07).
 |---|---|---|---|
 | 1 | Worker-days: the threshold factor, threshold minutes, ramp lines with the ramp allowance, earned minutes above paid time and their list. `18.0.1.0.0`. Tests (9) | done 2026-12-23 | 9 post-tests; 137 with `ie_time`, `ie_quality` and `ie_skill`; UI checked |
 | 2 | The monthly record: family lines and leeway, the figures, mode and payable, the payroll read, the screens. `18.0.2.0.0`. Tests (12) | done 2026-12-23 | 21 post-tests; 149 with `ie_time`, `ie_quality` and `ie_skill`; UI checked |
-| 3 | Reports: incentive health, ramp days against normal days, ramp allowance, runs against their curve, line and style efficiency, by product type too. `18.0.3.0.0`. Tests (4) | code delivered 2026-12-23; tests and UI check pending | |
-| 4 | The worker's monthly sheet, printed from the monthly record (function map 8.14). `18.0.4.0.0`. Its content and wording are specified before it is built | agreed 2026-12-23, to be specified | |
+| 3 | Reports: incentive health, ramp days against normal days, ramp allowance, runs against their curve, line and style efficiency, by product type too. `18.0.3.0.0`. Tests (4) | done 2026-12-24 | 25 post-tests; 153 with `ie_time`, `ie_quality` and `ie_skill`; UI checked |
+| 4 | The worker's monthly sheet, printed from the monthly record (D13; function map 8.14). `18.0.4.0.0`. Tests (3) | done 2026-12-24 | 28 post-tests; the sheet and its wording checked by Peter. **`ie_incentive` complete** |
 
 ## Points decided (Peter, 2026-12-23)
 
@@ -60,6 +60,7 @@ Agreed and corrected in the technical design on 2026-12-23 (TD-84):
 | D10 | **Runs against their curve** (P3), a query (`_table_query`, so that no database view blocks later column changes) with a row per run day, worker and family:<br>• `em` = the production credits of the run booked on that day; `nam` = the worker-day's NAM × `em` ÷ its `em_gross`, the same share as in θ;<br>• `efficiency` = Σ `em` ÷ Σ `nam`, over days with available time: output on a day without paid minutes counts in `em` only; `curve` = r, weighted by `nam`;<br>• `proven`, from the month's family line, so that learners can be left out when curves are tuned, as spec §14.2 asks.<br>Run days after the curve's last day are included: they give the efficiency the ramp days are compared with.<br>• **Line and style efficiency** (function map 8.13) reads the same rows by line, product type, style and month.<br>• **Product type** (Peter, 2026-12-23) is the style's `ie_product_type_id` as it is now, here and on the ramp lines: how a line does on a kind of garment, before it takes a new style of that kind.<br>• **Not the line efficiency M4,** which counts whole worker-days on the day's line, days without output included (*Worker-Days*). |
 | D11 | **Ramp days against normal days** (spec §14.3). A ramp day runs at a lower efficiency by design, so the two are compared through *Net against Threshold* = Σ `em_net` ÷ Σ `tm`: over 100% is above the bar on both. The leeway is monthly and is not in it. |
 | D12 | **Read only for everyone,** like `ie_skill`'s models: the rebuild writes with elevated rights. |
+| D13 | **The worker's monthly sheet** (function map 8.14; Peter, 2026-12-24): one A4 page per monthly record, in Vietnamese, printed by IE users from one or several records.<br>• **Content:** company, month, name, department, the line with most of the worker's available time, the grade; time (paid, each grant by code, time counted); output (made, less defects, plus leeway, counted); result (threshold in minutes and as a share of the time, excess, or what was missing); the families with their skill at the start of the month and leeway.<br>• **Notes** when they apply: provisional up to the last worker-day; trial period, not used for a bonus; days whose attendance looks short, while the month is open; the lower threshold on ramp days.<br>• **Left out:** money, single days, and the worker's badge, which signs scans.<br>• **Wording** is written in the template, as on the VN vouchers. Names of codes and families print in Vietnamese when translated, else in English. |
 
 ## Folder structure
 
@@ -85,12 +86,16 @@ ie_incentive/
 │   ├── ie_worker_period_views.xml        (step 2)
 │   ├── ie_incentive_report_views.xml     (step 3)
 │   └── ie_incentive_menus.xml
+├── report/                               (step 4)
+│   ├── ie_worker_sheet_report.xml
+│   └── ie_worker_sheet_templates.xml
 ├── tests/
 │   ├── __init__.py
 │   ├── common.py
 │   ├── test_threshold.py
 │   ├── test_monthly_record.py            (step 2)
-│   └── test_reports.py                   (step 3)
+│   ├── test_reports.py                   (step 3)
+│   └── test_worker_sheet.py              (step 4)
 └── readme/
     ├── DESCRIPTION.md
     └── USAGE.md
@@ -102,10 +107,10 @@ ie_incentive/
 |---|---|
 | `name` | `IE Incentive` |
 | `summary` | `Industrial engineering bonus: thresholds with ramp-up, learner leeway and the monthly excess minutes payroll reads` |
-| `version` | `18.0.1.0.0`; `18.0.2.0.0`; `18.0.3.0.0` |
+| `version` | `18.0.1.0.0`; `18.0.2.0.0`; `18.0.3.0.0`; `18.0.4.0.0` |
 | `author`, `website`, `license`, `category` | `1-Aria`, `https://github.com/1-Aria/odoo-qms-pms`, `AGPL-3`, `Manufacturing/Manufacturing` |
 | `depends` | `ie_skill` |
-| `data` | the security files, then the views in the order of the folder tree, menus last |
+| `data` | the security files, the report files (step 4), then the views in the order of the folder tree, menus last |
 
 ## Access
 
@@ -187,7 +192,7 @@ Every field readonly, minutes as Float `(16, 2)`.
 | `family_figure_ids` | *Families* | One2many `ie.worker.period.family` |
 | `above_threshold` | *Above Threshold %* | step 3; stored compute: 100 when `excess` > 0, else 0, `aggregator="avg"`: grouped, the share of workers |
 
-Methods: `_ie_refresh_figures()` (D6, D7); `_ie_family_figures()` (D5), the lines' values; `_ie_write_families(families)`; `_read_group_select` (D8).
+Methods: `_ie_refresh_figures()` (D6, D7); `_ie_family_figures()` (D5), the lines' values; `_ie_write_families(families)`; `_read_group_select` (D8); step 4: `_ie_sheet_values()` (D13).
 
 ### `ie.worker.period.family` (step 2) — `models/ie_worker_period_family.py`
 
@@ -224,6 +229,8 @@ grouped as in D10 through `_read_group_select`), `company_id`.
 | `views/ie_worker_period_views.xml` | Step 2. *Worker Grades'* form gets a page *Bonus* (time, output, threshold, excess, metrics, mode, payable) and a page *Families* (the lines behind the leeway). A list of its own for *Monthly Records*: period, worker, paid, off-standard, NAM, gross, deductions, net, leeway, threshold minutes, excess, M1, M2, grade, payable, with totals. Search: *Above Threshold*, *Payable*, *Graded* (G2 and above), *Earned above Paid Time* |
 | `views/ie_incentive_report_views.xml` | Step 3. Pivots and graphs: *Incentive Health* (monthly records by period and grade: excess, above threshold, M2), *Ramp Days* (worker-days, ramp day against normal day, by month: NAM, M1, threshold, net against threshold), *Ramp Allowance* (ramp lines by line and product type, by month), *Runs against Curve* (run days in rows, ramp class in columns: efficiency, curve; filters *Proven Families*, *New*, *Return*), *Line and Style Efficiency* (the same rows by line and product type, by month; by style through *Group By*; a graph by week) |
 | `views/ie_incentive_menus.xml` | *Industrial Engineering → Bonus* (sequence 19): *Monthly Records* (step 2), *Paid Time to Check*. *Reporting* (step 3): *Incentive Health* 50, *Ramp Days* 60, *Ramp Allowance* 70, *Runs against Curve* 80, *Line and Style Efficiency* 90 |
+| `report/ie_worker_sheet_report.xml` | Step 4. *Worker's Monthly Sheet*, a PDF bound to `ie.worker.period`, for IE users; its own A4 paper format, margins 12 mm |
+| `report/ie_worker_sheet_templates.xml` | Step 4. One page per record, without the company letterhead, in DejaVu Sans; the English of each label in comments |
 
 All lists and forms carry `create="0" edit="0" delete="0"`.
 
@@ -277,7 +284,15 @@ paid, grants, …)`, worker-days written directly, for the calculated cases.
 | `test_ramp_days` | ramp and normal days separated; net against threshold on each; the ramp allowance by product type and line; the flag after an override |
 | `test_run_observation` | efficiency per run day against r; a worker on two runs in a day split by output; learners left out by *proven*; output without paid time left out of the efficiency; by product type; read as an IE user |
 
-**Checked by hand:** the screens, as an IE user and as an IE manager.
+### Step 4: `tests/test_worker_sheet.py`
+
+| Test | Asserts |
+|---|---|
+| `test_sheet_figures` | TC-INC-01's figures in Vietnamese number format, name, month, department, line and grade; the families' states; rendered as an IE user |
+| `test_sheet_notes` | the provisional and trial notes, the attendance note; none of them on a closed live month |
+| `test_sheet_batch` | three workers, three sheets: what is missing below the threshold, the ramp note, a family not evaluated, a worker without work |
+
+**Checked by hand:** the screens, as an IE user and as an IE manager; the sheet's PDF, one page, its wording.
 
 ## Readme
 

@@ -17,11 +17,11 @@ and `addons/CLAUDE.md`.
 - **Stable before live.** A production simulation on the test instance is the gate (item 6). Everything is made
   functional, viable and stable there first.
 
-## 2. Where things stand (2026-12-23)
+## 2. Where things stand (2026-12-24)
 
 - **MES:** `mes_capture` steps 1 to 2.2 done. `mes_terminal` steps 1 and 1.1 installed, checked with `curl`; its
   device checks wait on the hardware.
-- **IE:** `ie_base`, `ie_time`, `ie_quality` and `ie_skill` complete. `ie_incentive` specified, 4 steps.
+- **IE:** `ie_base`, `ie_time`, `ie_quality`, `ie_skill` and `ie_incentive` complete: every v1 IE module is built.
 - **Function by function:** the *Built in* column of `docs/IE-MES/IE_Module_Function_Map_v1.1.md`.
 - **Everything runs on the test instance only.** Nothing of IE-MES is on production.
 

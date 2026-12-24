@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <record id="paperformat_ie_worker_sheet" model="report.paperformat">
+        <field name="name">IE Worker Sheet (A4)</field>
+        <field name="default" eval="False"/>
+        <field name="format">A4</field>
+        <field name="page_height">0</field>
+        <field name="page_width">0</field>
+        <field name="orientation">Portrait</field>
+        <field name="margin_top">12</field>
+        <field name="margin_bottom">12</field>
+        <field name="margin_left">12</field>
+        <field name="margin_right">12</field>
+        <field name="header_line" eval="False"/>
+        <field name="header_spacing">0</field>
+        <field name="dpi">90</field>
+    </record>
+
+    <record id="action_report_ie_worker_sheet" model="ir.actions.report">
+        <field name="name">Worker's Monthly Sheet</field>
+        <field name="model">ie.worker.period</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">ie_incentive.report_ie_worker_sheet</field>
+        <field name="report_file">ie_incentive.report_ie_worker_sheet</field>
+        <field name="print_report_name">'Phiếu năng suất - %s - %s' % (object.employee_id.name, object.period_id.name)</field>
+        <field name="paperformat_id" ref="paperformat_ie_worker_sheet"/>
+        <field name="binding_model_id" ref="ie_skill.model_ie_worker_period"/>
+        <field name="binding_type">report</field>
+        <field name="groups_id" eval="[Command.link(ref('ie_base.group_ie_user'))]"/>
+    </record>
+</odoo>

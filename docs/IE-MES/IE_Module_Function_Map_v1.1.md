@@ -9,7 +9,7 @@
 - *(new)*: not in v0.8.
 - *(rev.)*: changed in v1.1.
 - *(v1 light)*: in v1 in a reduced form.
-- **Built in:** the module that holds the function. Built and checked on the test instance unless marked **To do**. State of 2026-12-23; updated with each finished step.
+- **Built in:** the module that holds the function. Built and checked on the test instance unless marked **To do**. State of 2026-12-24; updated with each finished step.
 
 ---
 
@@ -109,7 +109,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 6.3 | **Metrics** *(rev.)* | Efficiency, incentive efficiency, overall and line efficiency, off-standard ratio, plus the diagnostics pace, coverage and idle ratio. All are ratios of sums. | §7.3 | `ie_time`; incentive efficiency: `ie_incentive` |
 | 6.4 | **Skill: family efficiency and results** *(rev.)* | Family efficiency on the attended clock, with available time shared per worker-day by bundle time, repairs included. Each skill-evaluated family with enough work and credited pieces in the window is *proven* or *below*, as data, with no approval. Not working in a family keeps its result. | §9.2–9.4, DEC-28, DEC-29 | `ie_skill` |
 | 6.5 | **Worker grade** *(rev.)* | The profile's grade, G1–G4, from the number of proven families and how many are Grade A. The approved grade is the IE's decision: an upgrade or downgrade is proposed at every close while the two differ, each rejection gives its reason, and every decision is kept. A grade by hand at any time, with a reason. Inactive after 365 days without credits or a grade by hand: the profile starts again and the grade returns to G1. No grades by hand at the start. Replaces tiers. | §9.5–9.8, DEC-29 | `ie_skill` |
-| 6.6 | **Shadow mode** | Everything is computed and nothing is payable. Calibration data, skill history, projected bonus volume. | §14, DEC-16 | *Payable*: `ie_incentive`. **To do:** its reports, `ie_incentive` step 3 |
+| 6.6 | **Shadow mode** | Everything is computed and nothing is payable. Calibration data, skill history, projected bonus volume. | §14, DEC-16 | `ie_incentive` |
 | 6.7 | **Parameters** | Every `[P]` configurable and dated, read on the period's first day (pay, skill) or the run's first day (ramp). | §12, DEC-21 | `ie_base` |
 
 ## 7. Bonus and payroll
@@ -131,13 +131,13 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 8.1 | **Pace against standard** | Pace per operation and family from bundle time, to check SAMs and methods. | §7.3 | `ie_time`: *Pace* |
 | 8.3 | **Lost-time analysis** | Approved grants by code, line and worker. | §5.2, §7.3 | `ie_time`: *Lost Time* |
 | 8.4 | **Quality figures** *(rev.)* | IE: the defect rate per worker and family, shown with skill (8.11); failed repairs by repairer. QC's, in QMS: defects by code, checkpoint, severity and line, DHU and the Pareto in the quality report, with the line the bundles were sewn on; defects by operation, without workers, beside the defect follow-up. No IE line defect rate. | §6.6, DEC-44 | `ie_quality`, `ie_skill`, `qms_quality_report` |
-| 8.6 | **Incentive health** *(v1 light)* | Projected bonus volume, the share of graded workers above threshold, incentive efficiency on ramp days against normal days, for the shadow-mode checks. | §14 | **To do:** `ie_incentive` step 3 |
-| 8.8 | **Changeover report** *(rev.)* | Class mix and overrides per line and month, each run labelled new, return, repeat or start; each finished run's observed efficiency against its curve. | §8.2–8.3 | Class mix: `ie_base`, *Runs*. **To do:** runs against their curve, `ie_incentive` step 3 |
+| 8.6 | **Incentive health** *(v1 light)* | Projected bonus volume, the share of graded workers above threshold, incentive efficiency on ramp days against normal days, for the shadow-mode checks. | §14 | `ie_incentive`: *Incentive Health*, *Ramp Days* |
+| 8.8 | **Changeover report** *(rev.)* | Class mix and overrides per line and month, each run labelled new, return, repeat or start; each finished run's observed efficiency against its curve. | §8.2–8.3 | `ie_base`: *Runs*; `ie_incentive`: *Runs against Curve*, *Ramp Allowance* |
 | 8.9 | **Grant audit** *(rev.)* | Approved grants by code, requester, approver and line, as a share of paid time; refused requests by requester; days whose approved grants exceed paid minutes. | §5.2 | `ie_time`: *Grant Audit*; the share of paid time is M5 on *Worker-Days* |
 | 8.10 | **Idle-time analysis** *(rev.; was a later addition)* | Idle minutes per worker, line and day: paid − granted − bundle time. The evidence for grants and line balancing. | §7.3, DEC-37 | `ie_time`: *Idle Time* |
 | 8.11 | **Skill review** *(rev.)* | Grade proposals for the IE to approve or reject, with the family figures behind them (efficiency, defect rate, volume); the history of proposals and decisions with their reasons; inactive workers; the skill matrix of family results. | §9.4–9.7 | `ie_skill`: *Grade Review*, *Skill Matrix*, *Evaluations*, *Grade Decisions* |
-| 8.13 | **Line and style efficiency** *(new)* | Efficiency by line, product type, style and month over all production, runs past their ramp included. Product type shows how a line does on a kind of garment before it takes a new style of that kind (Peter, 2026-12-23). The observed half of 8.2, without plans. | §7.3 | **To do:** `ie_incentive` step 3 |
-| 8.14 | **Worker's monthly sheet** *(new)* | One printed page per worker and month: paid time, grants, output, deductions, leeway, threshold and excess, so that a worker can check how the figure was reached. | §11.4 | **To do:** `ie_incentive` step 4 |
+| 8.13 | **Line and style efficiency** *(new)* | Efficiency by line, product type, style and month over all production, runs past their ramp included. Product type shows how a line does on a kind of garment before it takes a new style of that kind (Peter, 2026-12-23). The observed half of 8.2, without plans. | §7.3 | `ie_incentive`: *Line and Style Efficiency* |
+| 8.14 | **Worker's monthly sheet** *(new)* | One printed page per worker and month: paid time, grants, output, deductions, leeway, threshold and excess, so that a worker can check how the figure was reached. | §11.4 | `ie_incentive`: *Worker's Monthly Sheet* |
 
 ## 9. Real-time monitoring
 

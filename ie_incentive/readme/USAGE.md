@@ -12,3 +12,6 @@
   - *Ramp Allowance*: the threshold minutes each changeover gave away, by line and product type;
   - *Runs against Curve*: the efficiency lines reach on each day of a run, beside the share the curve asks;
   - *Line and Style Efficiency*: efficiency by line, product type, style and month.
+- *Print → Worker's Monthly Sheet*, from one or several monthly records, gives each worker a page in Vietnamese
+  showing how their minutes were reached. It holds no money. Off-standard codes and families print with their
+  Vietnamese names once these are translated.

@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl). -->
+<odoo>
+    <template id="report_ie_worker_sheet">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <div class="article" t-att-data-oe-model="o._name" t-att-data-oe-id="o.id" data-oe-lang="vi_VN">
+                    <t t-call="ie_incentive.report_ie_worker_sheet_document" t-lang="'vi_VN'"/>
+                </div>
+            </t>
+        </t>
+    </template>
+
+    <!-- One worker's month on one page, in Vietnamese. The English source is kept in comments. -->
+    <template id="report_ie_worker_sheet_document">
+        <t t-set="sheet" t-value="o._ie_sheet_values()"/>
+        <t t-set="minutes" t-value="{'widget': 'float', 'precision': 2}"/>
+        <div class="page" style="font-family: 'DejaVu Sans', sans-serif; font-size: 12px;">
+            <div t-out="sheet['company']"/>
+            <!-- Monthly output sheet -->
+            <h3 class="text-center mt-3 mb-3" style="font-family: 'DejaVu Sans', sans-serif;">PHIẾU KẾT QUẢ NĂNG SUẤT THÁNG <t t-out="sheet['month']"/></h3>
+            <table class="table table-sm table-borderless mb-2">
+                <tr>
+                    <td>Họ tên: <strong t-out="sheet['worker']"/></td><!-- Name -->
+                    <td>Bậc tay nghề: <strong t-out="sheet['grade']"/></td><!-- Skill grade -->
+                </tr>
+                <tr>
+                    <td>Bộ phận: <t t-out="sheet['department']"/></td><!-- Department -->
+                    <td>Chuyền: <t t-out="sheet['line']"/></td><!-- Line -->
+                </tr>
+            </table>
+
+            <!-- Provisional figures, up to … The month is not closed. -->
+            <p t-if="not sheet['closed']" class="border p-2 mb-2">
+                <strong>Số liệu tạm tính</strong><t t-if="sheet['through']"> đến hết ngày <t t-out="sheet['through']"/></t>. Tháng này chưa chốt.
+            </p>
+            <!-- Trial period: for information only, not used to calculate a bonus. -->
+            <p t-if="not sheet['payable']" class="border p-2 mb-2">
+                <strong>Giai đoạn chạy thử:</strong> số liệu chỉ để tham khảo, chưa dùng để tính thưởng.
+            </p>
+            <!-- Some days have output but not enough recorded working time: check your attendance. -->
+            <p t-if="sheet['check_attendance']" class="border p-2 mb-2">
+                Có ngày có sản lượng nhưng giờ công ghi nhận bị thiếu. Vui lòng kiểm tra lại chấm công.
+            </p>
+
+            <!-- 1. Time (minutes) -->
+            <h6 class="mt-3" style="font-family: 'DejaVu Sans', sans-serif;">1. THỜI GIAN (phút)</h6>
+            <table class="table table-sm table-bordered mb-2">
+                <tr>
+                    <td>Thời gian làm việc được tính lương</td><!-- Paid working time -->
+                    <td class="text-end" style="width: 25%;"><span t-out="o.paid_minutes" t-options="minutes"/></td>
+                </tr>
+                <tr t-foreach="sheet['grants']" t-as="grant">
+                    <td>Trừ: <t t-out="grant[0]"/></td><!-- Less: approved off-standard time -->
+                    <td class="text-end"><span t-out="grant[1]" t-options="minutes"/></td>
+                </tr>
+                <tr>
+                    <td><strong>Thời gian tính năng suất</strong></td><!-- Time counted for output -->
+                    <td class="text-end"><strong t-out="o.nam" t-options="minutes"/></td>
+                </tr>
+            </table>
+
+            <!-- 2. Output (standard minutes) -->
+            <h6 class="mt-3" style="font-family: 'DejaVu Sans', sans-serif;">2. SẢN LƯỢNG (phút chuẩn)</h6>
+            <table class="table table-sm table-bordered mb-1">
+                <tr>
+                    <td>Sản lượng làm được</td><!-- Output made -->
+                    <td class="text-end" style="width: 25%;"><span t-out="o.em_gross" t-options="minutes"/></td>
+                </tr>
+                <tr>
+                    <td>Trừ: hàng lỗi</td><!-- Less: defects -->
+                    <td class="text-end"><span t-out="o.dd" t-options="minutes"/></td>
+                </tr>
+                <tr>
+                    <td>Cộng: hỗ trợ khi làm nhóm công đoạn chưa đạt</td><!-- Plus: support in families not yet proven -->
+                    <td class="text-end"><span t-out="o.leeway" t-options="minutes"/></td>
+                </tr>
+                <tr>
+                    <td><strong>Sản lượng được tính</strong></td><!-- Output counted -->
+                    <td class="text-end"><strong t-out="o.im" t-options="minutes"/></td>
+                </tr>
+            </table>
+            <!-- Standard minutes = quantity × the operation's standard time. -->
+            <p class="text-muted mb-2">Phút chuẩn = số lượng × thời gian chuẩn của công đoạn.</p>
+
+            <!-- 3. Result (minutes) -->
+            <h6 class="mt-3" style="font-family: 'DejaVu Sans', sans-serif;">3. KẾT QUẢ (phút)</h6>
+            <table class="table table-sm table-bordered mb-1">
+                <tr>
+                    <td>Mức phải đạt<t t-if="o.nam"> (<t t-out="sheet['threshold']" t-options="{'widget': 'float', 'precision': 1}"/>% thời gian tính năng suất)</t></td><!-- Threshold (…% of the time counted) -->
+                    <td class="text-end" style="width: 25%;"><span t-out="o.tm" t-options="minutes"/></td>
+                </tr>
+                <tr>
+                    <td><strong>Số phút vượt mức</strong></td><!-- Minutes above the threshold -->
+                    <td class="text-end"><strong t-out="o.excess" t-options="minutes"/></td>
+                </tr>
+                <tr t-if="sheet['missing']">
+                    <td>Còn thiếu để đạt mức</td><!-- Missing to reach the threshold -->
+                    <td class="text-end"><span t-out="sheet['missing']" t-options="minutes"/></td>
+                </tr>
+            </table>
+            <!-- The threshold is lower on days when the line was starting a new style. -->
+            <p t-if="sheet['ramp']" class="text-muted mb-2">Mức phải đạt được giảm trong những ngày chuyền mới bắt đầu làm mã hàng.</p>
+
+            <!-- 4. Families worked in -->
+            <t t-if="sheet['families']">
+                <h6 class="mt-3" style="font-family: 'DejaVu Sans', sans-serif;">4. CÁC NHÓM CÔNG ĐOẠN ĐÃ LÀM</h6>
+                <table class="table table-sm table-bordered mb-2">
+                    <tr>
+                        <th>Nhóm công đoạn</th><!-- Family -->
+                        <th class="text-end">Sản lượng (phút chuẩn)</th><!-- Output (standard minutes) -->
+                        <th>Tay nghề đầu tháng</th><!-- Skill at the start of the month -->
+                        <th class="text-end">Hỗ trợ (phút)</th><!-- Support (minutes) -->
+                    </tr>
+                    <tr t-foreach="sheet['families']" t-as="family">
+                        <td t-out="family['name']"/>
+                        <td class="text-end"><span t-out="family['minutes']" t-options="minutes"/></td>
+                        <!-- Proven / Not proven yet / Not evaluated -->
+                        <td>
+                            <t t-if="family['state'] == 'proven'">Đạt</t>
+                            <t t-elif="family['state'] == 'not_yet'">Chưa đạt</t>
+                            <t t-else="">Không xét</t>
+                        </td>
+                        <td class="text-end"><span t-out="family['leeway']" t-options="minutes"/></td>
+                    </tr>
+                </table>
+            </t>
+
+            <!-- This is not a payslip. Questions: ask your line leader or the IE department. -->
+            <p class="mt-3">Phiếu này không phải là phiếu lương. Nếu có thắc mắc, vui lòng hỏi tổ trưởng hoặc bộ phận IE.</p>
+        </div>
+    </template>
+</odoo>

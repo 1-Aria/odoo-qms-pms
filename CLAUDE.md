@@ -280,8 +280,10 @@ decides the implementation, business and technical, with Peter's confirmation.
   module. The function map's *Built in* column shows the state of every function: update it with each finished step.
   Cases: 71 (calculator 49). **`ie_incentive` step 1 done** 2026-12-23 (thresholds, ramp lines, *Paid Time to Check*;
   9 post-tests, 137 with `ie_time`, `ie_quality` and `ie_skill`; UI checked). **Step 2 done** 2026-12-23 (leeway, the monthly
-  record, the payroll read; 149 post-tests; UI checked). Step 3 code (reports, with product type beside style at Peter's
-  suggestion; 4 tests) delivered 2026-12-23. Next: its tests and UI check, then step 4 (the worker's monthly sheet).
+  record, the payroll read; 149 post-tests; UI checked). **Step 3 done** 2026-12-24 (reports, with product type beside
+  style at Peter's suggestion; 153 post-tests; UI checked). **Step 4 done** 2026-12-24 (the worker's monthly sheet, one page
+  in Vietnamese, no money; 28 post-tests; UI checked): **`ie_incentive` complete, and with it every v1 IE module.** Next: the
+  self-funding analysis's design (function map 7.9), before the simulation.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 
