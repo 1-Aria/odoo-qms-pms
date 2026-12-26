@@ -26,6 +26,7 @@
 | `Bundle Tickets — Design Note v0.1.md` | Bundles, sections and their tickets, coupons, media, printers, scanners, the pilot; how sections relate to timeSSD's groups and QMS object parts | Current |
 | `IE_Acceptance_Test_Cases_v1.1.md` and `ie_reference_calc_v1.py` | Expected results. The code is correct when it reproduces them. | Current. v0.3 and `Archive/ie_reference_calc.py` are kept as history |
 | `IE_Technical_Design_v1.0.md` | Models, fields, computations, modules and build order, for IE and MES | Current. v0.1–v0.4 kept as history |
+| `IE_Handoff_2026-12-26.md` | Working note before Peter's reviews of skill evaluation and the self-funding check: the state, skill as built, what a change touches | Until both are written into the documents |
 | `IE_Design_Review_v0.1.md` | The ground-up review whose decisions (D1–D12) v1.0 is built on | Input, kept |
 | `IE_Research_Brief_v0.1.md`, `IE_Research_Findings_v0.1.md` | Industry practice | Input, kept |
 | `Archive/IE_Fit_Gap_v0.3.md`, `Archive/IE_Design_Note_Single_Scan_v0.1.md`, `Archive/IE_Roadmap_to_Development.md` | Earlier steps | History; their findings still hold where the spec cites them |
@@ -179,7 +180,7 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 4.1–4.4, 4.6 | Line engineering: layouts, takt and pitch, balance metrics, skill-aware allocation, daily targets and headcount, plateaus, section stages and default precedence (FG-20) | Planning, not pay; comes after shadow mode. Product types and sections exist from v1 (DEC-38) |
 | 4.7 | Changeover checklist | Process tool; setup time is granted under OS-09 |
 | 5.x | Off-standard entry, defect entry or worker figures at terminals | v1 keeps terminals to scanning; figures need privacy rules |
-| 7.9 | Self-funding check | Needs payroll's labour cost per period, which payroll plans to provide. **Next after the v1 modules,** before the simulation (Peter, 2026-12-23): management needs it to approve the scheme |
+| 7.9 | Self-funding check | Needs payroll's labour cost per period, which payroll plans to provide. Before the simulation (Peter, 2026-12-23): management needs it to approve the scheme. Peter will propose the check or an alternative (spec OPEN-19) |
 | 8.2 | Line efficiency progression against planning curves | Needs plateaus (line engineering). The observed efficiency is in v1 (8.13) |
 | 8.5 | Skill coverage report per line | Easy once skill data runs |
 | 8.12 | Capture monitoring: review list volume and age, coverage and finish-scan share by line, terminals not synced | Low priority (Peter, 2026-12-23). The review list, the terminals' list and coverage on worker-days exist meanwhile |
@@ -235,3 +236,4 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 1.1 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45 (Peter): 5.2 and 5.6 (repairs scanned and timed), 6.4 (family results as data), 6.5 (the approved grade, proposals every close, rejections with reasons, inactivity), 7.2, 7.7, 7.8, 8.6, 8.11 (skill review rebuilt), 10.2, the payroll interface; the removed table records per-family confirmation and lapses, and repairs on a form. |
 | 1.1 | 2026-12-23 | Spec §9.7 (Peter): 6.5, inactivity after 365 days; a grade by hand counts as activity. |
 | 1.1 | 2026-12-23 (before the bonus) | Spec DEC-46 (Peter). A **Built in** column with the state of every function. New 8.13 (line and style efficiency) and 8.14 (the worker's monthly sheet); 8.12 (capture monitoring) deferred; 7.9 (self-funding) next after the v1 modules. |
+| 1.1 | 2026-12-26 | Every v1 module built; the *Built in* column current. 7.9 waits for Peter's proposal (spec OPEN-19). The handoff note joins the document set. |

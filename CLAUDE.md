@@ -216,8 +216,7 @@ decides the implementation, business and technical, with Peter's confirmation.
   aligned with it 2026-12-17. `ie_time` module doc written 2026-12-17
   (`docs/modules/ie_time.md`, 3 steps); TD-59, TD-60 agreed and new TD-76 (bundle minutes and worker-days rebuilt
   for every open period on a timer, no queue or hooks) agreed the same day. **`ie_time` step 1 code done 2026-12-17**
-  (grants, leader limit, completeness date; 11 tests; 143 post-tests with `mes_capture` and `ie_base`); its UI check
-  is pending (steps A–I in the last session's reply). Then `ie_time` step 2 (bundle minutes, worker-days, timed rebuild).
+  (grants, leader limit, completeness date; 11 tests; 143 post-tests with `mes_capture` and `ie_base`).
   **2026-12-18 review before step 2** (Peter), in spec, technical design and `ie_time`'s doc the same day: moved credits
   get no bundle minutes (spec §9.2, §4.5; TD-59); worker-days stop at yesterday and the rebuild runs one worker at a
   time in savepoints, committing per worker from the scheduled job (TD-76); step 3 adds the grant's worker-day and line
@@ -282,8 +281,11 @@ decides the implementation, business and technical, with Peter's confirmation.
   9 post-tests, 137 with `ie_time`, `ie_quality` and `ie_skill`; UI checked). **Step 2 done** 2026-12-23 (leeway, the monthly
   record, the payroll read; 149 post-tests; UI checked). **Step 3 done** 2026-12-24 (reports, with product type beside
   style at Peter's suggestion; 153 post-tests; UI checked). **Step 4 done** 2026-12-24 (the worker's monthly sheet, one page
-  in Vietnamese, no money; 28 post-tests; UI checked): **`ie_incentive` complete, and with it every v1 IE module.** Next: the
-  self-funding analysis's design (function map 7.9), before the simulation.
+  in Vietnamese, no money; 28 post-tests; UI checked): **`ie_incentive` complete, and with it every v1 IE module.**
+- **Next (Peter, 2026-12-24): read `docs/IE-MES/IE_Handoff_2026-12-26.md` first.** Peter brings two proposals, one after the
+  other: (1) changes and enhancements to **skill evaluation** and other IE aspects (spec OPEN-18); (2) the **self-funding
+  check or an alternative** (spec OPEN-19). The note holds skill as built, what a change touches, the decisions a proposal
+  may reverse, and input on self-funding that is not agreed. No code before the decisions are in the documents.
 - **Docs before work:** bring every affected document, this file and memory up to date before resuming
   building (Peter, 2026-12-12).
 
@@ -299,6 +301,7 @@ decides the implementation, business and technical, with Peter's confirmation.
 | `Bundle Tickets — Design Note v0.1.md` | Bundles, sections and one ticket per section, coupons and symbology, media, printers, scanners, the pilot; how sections relate to timeSSD's groups and QMS object parts |
 | `IE_Acceptance_Test_Cases_v1.1.md`, `ie_reference_calc_v1.py` | Expected results; the code is correct when it reproduces them. Run `python3 ie_reference_calc_v1.py --doc IE_Acceptance_Test_Cases_v1.1.md` |
 | `IE_Technical_Design_v1.0.md` | Models, fields and computations per module, the build order, security, tests and setup (TD decisions) |
+| `IE_Handoff_2026-12-26.md` | Working note for the next reviews (skill evaluation, self-funding): state, skill as built, what a change touches. Archived once they are written into the documents |
 | `IE_Design_Review_v0.1.md`, `IE_Research_Brief_v0.1.md`, `IE_Research_Findings_v0.1.md` | The ground-up review (decisions D1–D12) and the industry research behind it |
 
 - **Changing the business documents** (spec, rationale, function map, cases) follows the function map's

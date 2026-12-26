@@ -17,20 +17,21 @@ and `addons/CLAUDE.md`.
 - **Stable before live.** A production simulation on the test instance is the gate (item 6). Everything is made
   functional, viable and stable there first.
 
-## 2. Where things stand (2026-12-24)
+## 2. Where things stand (2026-12-26)
 
 - **MES:** `mes_capture` steps 1 to 2.2 done. `mes_terminal` steps 1 and 1.1 installed, checked with `curl`; its
   device checks wait on the hardware.
 - **IE:** `ie_base`, `ie_time`, `ie_quality`, `ie_skill` and `ie_incentive` complete: every v1 IE module is built.
 - **Function by function:** the *Built in* column of `docs/IE-MES/IE_Module_Function_Map_v1.1.md`.
+- **Next:** two proposals by Peter, first on skill evaluation and other IE aspects, then on the self-funding check or an
+  alternative (`docs/IE-MES/IE_Handoff_2026-12-26.md`).
 - **Everything runs on the test instance only.** Nothing of IE-MES is on production.
 
 ## 3. Workstreams
 
 ### 1. Code base: the v1 modules
-- `ie_quality` (defects and repair, deductions into `em_net`), `ie_skill` (qualifications and grades),
-  `ie_incentive` (threshold, leeway, excess, monthly record, payroll read). Build order and readiness:
-  technical design §1. Each gets a module doc first.
+- **Built** (2026-12-24), each with its module doc; readiness in the technical design §1. Peter's proposals on skill
+  evaluation and other IE aspects may change them.
 - The remaining MES steps: `mes_capture` step 3 (manual transfer, MES-14), `mes_terminal` step 3 (queue export).
 - Payroll's design is updated to read excess minutes and the grade (technical design §16, TD-OPEN-12).
 
@@ -97,7 +98,7 @@ On the test instance, with test data only: no real line and no real data collect
 
 - Items 1, 3, 4 and 5 run in parallel.
 - Item 2 is designed once the v1 modules (item 1) are built; its analysis needs their figures. The self-funding
-  analysis comes first, right after `ie_incentive` and before the simulation (Peter, 2026-12-23).
+  analysis, or the alternative Peter proposes, comes first and before the simulation.
 - Item 6 follows items 1, 2 and 4, and uses what item 5 shows.
 - Item 7 comes last.
 
@@ -113,3 +114,4 @@ before item 7.
 |---------|------|--------|
 | 0.1 | 2026-12-18 | First version, from Peter's direction of 2026-12-18 and the state of the IE-MES modules. |
 | 0.1 | 2026-12-23 | §2 brought up to date; §4: the self-funding analysis first among the extended functions (Peter). |
+| 0.1 | 2026-12-26 | §2 and §3 item 1: the v1 modules built; Peter's two proposals come next. |

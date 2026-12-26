@@ -817,7 +817,7 @@ What payroll pays during shadow mode is payroll's decision (OPEN-12).
 - valuation from IE's SAM: `mrp_bom_conversion_cost` values MOs meanwhile;
 - SAM dispute records (v0.6 §5.4);
 - costing: CPM, CM cost, E_plan (v0.6 §6);
-- the self-funding check (v0.6 §11.8): payroll plans to provide labour cost per period. To be designed right after the v1 modules and before the simulation (Peter, 2026-12-23), since management needs it to approve the scheme;
+- the self-funding check (v0.6 §11.8): payroll plans to provide labour cost per period. To be designed before the simulation (Peter, 2026-12-23), since management needs it to approve the scheme; Peter will propose the check or an alternative (OPEN-19);
 - capture monitoring (review list volume, coverage and finish scans by line, terminals not synced), deferred on 2026-12-23;
 - analytics beyond the reports named in this spec.
 
@@ -842,6 +842,8 @@ What payroll pays during shadow mode is payroll's decision (OPEN-12).
 | OPEN-12 | Shadow mode: its length, the checks before going live, and what payroll pays meanwhile. |
 | OPEN-16 | Items still marked Proposed in technical design v0.4 that survive this spec: to be reviewed in technical design v1.0. |
 | OPEN-17 | **Repair time against the SAM** (DEC-45): repairs are credited at the operation's SAM. Shadow mode measures how long they take; a repair factor comes only if the data shows a consistent gap. |
+| OPEN-18 | **Skill evaluation and other IE aspects:** Peter will propose changes and enhancements (announced 2026-12-24). §9 stands until then. |
+| OPEN-19 | **The self-funding check, or an alternative** (§15): Peter will propose one (announced 2026-12-24). Input so far: `IE_Handoff_2026-12-26.md` §3. |
 
 **Closed:**
 - OPEN-11 (continuous familiarity model): withdrawn with the familiarity score.
@@ -936,3 +938,4 @@ Numbering continues from v0.6. Appendix A gives the status of FLAG-TECH-01 to 14
 | 1.1 | 2026-12-22 (skill and repairs) | **Skill revised and repairs scanned** (Peter, 2026-12-22).<br>• **DEC-29 revised:** families are data (*proven* or *below*, no approval); not working in a family does not lower it; the grade is the IE's decision, proposed at every close while the profile differs, a rejection giving its reason each time; inactivity after 180 days without credits; no grades by hand at the start. §9.3–9.8 rewritten; the warning, the two-strike rule and the per-family lapse removed.<br>• **A family is evaluated** only with credited production pieces in the window (§9.3).<br>• **New DEC-45:** repairs are scanned and timed as credits, counting once QC passes them; §4.2, §4.3, §6.5, §9.2; OPEN-17 (repair time against the SAM).<br>• DEC-05, DEC-07 and DEC-12 reworded; §1.1, §2 (credit, proven family, grade), §8.4, §10.1, §10.4–10.5, §11.2, §11.4, §11.5, §12, §13, §14 carried through. |
 | 1.1 | 2026-12-23 | **Inactivity** (Peter), DEC-29, §9.7, §12: `[P 365]` days instead of 180, which a maternity leave can pass; a grade set by hand counts as activity. |
 | 1.1 | 2026-12-23 (before the bonus) | New DEC-46 (Peter): attendance stays the clock, and days whose output exceeds their paid minutes are listed before the close (§5.1, §11.2). §8.4: the ramp allowance, reported only. §15: the self-funding check designed right after the v1 modules; capture monitoring deferred. |
+| 1.1 | 2026-12-26 | New OPEN-18 (Peter's coming proposals on skill evaluation and other IE aspects) and OPEN-19 (the self-funding check or an alternative). No rule changes. |

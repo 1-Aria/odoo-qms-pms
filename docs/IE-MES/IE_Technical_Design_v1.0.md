@@ -143,9 +143,9 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | 2 | `mes_terminal` | Installed, routes checked with `curl` (done 2026-12-14). TC-CAP-04 (the undo on the device), TC-CAP-09, TC-CAP-10 and the manual terminal checks (§14.3) run when the terminal hardware is ready, in parallel with the IE modules, and do not block them (Peter, 2026-12-14). V5 runs with the simulation (§14.3) |
 | 3 | `ie_base` | Credits carry their booking, method, SAM and earned minutes; TC-EM-07, TC-CAP-06 (booking a late scan in the open period), TC-PER-03 (the start date), the refusal part of TC-EM-09 and the run cases TC-CO-01 to 07 pass. Done 2026-12-17 (steps 1–3.1; 55 tests; UI checked; module doc `docs/modules/ie_base.md`) |
 | 4 | `ie_time` | TC-TA-01 to 09, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass (M1 without deductions; TC-MET-01's 76.4% in `ie_quality`). The simulation (§14.3) is built with it. Done 2026-12-18 (steps 1–3, 47 tests; UI checked; module doc `docs/modules/ie_time.md`) |
-| 5 | `ie_quality` | TC-EM-01 to 06, 09, 10 pass, and TC-MET-01's M1 (76.4%) |
-| 6 | `ie_skill` | TC-SK-01 to 14 pass |
-| 7 | `ie_incentive` | TC-INC-01 to 13, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass |
+| 5 | `ie_quality` | TC-EM-01 to 06, 09, 10 pass, and TC-MET-01's M1 (76.4%). Done 2026-12-23 (steps 1–5, 49 tests; UI checked) |
+| 6 | `ie_skill` | TC-SK-01 to 14 pass. Done 2026-12-23 (steps 1–2, 26 tests; UI checked, except proposals, which need a first close). Changes to come (spec OPEN-18) |
+| 7 | `ie_incentive` | TC-INC-01 to 13, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass. Done 2026-12-24 (steps 1–4, 28 tests; UI checked) |
 
 Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is done.
 
@@ -1284,3 +1284,4 @@ Data and configuration, not design:
 | 1.0 | 2026-12-22 (skill and repairs) | Spec DEC-29 revised and DEC-45, MES-26 (Peter). New TD-82: repairs scanned as repair credits (`kind`, the unique index on production credits only, the `repair` event and judging, the clearance hook, `ie.repair` as the allocation to defects, worker-days counting kinds); TD-79's recording amended. New TD-83: §8 rewritten (evaluations with snapshots, current family results, the approved grade written not computed, proposals at every close, decisions with reasons, inactivity); §9.2 leeway on families not proven. §1, §3.5–3.8, §6.3, §6.4, §7.2, §10–12, §15, §16; TD-OPEN-16 updated, new TD-OPEN-19. |
 | 1.0 | 2026-12-23 | Before `ie_skill` (Peter; `docs/modules/ie_skill.md`). TD-83, §5.5, §8, §9.2: `ie.inactive_days` 365, a grade by hand counts as activity; decisions made on the current period's record; no `skill_evaluated` snapshot; records stop after inactivity and archived employees get no proposals; the leeway reads the monthly record's proven families, since the close refreshes the current results before the pay step. |
 | 1.0 | 2026-12-23 (before `ie_incentive`) | New TD-84 (Peter; spec DEC-46; `docs/modules/ie_incentive.md`). §5.7, §9.1, §9.3, §10, §11; TD-OPEN-15 closed. Capture monitoring (8.12) deferred, 8.13 and 8.14 added. |
+| 1.0 | 2026-12-26 | §1: `ie_quality`, `ie_skill` and `ie_incentive` done; every v1 module is built. |
