@@ -4,7 +4,7 @@ from odoo import fields, models
 
 
 class IeWorkerPeriodFamily(models.Model):
-    """A family the worker earned minutes in during the month, with its leeway (D5)."""
+    """A family the worker earned minutes in during the month (D5). No pay figure reads it."""
 
     _name = "ie.worker.period.family"
     _description = "Worker Month Family"
@@ -22,15 +22,8 @@ class IeWorkerPeriodFamily(models.Model):
         comodel_name="ie.family", string="Family", required=True, readonly=True, ondelete="restrict"
     )
     skill_evaluated = fields.Boolean(readonly=True)
-    proven = fields.Boolean(readonly=True, help="Proven on the period's first day: no leeway.")
+    proven = fields.Boolean(readonly=True, help="Proven on the period's first day.")
     em_period = fields.Float(string="Earned this Month", digits=(16, 4), readonly=True)
-    em_before = fields.Float(
-        string="Earned Before",
-        digits=(16, 4),
-        readonly=True,
-        help="Minutes earned in the family in all earlier months. They use up the leeway's limit.",
-    )
-    leeway = fields.Float(digits=(16, 4), readonly=True)
     employee_id = fields.Many2one(
         related="worker_period_id.employee_id", string="Worker", store=True, index=True
     )

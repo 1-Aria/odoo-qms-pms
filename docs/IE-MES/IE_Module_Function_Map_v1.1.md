@@ -9,7 +9,7 @@
 - *(new)*: not in v0.8.
 - *(rev.)*: changed in v1.1.
 - *(v1 light)*: in v1 in a reduced form.
-- **Built in:** the module that holds the function. Built and checked on the test instance unless marked **To do**. State of 2026-12-24; updated with each finished step.
+- **Built in:** the module that holds the function. Built and checked on the test instance unless marked **To do**. Where a row says *To do (2026-12-26)*, the module still runs the rule from before that day's decisions, and the description gives the new one. State of 2026-12-26; updated with each finished step.
 
 ---
 
@@ -26,7 +26,8 @@
 | `Bundle Tickets — Design Note v0.1.md` | Bundles, sections and their tickets, coupons, media, printers, scanners, the pilot; how sections relate to timeSSD's groups and QMS object parts | Current |
 | `IE_Acceptance_Test_Cases_v1.1.md` and `ie_reference_calc_v1.py` | Expected results. The code is correct when it reproduces them. | Current. v0.3 and `Archive/ie_reference_calc.py` are kept as history |
 | `IE_Technical_Design_v1.0.md` | Models, fields, computations, modules and build order, for IE and MES | Current. v0.1–v0.4 kept as history |
-| `IE_Handoff_2026-12-26.md` | Working note before Peter's reviews of skill evaluation and the self-funding check: the state, skill as built, what a change touches | Until both are written into the documents |
+| `IE_Handoff_2026-12-26.md` | Working note before Peter's reviews. Its skill part (§1–2) describes the rules before 2026-12-26; its input on self-funding (§3) still waits for that review | Until the self-funding review is written into the documents |
+| `IE_Difficulty_Research_v0.2.md`, `IE_Difficulty_Grading_Framework_v0.1.md`, `IE_Difficulty_Change_Proposal_v0.1.md` | Research on difficulty grading and the proposal of 2026-12-25, adopted in part on 2026-12-26 | Input, kept. Where they differ from the spec, the spec holds |
 | `IE_Design_Review_v0.1.md` | The ground-up review whose decisions (D1–D12) v1.0 is built on | Input, kept |
 | `IE_Research_Brief_v0.1.md`, `IE_Research_Findings_v0.1.md` | Industry practice | Input, kept |
 | `Archive/IE_Fit_Gap_v0.3.md`, `Archive/IE_Design_Note_Single_Scan_v0.1.md`, `Archive/IE_Roadmap_to_Development.md` | Earlier steps | History; their findings still hold where the spec cites them |
@@ -46,12 +47,13 @@
 
 1. **Two outputs:** an efficiency bonus suggestion and a skill certification, per worker per month. **IE suggests; payroll decides** (DEC-08).
 2. **Minutes are the common unit.** Output, time, skill and the bonus are all in standard minutes.
-3. **Earned minutes stay pure:** pieces × SAM. Pay adjustments live in the leeway and the threshold (DEC-10).
+3. **Earned minutes stay pure:** pieces × SAM. The only adjustment is an approved ramp, on the threshold (DEC-10, DEC-13).
 4. **Output over the attended clock.** Pay and skill rest on credited output against paid time less approved grants. Scan times never enter pay; they only share time between families and feed analytics (DEC-02, DEC-28).
 5. **Robust to bad data.** Missing, late or wrong data makes figures less accurate; it never blocks pay or the close (DEC-33).
 6. **Light on the floor.** Workers scan a bundle at the start, and at the finish when they can (DEC-26).
 7. **A manual path** for every automatic step.
-8. **Calibrate before pay:** shadow mode first (DEC-16).
+8. **Calibrate before pay.** The first months can go unpaid; that is payroll's decision, not a setting of IE (spec §14).
+9. **Controlled.** What drives the bonus is asked for by one person and decided by another, locked and kept in a history. Nothing lenient is automatic (DEC-47).
 
 ---
 
@@ -61,18 +63,18 @@
 |---|----------|-------------|------|----------|
 | 1.1 | **Operation library** *(rev.)* | Library methods: code, name, family, dated SAM versions; TST and allowance for reference. IE's own master data. | §3.1 | `ie_base` |
 | 1.2 | **Data entry in timeSSD's shape** *(rev.)* | The IE enters methods as built in timeSSD. Same codes and values, so a file can be loaded with standard import tools. No feed from timeSSD, and nothing derived from it. | §3.1, DEC-09 | `ie_base`; the data itself is to be entered |
-| 1.4 | **Grading** | Grade A/B/C per family by the rubric: critical, visibility, precision, machine. | §3.5, DEC-11 | `ie_base` |
-| 1.6 | **Operation families** *(rev.)* | Generic classes of methods, each on one machine type, with a grade and a skill-evaluated flag that follows the machine type. Families on automatic machines are not skill-evaluated. | §3.1, DEC-12, DEC-38 | `ie_base` |
+| 1.4 | **Grading** *(rev. 2026-12-26)* | Grade A/B/C per skill-evaluated family, derived from the IE's scores, 1 to 3, on quality consequence, handling and judgement, by dated thresholds. Nobody sets a grade directly. Scores are kept with who, when and a note; families without scores are listed. A new grade reaches every worker at the next close. | §3.5, DEC-11 | `ie_base`, `ie_skill`. **To do (2026-12-26)**: the scores and the derived grade; today the IE picks the grade |
+| 1.6 | **Operation families** *(rev.)* | Generic classes of methods whose skill carries over, each on one machine type, with a skill-evaluated flag that follows the machine type. A method clearly harder than the rest is another family. Families on automatic machines are not skill-evaluated and have no grade. The list is settled before the IE start date. | §3.1, DEC-12, DEC-38 | `ie_base`. **To do (2026-12-26)**: no grade on automatic families |
 | 1.7 | **Machine types** *(restored)* | timeSSD's machines: code, name, purpose, complexity, and a skill-evaluated switch defaulting from the complexity. No machine classes. | §3.1, DEC-38 | `ie_base` |
-| 1.8 | **Product types** *(restored)* | timeSSD's products; one per style. For reports, as a reason for the IE to override a run's ramp (a line's first garment of a new kind), and plateaus later. | §3.1, §8.2, DEC-38 | `ie_base` |
+| 1.8 | **Product types** *(restored)* | timeSSD's products; one per style. For reports, and plateaus later. No part in ramps. | §3.1, DEC-38 | `ie_base` |
 | 1.9 | **Sections** *(restored, in capture)* | timeSSD's groups, named on OB operations; one ticket per section. Aligned with QMS object parts by code, never coupled. | §3.1; MES-22; Bundle Tickets note §4–5 | `mes_capture` |
 
 ## 2. Operation bulletin and standards control
 
 | # | Function | Description | Spec | Built in |
 |---|----------|-------------|------|----------|
-| 2.1 | **Operation bulletin (OB)** *(v1 light)* | A style's operations, each pointing to a library method. Garment SAM = Σ SAM. Precedence and flow charts come with line engineering. | §3.2 | `ie_base` |
-| 2.2 | **SAM versions** | Dated per method. A credit uses the version in force on the day the work was done, also when it arrives late. A change re-rates open periods only; no version is dated in a closed period. | §3.3, §3.4, DEC-41 | `ie_base` |
+| 2.1 | **Operation bulletin (OB)** *(v1 light)* | A style's operations, each pointing to a library method and taking its SAM and family from it. A style-specific difference in time is a method variant. Garment SAM = Σ SAM. Precedence and flow charts come with line engineering. | §2, §3.2 | `ie_base` |
+| 2.2 | **SAM versions** *(rev. 2026-12-26)* | Dated per method. The IE enters a version; a second person approves it, the first load in bulk. Only approved versions count, and they are locked. A credit uses the version in force on the day the work was done, also when it arrives late. An approval re-rates open periods only; no version is dated in a closed period. | §3.3, §3.4, DEC-41, DEC-47 | `ie_base`. **To do (2026-12-26)**: approval, locking, the list of waiting versions |
 | 2.3 | **SAM amendments** *(v1 light)* | Only for a method or specification change, or a proven standard error. Each version records its reason and a note. Formal dispute records come later. | §3.4 | `ie_base` |
 
 ## 3. Costing
@@ -85,7 +87,8 @@
 
 | # | Function | Description | Spec | Built in |
 |---|----------|-------------|------|----------|
-| 4.5 | **Production runs and ramp-up** *(rev. 2026-12-15)* | A run = one style on one line, on the days the work was done. The ramp combines the style's difficulty, the class R1–R3 set by the IE with a default, and the line's familiarity: no ramp within 90 days of the line's last run of the style, otherwise one class lower per earlier run in the last 365 days. No ramp in the first 90 days after the company's IE start date. The IE can override any run. Fixed curves, adjusted by dated versions. The threshold is lowered on ramp days. No familiarity score and no automatic fitting. Plateaus and planning curves come later. | §8, DEC-13, DEC-40, DEC-41 | Runs: `ie_base`; the threshold: `ie_incentive` |
+| 4.5 | **Production runs** *(rev. 2026-12-26)* | A run = one style on one line, on the days the work was done, with the production days of each of its operations. Labelled new, return, repeat or start, for information. Plateaus and planning curves come later. | §8.1, DEC-40, DEC-41 | `ie_base`. **To do (2026-12-26)**: production days per operation; the style's ramp class, its default, the lowering by familiarity and the override are taken out |
+| 4.8 | **Ramps by approval** *(new 2026-12-26)* | A lower threshold for one operation in one run, for its first production days there. Requested by the IE with a curve and a reason, before or early in the run; approved or refused one by one by production planning, who sees the line's history with the style and the operation, earlier decisions, and an estimate of the minutes given away. No ramp by default; none can be requested within 90 days of the line's last run of the style, and one approved earlier gets a warning. | §8.2–8.4, DEC-13 | **To do (2026-12-26)**: requests and approval in `ie_base`, the threshold in `ie_incentive` (the technical design decides) |
 
 ## 5. Shop-floor capture (MES)
 
@@ -107,23 +110,22 @@ Rules in spec §4; the terminal and back office in the MES specification.
 |---|----------|-------------|------|----------|
 | 6.1 | **Time accounting** *(rev.)* | Per worker-day: paid minutes, approved grants by code, net available minutes, bundle minutes, idle minutes. | §5, §7.1 | `ie_time` |
 | 6.2 | **Earned minutes** | Gross = Σ credits × SAM (production and repair). Net = gross − defect deductions. | §2, §6.3 | `ie_base`, `ie_quality` |
-| 6.3 | **Metrics** *(rev.)* | Efficiency, incentive efficiency, overall and line efficiency, off-standard ratio, plus the diagnostics pace, coverage and idle ratio. All are ratios of sums. | §7.3 | `ie_time`; incentive efficiency: `ie_incentive` |
+| 6.3 | **Metrics** *(rev.)* | Efficiency, overall and line efficiency, off-standard ratio, plus the diagnostics pace, coverage and idle ratio. All are ratios of sums. Incentive efficiency (M2) is retired with the leeway. | §7.3 | `ie_time`. **To do (2026-12-26)**: M2 taken out of `ie_incentive` |
 | 6.4 | **Skill: family efficiency and results** *(rev.)* | Family efficiency on the attended clock, with available time shared per worker-day by bundle time, repairs included. Each skill-evaluated family with enough work and credited pieces in the window is *proven* or *below*, as data, with no approval. Not working in a family keeps its result. | §9.2–9.4, DEC-28, DEC-29 | `ie_skill` |
-| 6.5 | **Worker grade** *(rev.)* | The profile's grade, G1–G4, from the number of proven families and how many are Grade A. The approved grade is the IE's decision: an upgrade or downgrade is proposed at every close while the two differ, each rejection gives its reason, and every decision is kept. A grade by hand at any time, with a reason. Inactive after 365 days without credits or a grade by hand: the profile starts again and the grade returns to G1. No grades by hand at the start. Replaces tiers. | §9.5–9.8, DEC-29 | `ie_skill` |
-| 6.6 | **Shadow mode** | Everything is computed and nothing is payable. Calibration data, skill history, projected bonus volume. | §14, DEC-16 | `ie_incentive` |
-| 6.7 | **Parameters** | Every `[P]` configurable and dated, read on the period's first day (pay, skill) or the run's first day (ramp). | §12, DEC-21 | `ie_base` |
+| 6.5 | **Worker grade** *(rev.)* | The profile's grade, G1–G4, from the number of proven families, how many are Grade A, and for G2 at least one of Grade B or A. The approved grade is the IE's decision: an upgrade or downgrade is proposed at every close while the two differ, each rejection gives its reason, and every decision is kept. A grade by hand at any time, with a reason. Inactive after 365 days without credits or a grade by hand: the profile starts again and the grade returns to G1. No grades by hand at the start. Replaces tiers. | §9.5–9.8, DEC-29 | `ie_skill`. **To do (2026-12-26)**: the B or A condition; the family's grade at the close instead of at the worker's last evaluation |
+| 6.7 | **Parameters** *(rev. 2026-12-26)* | Every `[P]` configurable and dated, the grading thresholds included. Read on the period's first day (pay, skill), or on an operation's first day in the run (ramp curves). | §12, DEC-21, DEC-21a | `ie_base`. **To do (2026-12-26)**: the grading thresholds and the new form of the grade rules in; the leeway's, the default class and the mode out |
+| 6.8 | **Control of what drives the bonus** *(new 2026-12-26)* | Parameters changed by a small management group only, locked once in force, changed by versions dated on the first day of a later month, with a history. SAM versions, ramps and grants are requested and approved by different people. | §12.1, DEC-47 | Grants: `ie_time`. **To do (2026-12-26)**: the rest; today any IE manager edits a parameter |
 
 ## 7. Bonus and payroll
 
 | # | Function | Description | Spec | Built in |
 |---|----------|-------------|------|----------|
 | 7.1 | **Individual scheme and scope** | On the worker's own output. In scope = anyone with a credit or deduction in the period. A line share stays a later option. | DEC-01, DEC-14 | `ie_time`, `ie_quality` |
-| 7.2 | **Learner leeway** *(rev.)* | One factor (1.20) on earned minutes in families not yet proven, up to 2,400 minutes per family over the worker's history. | §10.1, DEC-07 | `ie_incentive` |
-| 7.3 | **Threshold and excess** | Threshold = Σ θ_day × NAM, with θ lowered on ramp days. Excess = max(0, IM − threshold) over the month. | §10.2–10.3 | `ie_incentive`: *Monthly Records* |
+| 7.3 | **Threshold and excess** *(rev. 2026-12-26)* | Threshold = Σ θ_day × NAM, with θ lowered only by approved ramps. Excess = max(0, EM_n − threshold) over the month. No allowance for learners. | §10.1–10.3 | `ie_incentive`: *Monthly Records*. **To do (2026-12-26)**: the leeway and incentive minutes taken out |
 | 7.5 | **Defect deduction** | From the credited worker, at the credit's SAM, on the detection date. | §6.3 | `ie_quality` |
 | 7.6 | **Off-standard protection** | Approved grants are excluded from available time. | §5.3 | `ie_time` |
 | 7.7 | **Skill certification for payroll** *(rev.)* | The approved grade per worker per period, with the proven families behind it. Payroll decides any skill pay. | §9, §11.4 | `ie_skill` |
-| 7.8 | **Payroll feed** *(rev.)* | One closed monthly record per worker: time, earned minutes, leeway, threshold, excess, metrics, the approved grade and proven families, mode and payable flag. No money. Payroll pulls closed periods only. | §11.4–11.5, DEC-36 | `ie_incentive` |
+| 7.8 | **Payroll feed** *(rev.)* | One closed monthly record per worker: time, earned minutes, threshold, excess, metrics, the approved grade and proven families. No money. Payroll pulls closed periods only, and decides from which month a bonus is paid. | §11.4–11.5, DEC-36 | `ie_incentive`. **To do (2026-12-26)**: the leeway, the mode and the payable flag taken out |
 
 ## 8. Analytics (v1 reports)
 
@@ -132,13 +134,13 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 8.1 | **Pace against standard** | Pace per operation and family from bundle time, to check SAMs and methods. | §7.3 | `ie_time`: *Pace* |
 | 8.3 | **Lost-time analysis** | Approved grants by code, line and worker. | §5.2, §7.3 | `ie_time`: *Lost Time* |
 | 8.4 | **Quality figures** *(rev.)* | IE: the defect rate per worker and family, shown with skill (8.11); failed repairs by repairer. QC's, in QMS: defects by code, checkpoint, severity and line, DHU and the Pareto in the quality report, with the line the bundles were sewn on; defects by operation, without workers, beside the defect follow-up. No IE line defect rate. | §6.6, DEC-44 | `ie_quality`, `ie_skill`, `qms_quality_report` |
-| 8.6 | **Incentive health** *(v1 light)* | Projected bonus volume, the share of graded workers above threshold, incentive efficiency on ramp days against normal days, for the shadow-mode checks. | §14 | `ie_incentive`: *Incentive Health*, *Ramp Days* |
-| 8.8 | **Changeover report** *(rev.)* | Class mix and overrides per line and month, each run labelled new, return, repeat or start; each finished run's observed efficiency against its curve. | §8.2–8.3 | `ie_base`: *Runs*; `ie_incentive`: *Runs against Curve*, *Ramp Allowance* |
+| 8.6 | **Incentive health** *(v1 light)* | Projected bonus volume, the share of graded workers above threshold, efficiency against the threshold on ramp days and on normal days, for the checks before a bonus is paid. | §14.3 | `ie_incentive`: *Incentive Health*, *Ramp Days* |
+| 8.8 | **Run and ramp report** *(rev. 2026-12-26)* | Each run labelled new, return, repeat or start; its observed efficiency by day beside the curves of its ramps, with the later days as the line's normal level; ramps requested, approved and refused, with reasons; what each ramp gave away, by operation, run, line and style, against its estimate. | §8.1–8.4 | `ie_base`: *Runs*; `ie_incentive`: *Runs against Curve*, *Ramp Allowance*. **To do (2026-12-26)**: per operation, the requests, the estimate |
 | 8.9 | **Grant audit** *(rev.)* | Approved grants by code, requester, approver and line, as a share of paid time; refused requests by requester; days whose approved grants exceed paid minutes. | §5.2 | `ie_time`: *Grant Audit*; the share of paid time is M5 on *Worker-Days* |
 | 8.10 | **Idle-time analysis** *(rev.; was a later addition)* | Idle minutes per worker, line and day: paid − granted − bundle time. The evidence for grants and line balancing. | §7.3, DEC-37 | `ie_time`: *Idle Time* |
 | 8.11 | **Skill review** *(rev.)* | Grade proposals for the IE to approve or reject, with the family figures behind them (efficiency, defect rate, volume); the history of proposals and decisions with their reasons; inactive workers; the skill matrix of family results. | §9.4–9.7 | `ie_skill`: *Grade Review*, *Skill Matrix*, *Evaluations*, *Grade Decisions* |
 | 8.13 | **Line and style efficiency** *(new)* | Efficiency by line, product type, style and month over all production, runs past their ramp included. Product type shows how a line does on a kind of garment before it takes a new style of that kind (Peter, 2026-12-23). The observed half of 8.2, without plans. | §7.3 | `ie_incentive`: *Line and Style Efficiency* |
-| 8.14 | **Worker's monthly sheet** *(new)* | One printed page per worker and month: paid time, grants, output, deductions, leeway, threshold and excess, so that a worker can check how the figure was reached. | §11.4 | `ie_incentive`: *Worker's Monthly Sheet* |
+| 8.14 | **Worker's monthly sheet** *(new)* | One printed page per worker and month: paid time, grants, output, deductions, threshold with any ramps, and excess, so that a worker can check how the figure was reached. | §11.4 | `ie_incentive`: *Worker's Monthly Sheet*. **To do (2026-12-26)**: the leeway and the trial notice taken out |
 
 ## 9. Real-time monitoring
 
@@ -148,9 +150,9 @@ Rules in spec §4; the terminal and back office in the MES specification.
 
 | # | Function | Description | Spec | Built in |
 |---|----------|-------------|------|----------|
-| 10.1 | **Periods** | Calendar months from the company's IE start date, without gaps; open or closed, shadow or live by a dated parameter. Credits dated before the start are outside IE. | §11.1, DEC-40 | `ie_base` |
-| 10.2 | **Close** | When the month has ended, earlier months are closed, attendance is complete and no grant request for the month is waiting. Makes figures final, evaluates the families, proposes grade changes, applies inactivity, locks. Never blocked by review items. | §11.2, DEC-31, DEC-33, DEC-36 | `ie_base`, `ie_time`, `ie_skill` |
-| 10.3 | **Late items** | Scans, defects and repairs dated in a closed month are booked in the open month. A late credit keeps the SAM and ramp of the day the work was done. Credits booked in a closed month cannot be moved or removed. No reopening. | §4.3, §4.5, §11.3, DEC-41 | `ie_base` |
+| 10.1 | **Periods** | Calendar months from the company's IE start date, without gaps; open or closed, all computed the same way. Credits dated before the start are outside IE. | §11.1, DEC-40 | `ie_base`. **To do (2026-12-26)**: the shadow or live mode taken out |
+| 10.2 | **Close** | When the month has ended, earlier months are closed, attendance is complete and no request that touches the month (grants, ramps, SAM versions) is waiting. Makes figures final, evaluates the families, proposes grade changes, applies inactivity, locks. Never blocked by review items. | §11.2, DEC-31, DEC-33, DEC-36, DEC-47 | `ie_base`, `ie_time`, `ie_skill`. **To do (2026-12-26)**: waiting ramps and SAM versions |
+| 10.3 | **Late items** | Scans, defects and repairs dated in a closed month are booked in the open month. A late credit keeps the SAM and its operation's ramp of the day the work was done. Credits booked in a closed month cannot be moved or removed. No reopening. | §4.3, §4.5, §11.3, DEC-41 | `ie_base` |
 
 ---
 
@@ -177,12 +179,13 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 2.4 | Alternative machine options | No v1 logic depends on it |
 | 3.x | Costing stream: CPM, CM cost, E_plan, order load, machine requisition, actual labour cost | Serves quotation, not execution or pay; conversion cost covers valuation |
 | 3.x | Valuation from IE's SAM | `mrp_bom_conversion_cost` values MOs meanwhile |
-| 4.1–4.4, 4.6 | Line engineering: layouts, takt and pitch, balance metrics, skill-aware allocation, daily targets and headcount, plateaus, section stages and default precedence (FG-20) | Planning, not pay; comes after shadow mode. Product types and sections exist from v1 (DEC-38) |
+| 4.1–4.4, 4.6 | Line engineering: layouts, takt and pitch, balance metrics, skill-aware allocation, daily targets and headcount, plateaus, section stages and default precedence (FG-20) | Planning, not pay; comes after the first months. Product types and sections exist from v1 (DEC-38) |
 | 4.7 | Changeover checklist | Process tool; setup time is granted under OS-09 |
 | 5.x | Off-standard entry, defect entry or worker figures at terminals | v1 keeps terminals to scanning; figures need privacy rules |
 | 7.9 | Self-funding check | Needs payroll's labour cost per period, which payroll plans to provide. Before the simulation (Peter, 2026-12-23): management needs it to approve the scheme. Peter will propose the check or an alternative (spec OPEN-19) |
 | 8.2 | Line efficiency progression against planning curves | Needs plateaus (line engineering). The observed efficiency is in v1 (8.13) |
 | 8.5 | Skill coverage report per line | Easy once skill data runs |
+| — | Checks of family grades and ramps against data: learning time to be proven, reach, spread between workers (proposal CP-07) | Too elaborate for now (Peter, 2026-12-26). Values are reviewed by hand from the existing reports |
 | 8.12 | Capture monitoring: review list volume and age, coverage and finish-scan share by line, terminals not synced | Low priority (Peter, 2026-12-23). The review list, the terminals' list and coverage on worker-days exist meanwhile |
 | 9.x | Real-time: hourly board, alerts, running-long list, operator figures feed, WIP flags, live bottleneck, station pace | Needs line engineering's layouts and settled data |
 | — | Re-balancing suggestions | Needs optimisation and mature skill data |
@@ -203,7 +206,11 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | Repairs recorded on a form | v1.1, 2026-12-22 | Repairs scanned and timed like production (DEC-45) |
 | Eligibility flag (minimum attendance) | v1.0 | Payroll reads attendance itself (DEC-39, recorded 2026-12-12) |
 | 9.3 Breakdown call to maintenance | TD v0.3 | No maintenance link (DEC-35) |
-| Familiarity score, automatic ramp-profile fitting | v1.0 | Difficulty on the style and familiarity bands from the line's runs (DEC-13, 2026-12-15); curves adjusted by the IE. A construction score may later be reported beside the IE's class, never deciding it |
+| Familiarity score, automatic ramp-profile fitting | v1.0 | Ramps are decided one by one (4.8); the approver sees when the line last made the style and did the operation |
+| The ramp class on the style with its default R1, the lowering by the line's earlier runs, the 90-day start rule, the override of a run | v1.1, 2026-12-26 | A ramp is an approved exception per operation and run (DEC-13 revised). A style ramp paid every operation and line alike |
+| 7.2 Learner leeway, with incentive minutes and M2 | v1.1, 2026-12-26 | Automatic and approved by nobody; the bonus pays output, the grade pays skill (DEC-07 removed) |
+| 6.6 Shadow mode as a setting, with the payable flag | v1.1, 2026-12-26 | It changed no figure; whether to pay is payroll's decision (DEC-16 removed) |
+| Family grades by four questions, and a grade on automatic families | v1.1, 2026-12-26 | Scores with dated thresholds; automatic families have no grade (DEC-11 revised) |
 | Skill from pace | v1.1 | Pace can be gamed by scan timing; it stays a diagnostic |
 | Blocking data-quality exceptions | v1.0 | Review list that never blocks (DEC-33) |
 | Grants approved by entry, line leaders' 60-minute limit, managers unlimited | v1.1, 2026-12-18 | Request and approval by production management, with the paid-minutes check and caps per code (DEC-31 revised) |
@@ -214,8 +221,8 @@ Rules in spec §4; the terminal and back office in the MES specification.
 ## Decisions and open items
 
 - **Decisions:** spec §0 (DEC-xx) and MES specification §0 (MES-xx).
-- **Open items:** spec §16.1 (OPEN-01, 07, 10, 12, 16) and MES specification §11.1 (OPEN-M2 to M5).
-- **Technical flags:** spec §16.2 (FLAG-TECH-15 to 23) and MES specification §11.2 (FLAG-TECH-M1 to M7).
+- **Open items:** spec §16.1 (OPEN-01, 07, 10, 12, 16, 17, 19, 20) and MES specification §11.1 (OPEN-M2 to M5).
+- **Technical flags:** spec §16.2 (FLAG-TECH-15 to 26) and MES specification §11.2 (FLAG-TECH-M1 to M7).
 
 ---
 
@@ -237,3 +244,5 @@ Rules in spec §4; the terminal and back office in the MES specification.
 | 1.1 | 2026-12-23 | Spec §9.7 (Peter): 6.5, inactivity after 365 days; a grade by hand counts as activity. |
 | 1.1 | 2026-12-23 (before the bonus) | Spec DEC-46 (Peter). A **Built in** column with the state of every function. New 8.13 (line and style efficiency) and 8.14 (the worker's monthly sheet); 8.12 (capture monitoring) deferred; 7.9 (self-funding) next after the v1 modules. |
 | 1.1 | 2026-12-26 | Every v1 module built; the *Built in* column current. 7.9 waits for Peter's proposal (spec OPEN-19). The handoff note joins the document set. |
+| 1.1 | 2026-12-26 (difficulty, ramps and control) | Spec DEC-11, DEC-13 and DEC-29 revised, DEC-07 and DEC-16 removed, DEC-47 (Peter).<br>• **Revised:** 1.4, 1.6, 1.8, 2.1, 2.2, 4.5, 6.3, 6.5, 6.7, 7.3, 7.8, 8.6, 8.8, 8.14, 10.1–10.3, principles 3 and 8.<br>• **New:** 4.8 (ramps by approval), 6.8 (control), principle 9.<br>• **Removed:** 6.6 (shadow mode), 7.2 (learner leeway), the ramp class on the style; the validation reports recorded as not in v1.<br>• The *Built in* column marks what the modules still have to change. The difficulty documents join the document set. |
+| 1.1 | 2026-12-26 (90-day warning) | 4.8 (Peter): an approved ramp gets a warning under the 90-day rule, not a refusal. |

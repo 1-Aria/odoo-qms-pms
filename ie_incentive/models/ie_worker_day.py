@@ -42,8 +42,8 @@ class IeWorkerDay(models.Model):
         compute="_compute_on_threshold",
         store=True,
         aggregator="avg",
-        help="Net earned minutes ÷ threshold minutes, without the leeway, which is monthly. It compares "
-        "ramp days with normal days: over 100% is above the bar on both. Grouped: a ratio of sums.",
+        help="Net earned minutes ÷ threshold minutes. It compares ramp days with normal days: over 100% "
+        "is above the bar on both. Grouped: a ratio of sums.",
     )
 
     @api.depends("em_net", "tm")

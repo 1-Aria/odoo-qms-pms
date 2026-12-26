@@ -13,7 +13,6 @@
                 <field name="excess" type="measure"/>
                 <field name="above_threshold" type="measure"/>
                 <field name="m1" type="measure"/>
-                <field name="m2" type="measure"/>
             </pivot>
         </field>
     </record>

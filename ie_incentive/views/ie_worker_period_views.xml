@@ -24,18 +24,13 @@
                             <field name="em_gross"/>
                             <field name="dd"/>
                             <field name="em_net"/>
-                            <field name="leeway"/>
                         </group>
                         <group string="Excess">
-                            <field name="im"/>
                             <field name="tm"/>
                             <field name="excess"/>
-                            <field name="mode"/>
-                            <field name="payable"/>
                         </group>
                         <group string="Ratios">
                             <field name="m1"/>
-                            <field name="m2"/>
                             <field name="m3"/>
                         </group>
                     </group>
@@ -46,9 +41,7 @@
                             <field name="family_id"/>
                             <field name="skill_evaluated"/>
                             <field name="proven"/>
-                            <field name="em_before"/>
                             <field name="em_period" sum="Total"/>
-                            <field name="leeway" sum="Total"/>
                         </list>
                     </field>
                 </page>
@@ -64,7 +57,6 @@
             <xpath expr="//filter[@name='inactive_workers']" position="after">
                 <separator/>
                 <filter name="above_threshold" string="Above Threshold" domain="[('excess', '>', 0)]"/>
-                <filter name="payable" string="Payable" domain="[('payable', '=', True)]"/>
                 <filter name="graded" string="Graded" domain="[('grade', '!=', 'G1')]"/>
                 <filter name="with_time" string="With Available Time" domain="[('nam', '>', 0)]"/>
                 <filter name="unpaid" string="Earned above Paid Time" domain="[('em_unpaid', '>', 0)]"/>
@@ -86,16 +78,12 @@
                 <field name="em_gross" sum="Total"/>
                 <field name="dd" sum="Total" optional="show"/>
                 <field name="em_net" sum="Total"/>
-                <field name="leeway" sum="Total"/>
-                <field name="im" sum="Total" optional="hide"/>
                 <field name="tm" sum="Total"/>
                 <field name="excess" sum="Total"/>
                 <field name="m1"/>
-                <field name="m2"/>
                 <field name="m3" optional="hide"/>
                 <field name="em_unpaid" sum="Total" optional="hide"/>
                 <field name="grade"/>
-                <field name="payable"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
             </list>
         </field>

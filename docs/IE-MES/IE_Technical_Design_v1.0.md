@@ -30,21 +30,21 @@
 | TD-58 | **MES knows nothing of IE.** Rules about IE periods (booking dates, refusing changes in closed periods) are added by `ie_base` through a hook on `mes.credit`. | Agreed 2026-12-14 |
 | TD-59 | **Bundle minutes are derived by IE,** not stored by capture. Capture keeps start and finish times; `ie_time` computes each credit's bundle minutes from the worker's scans (§6.3).<br>• **Agreed 2026-12-17,** with two precisions from `ie_time`'s module doc: a group ends at the **first** of a member's finish and the next group's start (spec §9.2); credits set by hand and late credits get no bundle minutes.<br>• **Added 2026-12-18 (Peter): credits moved to another worker** get no bundle minutes either. A move keeps the credit's start and finish times, which are the first scanner's (`addons/mes_capture/wizards/mes_credit_change.py`, judging leaves a fixed credit's times, `addons/mes_capture/models/mes_scan.py`, `_mes_judge`); in the new worker's sequence they would cut real bundles short. Only credits whose start scan is the worker's own count (spec §9.2). | Agreed 2026-12-17; moved credits 2026-12-18 |
 | TD-60 | **Paid minutes come from `hr.employee._attendance_days()`** (`addons/hr_attendance_day/models/hr_employee.py:43`): (normal + overtime hours) × 60 on days up to the period's completeness date, expected hours × 60 after it. IE reads no attendance intervals. Calendar breaks for bundle minutes come from the contract-aware `_employee_attendance_intervals(…, lunch=True)` (`odoo/addons/hr_contract/models/hr_employee.py:225-232`).<br>• **Agreed 2026-12-17,** checked against the code: `overtime_hours` is approved overtime only (`addons/hr_attendance_day/models/hr_employee.py:205-207`); a day of leave reads 0 expected hours; the lunch intervals fall back to the employee's calendar without a contract (`odoo/addons/hr/models/hr_employee.py:644-650`). | Agreed 2026-12-17 (spec DEC-32 Agreed) |
-| TD-61 | **Parameters through `base_time_parameter_strict`** (`_strict_get(code, date, company)`, `addons/base_time_parameter_strict/models/base_time_parameter.py:14`), created per company by a Settings action that never overwrites. IE managers edit only parameters whose code starts with `ie.`, through a record rule.<br>• **Added 2026-12-15:** a second group rule, `[(1, '=', 1)]` for `base_time_parameter.group_time_parameter`. Group rules are OR-ed over the user's groups that have one, and a group without a rule widens nothing (`odoo/odoo/addons/base/models/ir_rule.py:142-161`). Without it, a payroll manager (who holds `group_time_parameter`, `addons/l10n_vn_payroll/security/l10n_vn_payroll_security.xml:20-24`) who is also an IE manager would see only `ie.%` parameters.<br>• **Added 2026-12-15:** the action also sets the company's IE start date (TD-72), and the parameters' first versions are dated on it.<br>• **Read dates follow spec §12:** the bundle-time cap and combined-scan gap on the period's first day; the run break on the first day of the run a day would continue. Callers cache values per job run, since each read is a search. | Agreed 2026-12-15; closes v0.4 TD-OPEN-02 and payroll PTD-OPEN-01 |
+| TD-61 | **Parameters through `base_time_parameter_strict`** (`_strict_get(code, date, company)`, `addons/base_time_parameter_strict/models/base_time_parameter.py:14`), created per company by a Settings action that never overwrites. IE managers edit only parameters whose code starts with `ie.`, through a record rule.<br>• **Added 2026-12-15:** a second group rule, `[(1, '=', 1)]` for `base_time_parameter.group_time_parameter`. Group rules are OR-ed over the user's groups that have one, and a group without a rule widens nothing (`odoo/odoo/addons/base/models/ir_rule.py:142-161`). Without it, a payroll manager (who holds `group_time_parameter`, `addons/l10n_vn_payroll/security/l10n_vn_payroll_security.xml:20-24`) who is also an IE manager would see only `ie.%` parameters.<br>• **Added 2026-12-15:** the action also sets the company's IE start date (TD-72), and the parameters' first versions are dated on it.<br>• **Read dates follow spec §12:** the bundle-time cap and combined-scan gap on the period's first day; the run break on the first day of the run a day would continue. Callers cache values per job run, since each read is a search. | Agreed 2026-12-15; closes v0.4 TD-OPEN-02 and payroll PTD-OPEN-01; **editing revised by TD-88** (2026-12-26) |
 | TD-62 | **MES settings are company settings,** not dated parameters: the repeat and undo windows, the identity timeout, refresh and alert intervals. They govern capture, not pay figures (convention of v0.4 §2). The network allow-list is not one of them: it is server-wide (TD-66, 2026-12-12). | Agreed 2026-12-12 |
 | TD-63 | **Bundles of an MO marked done with a backorder** that have no credit on their last operation move to the backorder MO. | Agreed 2026-12-12 |
 | TD-64 | **Odoo work orders are left alone.** Capture never calls `button_start` or `button_finish`. The MO's close finishes them with expected durations (`odoo/addons/mrp/models/mrp_production.py:2129`); IE never reads them. Lines keep `costs_hour = 0`. | Agreed 2026-12-12 (follows TD-28) |
-| TD-65 | **Ramp classes on the product template** (`ie_ramp_class`), since a style is the product template and runs are per style (spec §8.1).<br>• **Confirmed 2026-12-15:** on this instance a template may name several style numbers (*Quần Tây 026, 066, 043*); they are one style and share its BoM (Peter).<br>• **The selection is R1–R3** (spec DEC-13 amended 2026-12-15); R0 is never set on a style. | Agreed 2026-12-15 |
+| TD-65 | **Ramp classes on the product template** (`ie_ramp_class`), since a style is the product template and runs are per style (spec §8.1).<br>• **Confirmed 2026-12-15:** on this instance a template may name several style numbers (*Quần Tây 026, 066, 043*); they are one style and share its BoM (Peter).<br>• **The selection is R1–R3** (spec DEC-13 amended 2026-12-15); R0 is never set on a style. | Agreed 2026-12-15; **superseded by TD-86** (spec DEC-13 revised 2026-12-26): a style carries no class |
 | TD-66 | **Network allow-list in the module** (MES-16).<br>• **The setting:** one server-wide setting (`ir.config_parameter`, shown in Settings) lists the allowed networks (IP addresses or CIDR ranges). It is not per company: the address is checked before the token, so no company is known yet.<br>• **Where it applies:** the sync endpoint only. The app's page and service worker hold no data and are not restricted, which also keeps them out of nginx's cached static-file rule (`location ~* \.(…\|js\|…)$` in `images/odoo/nginx.conf`, which sends no `X-Forwarded-Host`).<br>• **The client address:** read through the reverse proxy.<br>&nbsp;&nbsp;– Cloudflare sits in front for part of the traffic (about 45% of client addresses on test, 2026-12-12). nginx restores the client address from `CF-Connecting-IP` for requests from Cloudflare's ranges (`real_ip_header`, `set_real_ip_from`). Peter applied this on test and production on 2026-12-12.<br>&nbsp;&nbsp;– nginx then sends `X-Forwarded-Host` and `X-Forwarded-For`. With `proxy_mode` on, Odoo applies werkzeug's ProxyFix with `x_for=1` (`odoo/odoo/http.py:184-185, 2555`). It reads only the last `X-Forwarded-For` entry, the one nginx appended, so a forged header is ignored.<br>• **Hosting:** the same setting serves online and on-site hosting. | Agreed 2026-12-11 (MES-16); revised 2026-12-12 (sync endpoint only, server-wide, Cloudflare) |
 | TD-67 | **Limits and refusal logging** (MES-17, MES-19).<br>• At most `[P 500]` events per sync.<br>• Every refusal is written to the server log with address and reason: outside the allow-list, unknown or revoked token, inactive terminal, oversized batch.<br>• When the terminal is known, the refusal is also counted on its register entry. | Agreed 2026-12-11 |
 | TD-68 | **The MES supervisor group** (MES-21).<br>• **Group and category:** `mes_capture.group_mes_supervisor`, *Supervisor*, in its own category *Shop Floor*, whose parent is `base.module_category_manufacturing`. The user form shows it under Manufacturing as its own selection, and MRP's User/Administrator selection stays intact. A group added to MRP's own category outside its implication chain would turn that category into checkboxes (`odoo/odoo/addons/base/models/res_users.py:1843-1858`).<br>• **Implications:** it implies `base.group_user` only. `mrp.group_mrp_manager` implies it.<br>• **Access:** the module grants it read access to `mrp.production`, `mrp.bom`, `mrp.routing.workcenter` and `mrp.workcenter`. MES has its own menu.<br>• **The MO on screen:** the bundle form shows the MO's product, quantity and state, and does not open the MO form, which reads stock moves (`stock.move` is readable only by Inventory users).<br>• **Why not MRP User:** `mrp.group_mrp_user` implies `stock.group_stock_user` (`odoo/addons/mrp/security/mrp_security.xml:12`), and all 10 internal users hold it (2026-12-12). | Agreed 2026-12-12 (MES-21) |
 | TD-69 | **IE master data in timeSSD's structure** (spec DEC-38, restoring fit-gap FG-16 to FG-19).<br>• **`ie.machine.type`:** code, name, purpose, complexity, `skill_evaluated` (stored compute from complexity, editable).<br>• **`ie.family.machine_type_id`:** required. The family's `skill_evaluated` follows its machine type. A method's machine type is its family's (related).<br>• **`ie.product.type`:** code, name. `product.template.ie_product_type_id` names the style's product type, as `ie_ramp_class` sits on the template (TD-65).<br>• **Sections:** `mes.section`, owned by `mes_capture`, named on BoM operations (MES-22). IE reads them for reports and may extend the model when line engineering returns.<br>• **No machine principles** (TD-38 stays superseded) and **no precedence builder** (FG-20, deferred). | Agreed 2026-12-12 (DEC-38) |
 | TD-70 | **Booking at creation** (spec DEC-41).<br>• **When:** `ie_base` extends `mes.credit` `create` and `write`. It sets `ie_date` and `ie_period_id` when a credit is created, and again when `credit_date` changes while the booking period is open.<br>• **The booking:** the period of `credit_date`; when that is `closing` or `closed`, the first day of the first open period. Credits dated before the company's IE start date, or of a company without one, get no booking and stay outside IE.<br>• **Locks:** booking reads the period row `FOR SHARE`; the close button sets `closing` under `FOR UPDATE`. A sync that started before the close therefore commits before the period turns `closing`. One that reaches the lock after it waits, fails on the concurrent update and is retried by Odoo (`odoo/odoo/http.py:2167`, `service_model.retrying`), then books into the next period. The module doc checks this path.<br>• **Periods are never created by booking.** Two syncs creating the same month would hit its unique constraint and store their events as `error`. Periods are created ahead (TD-72).<br>• **The refusal hook:** `_mes_change_refusal()` (not `_mes_can_change()`, which only negates it) refuses a credit whose `ie_period_id` is `closing` or `closed`. A late credit is booked in the open period, so it can be moved or removed.<br>• **Not refused:** judging writes a late finish onto a credit booked in a closed period without asking the hook (`addons/mes_capture/models/mes_scan.py`, `_mes_judge`). Harmless: IE never recomputes a closed period.<br>• SAM, family and run stay with the enrichment job (TD-71). <br>• **Added 2026-12-16 (review):** a credit dated after today (the company's local date) stays unbooked, since only a wrong clock gives one; this replaces the earlier "month without a period" condition. The daily job books unbooked credits once their date has come, and those dated on or after a start date set later than they were made. An unbooked credit is rebooked when its `credit_date` changes, as one booked in an open period is.<br>• **Added 2026-12-16 (review): the retry needs `mes_capture` step 2.1.** `_mes_receive` catches every exception per event in a savepoint (`addons/mes_capture/models/mes_scan.py:122-125`), so a serialization failure from a lost lock race (a sync during a close, a finish written while the enrichment job writes the same credit) would be stored as an `error` event, never retried. Step 2.1 re-raises `PG_CONCURRENCY_EXCEPTIONS_TO_RETRY` (`odoo/odoo/service/model.py:25`) so Odoo retries the whole sync; it lands before `ie_base` step 2.| Agreed 2026-12-15 |
 | TD-71 | **Enrichment by a flag, not a watermark.**<br>• **Why:** `write_date` is the time the writing transaction started. A sync that starts before the job and commits after it carries an older `write_date` than the new watermark, so a watermark misses it.<br>• **The flag:** `mes.credit.ie_to_enrich`, Boolean, with a partial index where true. It is set at booking (TD-70), on changes to a credit's worker, operation, dates or `active`, and on the credits of open periods when a SAM version or a method's family changes, or an operation's method changes (a style's ramp class change no longer flags, TD-75 amended 2026-12-17; body corrected 2026-12-15: credits carry no family grade or skill flag, TD-73, so changes to those flag nothing). The job reads flagged credits, archived ones included (an undo must rebuild runs), and clears the flag.<br>• **The close:** the job skips a company while one of its periods is `closing`, so the two never write the same credits at once (`workers = 2` runs crons in parallel).<br>• **`mes_capture` follow-up:** its unscanned-operations job has the same watermark race. A look-back (re-reading a few minutes before the watermark) fixes it there, since that job may safely run twice over a credit. A later small step of `mes_capture`. | Agreed 2026-12-15 |
-| TD-72 | **The IE start date and periods** (spec DEC-40).<br>• **Where:** `res.company.ie_start_date`, the first day of a month, set by the *Create missing parameters* action (TD-61). Without it a company is outside IE: no booking, no enrichment, no jobs.<br>• **Periods:** the action creates periods from the start date to the current month; a daily job creates the next month ahead. Periods have no gaps.<br>• **Closed dates:** a date up to the last closed period's `date_to` counts as closed, whether or not its month has a period.<br>• **Mode:** `ie.period.mode` is read-only, refreshed from `ie.mode` on `date_from` while the period is open (§9.5); not editable by hand. <br>• **Added 2026-12-16 (review): SAM versions** are shared master data, so a version is frozen when its `date_from` is a closed date for any company with a start date. A change checks both the old and the new `date_from`, so a version can be moved neither out of nor into a closed period. Only the garment company uses IE; revisit if a second company starts IE.<br>• **As built in `ie_base` (2026-12-16/17):** the start action is *Industrial Engineering → Configuration → Start IE*, not a Settings button (Settings needs Administration rights); the start date is **set once**, not changeable until a period closes, since a change would delete or create periods and rebook credits.| Agreed 2026-12-15 |
+| TD-72 | **The IE start date and periods** (spec DEC-40).<br>• **Where:** `res.company.ie_start_date`, the first day of a month, set by the *Create missing parameters* action (TD-61). Without it a company is outside IE: no booking, no enrichment, no jobs.<br>• **Periods:** the action creates periods from the start date to the current month; a daily job creates the next month ahead. Periods have no gaps.<br>• **Closed dates:** a date up to the last closed period's `date_to` counts as closed, whether or not its month has a period.<br>• **Mode:** `ie.period.mode` is read-only, refreshed from `ie.mode` on `date_from` while the period is open (§9.5); not editable by hand. <br>• **Added 2026-12-16 (review): SAM versions** are shared master data, so a version is frozen when its `date_from` is a closed date for any company with a start date. A change checks both the old and the new `date_from`, so a version can be moved neither out of nor into a closed period. Only the garment company uses IE; revisit if a second company starts IE.<br>• **As built in `ie_base` (2026-12-16/17):** the start action is *Industrial Engineering → Configuration → Start IE*, not a Settings button (Settings needs Administration rights); the start date is **set once**, not changeable until a period closes, since a change would delete or create periods and rebook credits.<br>• **Mode dropped 2026-12-26** (TD-89).| Agreed 2026-12-15 |
 | TD-73 | **`ie_base` fields and access, corrected against the code** (2026-12-15).<br>• **No `ie_product_tmpl_id`** on credits: `mes.credit.product_tmpl_id` (stored related, *Style*) already exists in `mes_capture`.<br>• **No `ie_grade` or `ie_skill_evaluated`** copied onto credits: nothing reads them there, and they would go stale when a family is regraded. Skill and grade read the family.<br>• **`ie.family.code`:** a code like the other master data (§2), so imports have a key.<br>• **Garment SAM** per variant, from the operations that apply to it (`_skip_operation_line`), not Σ over all of the BoM's operations (the module doc settles where it shows).<br>• **Access:** IE engineers are MRP administrators (Peter, 2026-12-15), so `ie_base` adds no write access on BoMs, operations, work centres, product templates or sections. IE users get read access to `mes.credit`, `mes.bundle`, `mrp.routing.workcenter` and `mrp.workcenter`. | Agreed 2026-12-15 |
 | TD-74 | **The archive's OB items, decided by name** (2026-12-15).<br>• **Kept (v0.4 TD-12):** BoM operation times follow the current SAM. When an operation gets a method, or its method's current SAM changes, `time_cycle_manual` becomes the current SAM and `time_mode` manual. Work orders finish with expected durations (TD-64), so these stay meaningful.<br>• **Kept (fit-gap R1, R2):** the line's warning banner shows `costs_hour ≠ 0` and a capacity other than 1.<br>• **Not built (fit-gap R3):** "no *Plan* on bundle MOs" stays a usage rule.<br>• **Dropped (fit-gap FG-16's table):** the timeSSD workflow code on the BoM (`ie_workflow_code`); it can be added if the IE asks for it. | Agreed 2026-12-15 |
-| TD-75 | **Runs: difficulty and familiarity** (spec DEC-13 amended, DEC-41; amends TD-44's note).<br>• **Days:** runs are built on `credit_date`, from active production credits with a method. A late credit (booked in a later period than its credit date) never adds a production day: it takes its line and style's run on its credit date when that day is a run day, else no run (r = 1).<br>• **Class:** the style's `ie_ramp_class` (else `ie.default_class`), lowered by familiarity: none when the line's last production day of the style is within `ie.repeat_days`; else lowered by one per earlier run of the style on the line whose last production day is within `ie.return_days` (new parameter, 365, read on the run's first day); none when the run starts within `ie.repeat_days` of the IE start date.<br>• **Fields on the run:** `class_source` (`style`, `default`, `override`); `familiarity` (`new`, `return`, `repeat`, `start`); `earlier_runs` (the count). The applied `ramp_class` may be R0. The `ie.ramp_curves` parameter keeps its R0 entry for overrides. <br>• **Added 2026-12-16 (review):** runs are rebuilt per line, for all its styles, from the earliest changed `credit_date`, since a run break counts the line's production days of any style: a credit of another style can end a run.<br>• **Amended 2026-12-17 (Peter): the style class is fixed on the run** when the run is created, like its curve. A change to a style's ramp class reaches only runs that start afterwards; a running run changes only through the override, with its reason and log. A style's ramp class change no longer flags its credits. The style's *Ramp Class* and *Product Type* are tracked in its chatter.<br>• **As built in `ie_base` (2026-12-17):** the builder treats only `closed` periods as frozen, so the close builds its own `closing` period; a line is rebuilt from the earliest of a credit's date and the start of the run it was linked to; runs starting on or after the rebuild date are set aside, without their days and invisible to the walk, until reused; a run spanning the rebuild date is reset to its earlier days.| Agreed 2026-12-15 |
+| TD-75 | **Runs: difficulty and familiarity** (spec DEC-13 amended, DEC-41; amends TD-44's note).<br>• **Days:** runs are built on `credit_date`, from active production credits with a method. A late credit (booked in a later period than its credit date) never adds a production day: it takes its line and style's run on its credit date when that day is a run day, else no run (r = 1).<br>• **Class:** the style's `ie_ramp_class` (else `ie.default_class`), lowered by familiarity: none when the line's last production day of the style is within `ie.repeat_days`; else lowered by one per earlier run of the style on the line whose last production day is within `ie.return_days` (new parameter, 365, read on the run's first day); none when the run starts within `ie.repeat_days` of the IE start date.<br>• **Fields on the run:** `class_source` (`style`, `default`, `override`); `familiarity` (`new`, `return`, `repeat`, `start`); `earlier_runs` (the count). The applied `ramp_class` may be R0. The `ie.ramp_curves` parameter keeps its R0 entry for overrides. <br>• **Added 2026-12-16 (review):** runs are rebuilt per line, for all its styles, from the earliest changed `credit_date`, since a run break counts the line's production days of any style: a credit of another style can end a run.<br>• **Amended 2026-12-17 (Peter): the style class is fixed on the run** when the run is created, like its curve. A change to a style's ramp class reaches only runs that start afterwards; a running run changes only through the override, with its reason and log. A style's ramp class change no longer flags its credits. The style's *Ramp Class* and *Product Type* are tracked in its chatter.<br>• **As built in `ie_base` (2026-12-17):** the builder treats only `closed` periods as frozen, so the close builds its own `closing` period; a line is rebuilt from the earliest of a credit's date and the start of the run it was linked to; runs starting on or after the rebuild date are set aside, without their days and invisible to the walk, until reused; a run spanning the rebuild date is reset to its earlier days.<br>• **Revised 2026-12-26 (TD-86):** runs, production days, late credits, rebuilds and labels stay. The class, its default, the lowering by earlier runs, the curve, r and the override are removed.| Agreed 2026-12-15; revised 2026-12-26 |
 | TD-76 | **Bundle minutes and worker-days are rebuilt for every open period on a timer** (`ie_time`), not from `write_date` watermarks or a queue of changes.<br>• **Why:** a watermark misses a source that commits after a run with an older `write_date`, and a deleted attendance leaves none. A queue needs hooks on every source (credits, grants, attendance, the completeness date) and misses any dependency outside them: a credit on D+1 changes D's bundle minutes; leaves, holidays and calendars change paid minutes. A full rebuild needs no hooks and corrects itself on every run.<br>• **How:** a scheduled job rebuilds all open periods, writing only what changed; nightly to start, hourly once the simulation (§14.3) shows it is quick enough. A change of the completeness date, *Recompute Period* and the close trigger it at once; the close rebuilds its own period.<br>• **The cost:** figures up to one run old, which monthly figures and next-day grants do not need to beat.<br>• Enrichment and runs keep their flags (TD-71, TD-75).<br>• **Added 2026-12-18 (Peter): worker-days stop at yesterday** (company-local). Today's day would read the calendar's full expected minutes, all idle, until the next run.<br>• **Added 2026-12-18 (Peter): one worker at a time.** The rebuild writes bundle minutes onto credits that syncs (late finishes) and the enrichment job also write, so one transaction for everything would lose the whole run to a single conflict. Each worker is rebuilt in its own savepoint; a failure rolls back that worker only, is logged, and the next run redoes it. Called by the scheduled job, the rebuild commits after each worker and reports progress through `ir.cron._notify_progress` (`odoo/odoo/addons/base/models/ir_cron.py:734`); the framework itself commits only between calls of a job (`:390-445`). Tests and the close never commit: the close keeps its single savepoint, all or nothing, and isolates no worker: a worker who fails during the close raises, so the close rolls back and the period returns to open with the message (a reviewer's point, adopted 2026-12-18), since a closed period has no next run. | Agreed 2026-12-17; yesterday and one worker at a time 2026-12-18 |
 | TD-77 | **Grants by request and approval** (spec DEC-31 revised 2026-12-18), replacing limits by role.<br>• **States:** `requested`, `approved`, `refused` on `ie.offstandard`, with who decided and when, and a refusal reason. Only approved grants count; approved and refused grants are locked; an approver can send one back while its period is open.<br>• **The approver** is a group of its own, `ie_time.group_ie_grant_approver`, implying the line leader. Not `mrp.group_mrp_manager`, which IE engineers hold (TD-73), and not implied by the IE manager: approval is production management's decision.<br>• **Checks at approval:** the day's approved grants within the worker's paid minutes (final up to the completeness date, else the calendar's expected minutes, TD-60), and within the code's cap per worker-day (`ie.offstandard.code.max_minutes`, 0 = none). Worker-days flag days whose grants exceed paid minutes once attendance is in.<br>• **The close** refuses while a grant dated in the period is `requested`.<br>• **Removed:** `limited`, the leader limit and the parameter `ie.leader_grant_limit` (dropped from `ie_base`'s catalogue in its next version; a created one stays, unused).<br>• **Why:** `ie_time` step 1's UI check (2026-12-18) showed a line leader editing a production manager's grant, and the limit counting only leaders' grants, so a worker-day passed 60 minutes. | Agreed 2026-12-18 |
 | TD-78 | **Defects as attributions on QC's inspection lines** (spec DEC-42), replacing IE's own `ie.defect`.<br>• **Model:** `ie.defect.attribution` on `qc.inspection.line`, in `ie_quality`, which bridges `qms_quality_control` and `mes_capture`; it depends on `ie_time`, `qms_quality_control` and `quality_control_mrp_oca`.<br>• **States:** editable while the inspection is `draft` or `ready`; counted when `success` or `failed`; booked on the local date of `date_done` (not `date`, the plan date); reset and cancel refused while booked in a closed period.<br>• **Derived:** credit, worker (the current holder), family, SAM, `k_def` and the deduction are written by the rebuild for open periods and frozen by the close, so the central list can be grouped by them.<br>• **Limits under concurrency:** the bundles' rows are touched (`UPDATE … SET id = id`) before the checks, since a plain `FOR UPDATE` does not refresh a repeatable-read snapshot.<br>• **Entry:** a coupon field on the attribution row; a keyboard-wedge 2D scanner or typing; `barcodes.barcode_events_mixin` can be added later. | Agreed 2026-12-18 |
@@ -52,8 +52,13 @@
 | TD-80 | **Every attributed defect ends in an outcome** (spec DEC-43): repaired, or closed without repair with a usage decision.<br>• **Why:** a defect could only end by being repaired, so pieces that are scrapped, downgraded or accepted stayed on the repair list for ever.<br>• **The decision** is a `qms.disposition`, the nonconformity's own list, set by QC on the attribution for all the pieces not repaired. A nonconformity per piece would be too heavy; it stays for serious or repeated problems. A plain *no repair* tick would not say what became of the piece.<br>• **A status** (`open`, `repair`, `repaired`, `closed`), derived from the repairs and the decision.<br>• **No effect** on IE figures or on stock: the deduction stays, and scrap and downgrades are booked with the *Scrap* form (`stock_scrap_downgrade`). So a decision can change in any period.<br>• ***Downgrade to Seconds*** (`downgrade`) is added to the dispositions, guarded.<br>• **Limit:** a failed inspection line without an attribution has no outcome; it stays on the inspection. | Agreed 2026-12-21 (Peter) |
 | TD-81 | **Quality analysis is QC's** (spec DEC-44).<br>• **IE:** no quality report of its own and no line rate. The worker and family defect rate is computed where skill reads it (§8.1, `ie.skill.evaluation.defect_rate`) from the worker-day family lines' `defective_qty` and `qty`; failed repairs by repairer are a grouping of the repairs list.<br>• **QC's line:** a bridge module, `qms_quality_report_mes` (`qms_quality_report`, `mes_capture`; installed automatically with both), gives an inspection the line of its order's bundles when they share one, before the work orders' work centre. Work orders exist on few orders (155 of 2,000 on test) and carry the BoM's planned work centre, not the line that sewed the bundles.<br>• **Defects by operation** for QC: a pivot on `ie_quality`'s defect follow-up, without workers (`ie_quality` step 3). | Agreed 2026-12-22 (Peter) |
 | TD-82 | **Repairs are scanned as credits** (spec DEC-45, MES-26), replacing repairs entered on a form (TD-79's recording).<br>• **`mes.credit.kind`** `production` / `repair`. The unique index on active credits covers `production` only; a bundle operation may hold several repair credits over time.<br>• **The scan:** `mes.scan.event_type` `repair` (the *Repair* key or the `MES-REPAIR` card, then a coupon). Judging asks the hook `mes.credit._mes_repair_clearance(bundle, operation)` for the pieces cleared for repair; `mes_capture` answers none, `ie_quality` answers the open pieces of the defects of confirmed inspections that name that operation. Cleared: a repair credit with `qty` = those pieces. Not: `review`, type `repair_not_cleared`. A repair credit never touches the production credit.<br>• **Order:** a coupon's repair starts are judged like production scans (TD-55) among its repair credits still pending a result: the earliest holds the cleared pieces, a decided repair credit stands. The worker's scans of the coupon after their repair start belong to the repair: the first after the repeat window is its finish.<br>• **`ie.repair` stays as the allocation:** one line per defect the repair credit covers (`credit_id`, `attribution_id`, `qty`, `result`), created by `ie_quality` when the credit is created. QC's pass, fail, partly passed, return to pending and the outcomes (TD-80) work on these lines as before. The repairer is the credit's worker.<br>• **Figures:** the repair credit's earned minutes are its passed lines' pieces × SAM (`ie_quality` sets `ie_em_gross`); its booking is the later of the result date and the inspection's final date, empty while nothing is decided (`ie_quality` extends the booking). Its bundle minutes come from its own scans, on its credit date, like any credit (§6.3).<br>• **Worker-days** (`ie_time`): `em_production` and `qty` count production credits only; `em_repair` the repair credits; `em_gross` both. The further earned minutes of `ie_time` step 5 (D13) are no longer used by `ie_quality`; the extension point stays.<br>• **By hand:** a supervisor, or QC from the defect, sets a repair credit by hand (`source = manual`), with no bundle minutes. | Agreed 2026-12-22 (Peter) |
-| TD-83 | **Skill: family results as data, the grade decided by the IE** (spec DEC-29 revised), replacing `ie.qualification` and its confirmations (§8).<br>• **`ie.skill.evaluation`** per close × worker × family: the window's figures and the result `proven` / `below` / `not_evaluated`, with the family's grade as it was (a snapshot; only skill-evaluated families are evaluated), so closed periods never change when master data does.<br>• **`ie.skill.family`** per worker × family: the current result and the evaluation it comes from; the history is the evaluations.<br>• **`ie.worker.period`** per worker × period: the profile's grade (from the families proven at the previous close), the approved grade, the proposal (`upgrade` / `downgrade` / none) and its target grade, `inactive`. The approved grade is a plain field written by decisions and the close, never a compute, so it freezes at the close.<br>• **`ie.grade.decision`** keeps every proposal's outcome and every grade set by hand or by inactivity: worker, period, from, to, kind (`approve`, `reject`, `manual`, `inactivity`), reason, user, date. A rejection needs a reason.<br>• **The close** evaluates, refreshes the families, then creates the next period's records: the approved grade carried, unless a decision already made in that period stands; the proposal when the profile's grade differs; inactivity applied. A proposal is recreated at every close while it differs.<br>• **No** `qualified`, warning, failure count or per-family lapse. Parameters `ie.fails_to_lose` and `ie.lapse_days` give way to `ie.inactive_days` (365; 180 until 2026-12-23). | Agreed 2026-12-22 (Peter) |
-| TD-84 | **The bonus module** (`docs/modules/ie_incentive.md`; spec DEC-46).<br>• **No step of its own in the close:** the monthly figures are written with the worker-days' rebuild, which the close runs for its period. They depend on nothing `ie_skill`'s step writes, which only touches the next period.<br>• **Ramp lines per run day,** with the ramp allowance (TD-OPEN-15).<br>• **Output above paid time:** a figure on the worker-day and a count on the period; nothing blocked.<br>• **Reports:** 8.6, 8.8's observed runs and 8.13 (line and style efficiency) here, the worker's monthly sheet (8.14) as its last step; 8.12 deferred. | Agreed 2026-12-23 (Peter) |
+| TD-83 | **Skill: family results as data, the grade decided by the IE** (spec DEC-29 revised), replacing `ie.qualification` and its confirmations (§8).<br>• **`ie.skill.evaluation`** per close × worker × family: the window's figures and the result `proven` / `below` / `not_evaluated`, with the family's grade as it was (a snapshot; only skill-evaluated families are evaluated), so closed periods never change when master data does.<br>• **`ie.skill.family`** per worker × family: the current result and the evaluation it comes from; the history is the evaluations.<br>• **`ie.worker.period`** per worker × period: the profile's grade (from the families proven at the previous close), the approved grade, the proposal (`upgrade` / `downgrade` / none) and its target grade, `inactive`. The approved grade is a plain field written by decisions and the close, never a compute, so it freezes at the close.<br>• **`ie.grade.decision`** keeps every proposal's outcome and every grade set by hand or by inactivity: worker, period, from, to, kind (`approve`, `reject`, `manual`, `inactivity`), reason, user, date. A rejection needs a reason.<br>• **The close** evaluates, refreshes the families, then creates the next period's records: the approved grade carried, unless a decision already made in that period stands; the proposal when the profile's grade differs; inactivity applied. A proposal is recreated at every close while it differs.<br>• **No** `qualified`, warning, failure count or per-family lapse. Parameters `ie.fails_to_lose` and `ie.lapse_days` give way to `ie.inactive_days` (365; 180 until 2026-12-23). <br>• **Amended 2026-12-26 (TD-85):** the profile counts each family's grade at the close, not the snapshot, and G2 needs a Grade B or A family.| Agreed 2026-12-22 (Peter) |
+| TD-84 | **The bonus module** (`docs/modules/ie_incentive.md`; spec DEC-46).<br>• **No step of its own in the close:** the monthly figures are written with the worker-days' rebuild, which the close runs for its period. They depend on nothing `ie_skill`'s step writes, which only touches the next period.<br>• **Ramp lines per run day,** with the ramp allowance (TD-OPEN-15).<br>• **Output above paid time:** a figure on the worker-day and a count on the period; nothing blocked.<br>• **Reports:** 8.6, 8.8's observed runs and 8.13 (line and style efficiency) here, the worker's monthly sheet (8.14) as its last step; 8.12 deferred. <br>• **Amended 2026-12-26:** ramp lines per ramp day (TD-86); no leeway, mode or payable flag (TD-89).| Agreed 2026-12-23 (Peter) |
+| TD-85 | **Family scores, and the grade derived from them** (spec DEC-11 revised).<br>• **On `ie.family`:** `score_q`, `score_h`, `score_j` (1 to 3), a note, and a chatter that keeps each change with who and when. The three are given together or not at all.<br>• **`grade` becomes a non-stored compute:** the rule in force today for the current company. Families are shared by all companies while parameters belong to one, and a stored grade would go stale on the day a threshold changes. It can no longer be grouped by in lists.<br>• **`ie.family._ie_grade_on(date, company)`** gives the grades for a close: the scores as they are, the thresholds in force on the date.<br>• **The thresholds** are one parameter, `ie.family_grades`. `ie.grades` rows gain a fourth value, the families of Grade B or A.<br>• **At the close** (`ie_skill`) the evaluation keeps the grade as a snapshot, empty for a family without scores; **the profile reads the grade at the close**, so a new grade reaches every worker. Until now it read the snapshot of each worker's last evaluation, which would have kept an old grade for whoever no longer works in the family.<br>• **No dated scores:** a close uses the scores of its moment, the evaluations keep what was used, the chatter keeps the rest. | Agreed 2026-12-26 (Peter) |
+| TD-86 | **Ramps as records of their own, in `ie_incentive`** (spec DEC-13 revised).<br>• **A run is a fact, a ramp is a pay decision.** `ie_base` keeps runs, their days and their label. `ie_incentive` holds `ie.ramp`, next to the threshold it lowers, the worker-days its estimate needs and the reports.<br>• **The key is line × style × method** (spec §8.2): credits already carry the method (`ie_method_id`), and a new version of the OB keeps it.<br>• **Before the run.** A request keeps its request date. It attaches to the run the line is in on that date, by the builder's own break rule, else to the first run of the style that starts after it. A run record deleted by a rebuild releases its ramps, which attach again the same way.<br>• **The operation's days** are not stored for every operation: they are the distinct dates of the run's production credits with that method, booked on their own date. Closed months cannot change them, since credits booked there are frozen. `ie.ramp.day` stores them for ramps only, with r.<br>• **The 90-day rule** compares the run's first day with the line's last production day of the style before it (`date_previous` on the run). A request not decided yet that breaks it is refused by the system, with that reason; an approved ramp stands and gets a warning (Peter, 2026-12-26).<br>• **Refreshed** in the worker-day rebuild's preparation (`_ie_prepare`, §6.4), so the close uses the same code.<br>• **Alternative set aside:** r on every operation day of every run, about 3,000 rows a month, nearly all of them 1.<br>• **Decided one at a time,** with no bulk approval. | Agreed 2026-12-26 (Peter) |
+| TD-87 | **SAM versions by approval** (spec DEC-47, §3.3), on TD-77's pattern.<br>• **States** `requested`, `approved`, `refused` on `ie.sam.version`; only approved versions are found by `_ie_sam_at`. Decided versions are locked; an approver can send one back while its date is not closed.<br>• **Nobody approves their own:** `requested_by_id` is whoever last set the SAM or its date, not only the creator, so a change by a second engineer moves it.<br>• **The approver** is a group of its own, `ie_base.group_ie_sam_approver`, implied by no other.<br>• **Effects move to the decision:** operation times and the re-rating of open credits run on approval and on sending back, no longer on creation.<br>• **Bulk:** *Approve* works on a selection of the list.<br>• **Versions that exist at the upgrade** become approved: they are the standards in use. | Agreed 2026-12-26 (Peter) |
+| TD-88 | **Parameters under control** (spec DEC-47, §12.1).<br>• **The group** `ie_base.group_ie_parameter_manager`; IE managers read parameters and no longer write them.<br>• **The check is in code,** on `base.time.parameter` and its versions, for codes starting with `ie.`: record rules and access rights cannot do it, since `base_time_parameter.group_time_parameter`, which payroll managers hold, has all rights on every parameter.<br>• **Locked once in force:** a version whose date has come cannot be changed or deleted, and a new one must lie ahead, on the first day of a month (company-local). IE's parameters themselves cannot be renamed, retyped or deleted.<br>• **Values are checked when entered,** so a badly formed list is refused on the screen and not by the close.<br>• **A history,** `ie.parameter.change`: version date, old and new value, who, when. A model of its own rather than a chatter on OCA's parameter, which would appear on payroll's parameters too.<br>• **The system is exempt** (elevated rights): *Start IE* and the upgrades create and convert parameters, and the simulation's scripts can set them. | Agreed 2026-12-26 (Peter) |
+| TD-89 | **No leeway and no mode** (spec DEC-07 and DEC-16 removed).<br>• **Fields removed:** `mode` on the period; `leeway`, `im`, `m2`, `mode` and `payable` on the monthly record; `leeway` and `em_before` on its family lines, which stay for the sheet and the reports. `excess` = max(0, `em_net` − `tm`).<br>• **Parameters retired:** `ie.mode`, `ie.k_learn`, `ie.leeway_cap`, `ie.default_class`, and the three left unused earlier (`ie.fails_to_lose`, `ie.lapse_days`, `ie.leader_grant_limit`). The upgrade deletes them (`ie.default_class` in step D, when the run builder stops reading it; the others in step B), so that management's screen shows only values that do something. They exist on the test instance only.<br>• **The payroll read** loses `mode` and `payable`; nothing reads it yet. | Agreed 2026-12-26 (Peter) |
 
 ### 0.2 Review of v0.4's decisions (spec OPEN-16)
 
@@ -90,14 +95,14 @@
 | TD-36 | R5: BoM lines not assigned to operations | Withdrawn: nothing calls `button_finish` any more |
 | TD-37 | IE's own master data in timeSSD's shape | Kept (Agreed) |
 | TD-38 | Machine principle for tiers | Superseded: no machine classes |
-| TD-39 | Scope changes of chunk 3 | Kept: runs in `ie_base`, `ie_incentive` in the shadow-mode build |
+| TD-39 | Scope changes of chunk 3 | Kept: runs in `ie_base`, `ie_incentive` in v1 |
 | TD-40 | Daily figures, ratios of sums | Kept, revised (§6.4) |
 | TD-41 | IE scope per period | Kept (spec DEC-14) |
 | TD-42 | Skill evaluated at close | Kept, revised to family results and grade decisions (§8, TD-83) |
-| TD-43 | Learner factor per family per month | Kept, simplified to one factor (§9.2) |
-| TD-44 | Production runs | Revised: class on the style as difficulty, familiarity from the line's runs, the start window (TD-75, §5.7) |
+| TD-43 | Learner factor per family per month | Kept, simplified to one factor; dropped 2026-12-26 with the leeway (TD-89) |
+| TD-44 | Production runs | Revised (TD-75, §5.7); since 2026-12-26 without a class: ramps by approval (TD-86, §9.1) |
 | TD-45 | Fitted profiles shown | Superseded: observed-curve report only |
-| TD-46 | θ per day, excess per month | Kept (Agreed) |
+| TD-46 | θ per day, excess per month | Kept (Agreed); lowered per ramped operation since 2026-12-26 (§9.2) |
 | TD-47 | Monthly record | Kept, revised (`ie.worker.period`) |
 | TD-48 | Close: checks, order, background job, no reopen | Kept. No reopen is in spec DEC-33; the background job agreed 2026-12-18 (Peter), as built in `ie_base` (§10) |
 | TD-49 | Payroll pulls the closed record | Kept (Agreed); refusing open periods is in spec §11.5 |
@@ -125,11 +130,11 @@ Version 1.0 first dropped these through the design review's summary, without a d
 |---|--------|-------|------------|
 | 1 | `mes_capture` | Bundles, sections and tickets, terminals and their tokens, scans, credits, judging, the review list, the sync endpoint with its network and token checks, the supervisor group and settings | `mrp` (step 1), `hr` (step 2) |
 | 2 | `mes_terminal` | The PWA at `/mes`: shell, service worker, local queue, reference set, scanner input, feedback, undo, setup | `mes_capture` |
-| 3 | `ie_base` | Machine types, families, methods, SAM versions, product types; IE fields on BoM operations, product templates, variants, work centres and credits; the IE start date; booking and credit enrichment; production runs; periods and the close framework; parameters; IE groups | `mes_capture`, `base_time_parameter_strict` |
+| 3 | `ie_base` | Machine types, families with their scores and grade, methods, SAM versions and their approval, product types; IE fields on BoM operations, product templates, variants, work centres and credits; the IE start date; booking and credit enrichment; production runs; periods and the close framework; parameters and their control; IE groups | `mes_capture`, `base_time_parameter_strict` |
 | 4 | `ie_time` | Off-standard codes and grants; completeness date; bundle minutes; worker-days with paid, granted and net minutes, earned minutes, family shares and idle time | `ie_base`, `hr_attendance_day` |
 | 5 | `ie_quality` | Attributions of QC's inspection lines to bundle operations; clearance for repair and the repair lines of repair credits, with QC's results; deductions on worker-days (TD-78, TD-82) | `ie_time`, `qms_quality_control`, `quality_control_mrp_oca` |
 | 6 | `ie_skill` | Skill evaluation, family results, grade proposals and decisions, inactivity, the monthly record (skill part), the close's skill step (TD-83) | `ie_quality` |
-| 7 | `ie_incentive` | θ per day, threshold, leeway, excess, the monthly record (pay part), mode and payable, the payroll read | `ie_skill` |
+| 7 | `ie_incentive` | Ramps with their requests and approval, θ per day, threshold, excess, the monthly record (pay part), the payroll read, the reports | `ie_skill` |
 
 - **Not built in v1:** `ie_line`, `ie_valuation`, `ie_realtime` (spec §15).
 - **Dependencies are additive.** `mes_capture` depends only on core. Every IE rule about MES records is added by inheritance (TD-58).
@@ -144,14 +149,27 @@ Version 1.0 first dropped these through the design review's summary, without a d
 | 3 | `ie_base` | Credits carry their booking, method, SAM and earned minutes; TC-EM-07, TC-CAP-06 (booking a late scan in the open period), TC-PER-03 (the start date), the refusal part of TC-EM-09 and the run cases TC-CO-01 to 07 pass. Done 2026-12-17 (steps 1–3.1; 55 tests; UI checked; module doc `docs/modules/ie_base.md`) |
 | 4 | `ie_time` | TC-TA-01 to 09, the bundle minutes of TC-CAP-01, 07 and 08, TC-MET-01, 02 pass (M1 without deductions; TC-MET-01's 76.4% in `ie_quality`). The simulation (§14.3) is built with it. Done 2026-12-18 (steps 1–3, 47 tests; UI checked; module doc `docs/modules/ie_time.md`) |
 | 5 | `ie_quality` | TC-EM-01 to 06, 09, 10 pass, and TC-MET-01's M1 (76.4%). Done 2026-12-23 (steps 1–5, 49 tests; UI checked) |
-| 6 | `ie_skill` | TC-SK-01 to 14 pass. Done 2026-12-23 (steps 1–2, 26 tests; UI checked, except proposals, which need a first close). Changes to come (spec OPEN-18) |
+| 6 | `ie_skill` | TC-SK-01 to 14 pass. Done 2026-12-23 (steps 1–2, 26 tests; UI checked, except proposals, which need a first close). Changes of 2026-12-26 below |
 | 7 | `ie_incentive` | TC-INC-01 to 13, TC-MET-03, TC-PER-01, 02, TC-PAY-01, 02 pass. Done 2026-12-24 (steps 1–4, 28 tests; UI checked) |
 
-Shadow mode starts once steps 1–7 pass their P1 cases and the setup of §15 is done.
+IE starts in production once steps 1–7 and the changes below pass their P1 cases and the setup of §15 is done.
 
-**Order agreed 2026-12-14 (Peter):** the IE modules follow `mes_capture` without waiting for terminal hardware: credits by hand and the simulation feed them. When the hardware is ready, the device checks run and one line pilots the terminals alongside the IE work, so scanning discipline settles before shadow mode. `mes_capture` step 3 (manual transfer, MES-14) stays later.
+**Order agreed 2026-12-14 (Peter):** the IE modules follow `mes_capture` without waiting for terminal hardware: credits by hand and the simulation feed them. When the hardware is ready, the device checks run and one line pilots the terminals alongside the IE work, so scanning discipline settles before IE starts. `mes_capture` step 3 (manual transfer, MES-14) stays later.
 
 **Replaced 2026-12-18 (Peter)** by `docs/Roadmap — Path to Shadow Mode v0.1.md`: nothing reaches production or a real line before every workstream is ready, documented and approved. The device checks, V5 and ticket trials run on the test instance with test data; the simulation comes after the code base as the stability gate; no one-line pilot before go-live.
+
+**Changes of 2026-12-26** (TD-85 to TD-89), in this order. Each step leaves every module installable and its suite passing; a step on two modules is delivered together, and upgrading `ie_base` upgrades the modules above it in the same run.
+
+| Step | Modules | Content | Ready when |
+|------|---------|---------|-----------|
+| A | `ie_incentive` step 5 | The leeway, incentive minutes, M2, mode and payable out (TD-89) | TC-INC-01 to 04, 09, TC-PAY-01 pass |
+| B | `ie_base`, `ie_skill` | Family scores and the derived grade; the grading thresholds; the Grade B or A condition; the family's grade at the close; the period's mode and the retired parameters out (TD-85, TD-89) | TC-SK-08, 09, 12, 15, 16 pass |
+| C | `ie_base` | SAM approval; the parameter managers, the lock, the value checks and the history (TD-87, TD-88) | TC-EM-07, 11, TC-INC-10, the SAM part of TC-TA-09 pass |
+| D | `ie_base`, `ie_incentive` | The class, curve, r and override out of runs, with `ie.default_class`; `ie.ramp` with requests, approval, operation days, the estimate and θ (TD-86) | TC-CO-01 to 08, TC-INC-07, 08, the ramp part of TC-TA-09 pass |
+| E | `ie_incentive` | Reports: requests and allowance against the estimate, runs against the curves of their ramps, the worker's sheet (§11) | Their totals match the cases |
+
+- **A comes first** because `ie_incentive` reads the parameters and the period's mode that B removes.
+- **Until D is in,** no period is closed on the test instance: a close is final and would use the old rules.
 
 ---
 
@@ -468,19 +486,25 @@ Category "Industrial Engineering".
 |-------|---------|-------|
 | `ie_base.group_ie_user` | `base.group_user` | Read IE data, the monthly records included. Payroll officers get it. |
 | `ie_base.group_ie_line_leader` | User | Off-standard grant requests (§6.1) |
-| `ie_base.group_ie_engineer` | User | Master data (machine types, families, methods, product types), SAM versions, run overrides, grade decisions (§8.3) |
-| `ie_base.group_ie_manager` | Engineer, Line leader | Periods and the close, the IE start date and parameters, dismissing. Approving grants needs `ie_time`'s *Grant Approver* (§6.1, TD-77) |
+| `ie_base.group_ie_engineer` | User | Master data (machine types, families, methods, product types), entering SAM versions, scoring families, requesting ramps (§9.1), grade decisions (§8.3) |
+| `ie_base.group_ie_manager` | Engineer, Line leader | Periods and the close, the IE start date, dismissing; reads parameters. The approvals and the parameters need their own groups |
+| `ie_base.group_ie_sam_approver` | User | Approving, refusing and sending back SAM versions (TD-87) |
+| `ie_base.group_ie_parameter_manager` | User | IE parameters (TD-88): a small management group |
 
-- **IE engineers are MRP administrators** (Peter, 2026-12-15). They set methods on OB operations, ramp classes and product types on styles, sections and the line flags with those rights. `ie_base` adds no write access on core models or on `mes.section` (TD-73).
+- **Decision groups are implied by no other group:** SAM approver, parameter manager, `ie_time`'s *Grant Approver* (§6.1) and `ie_incentive`'s *Ramp Approver* (§9.1). Each is given by name, and one person may hold several.
+
+- **IE engineers are MRP administrators** (Peter, 2026-12-15). They set methods on OB operations, product types on styles, sections and the line flags with those rights. `ie_base` adds no write access on core models or on `mes.section` (TD-73).
 - **IE users read capture data:** `ie_base` grants `group_ie_user` read access to `mes.credit`, `mes.bundle`, `mrp.routing.workcenter` and `mrp.workcenter`. `mes_capture`'s company rules apply.
 
 | Model | IE user | Engineer | Manager |
 |-------|---------|----------|---------|
-| `ie.machine.type`, `ie.family`, `ie.method`, `ie.product.type`, `ie.sam.version` | read | read, write, create, unlink | all |
+| `ie.machine.type`, `ie.family`, `ie.method`, `ie.product.type` | read | read, write, create, unlink | all |
+| `ie.sam.version` | read | read, write, create, unlink (waiting versions only, by the rules of §5.2) | as engineer; the decisions need *SAM Approver* |
+| `ie.parameter.change` | read | read | read |
 | `ie.period` | read | read | read, write |
 | `ie.production.run`, `ie.production.run.day` | read | read | read |
 
-- **Runs** are written by the builder with elevated rights. An override goes through a wizard for IE engineers (§5.7).
+- **Runs** are written by the builder with elevated rights, and by nobody else.
 - **The user form** shows the IE groups as checkboxes, not one selection: line leader and engineer both imply IE user and neither implies the other (`odoo/odoo/addons/base/models/res_users.py:1843-1858`).
 - **Periods** are created by the start action and the daily job (§5.4), never by hand.
 
@@ -504,11 +528,17 @@ Category "Industrial Engineering".
 | `code` | Char | unique: the key for imports (TD-73) |
 | `name` | Char | translate |
 | `machine_type_id` | Many2one `ie.machine.type` | required (FG-17) |
-| `grade` | Selection | `A` / `B` / `C`, required |
+| `score_q`, `score_h`, `score_j` | Selection `1` / `2` / `3` | Quality consequence, positioning and handling, judgement, with the spec's degrees as labels. All three or none. Tracked |
+| `score_note` | Text | why; why a harder method stays in the family (spec §3.1). Tracked |
+| `grade` | Selection `A` / `B` / `C` | non-stored: today's rule on the scores, for the current company (TD-85). Empty without scores, when the family is not skill-evaluated, or without IE parameters |
 | `skill_evaluated` | Boolean | related `machine_type_id.skill_evaluated` |
 | `active` | Boolean | |
 
-Skill and grade read the family's grade and flag when they evaluate (§8); credits carry no copy of them (TD-73).
+It has a chatter, which keeps every change of a score.
+
+- **The rule:** `ie.family._ie_grade_on(date, company)` returns `{family: grade}` from the scores as they are and `ie.family_grades` in force on the date: A when H + J ≥ `a_hj` and Q ≥ `a_q`; C when H + J ≤ `c_hj`; else B.
+- **Not scored:** the list has a filter for skill-evaluated families without scores.
+- Skill reads the grade and the flag at the close (§8); credits carry no copy of them (TD-73).
 
 **`ie.method`**: the library operation.
 
@@ -520,7 +550,7 @@ Skill and grade read the family's grade and flag when they evaluate (§8); credi
 | `machine_type_id` | Many2one | related `family_id.machine_type_id`, stored |
 | `tst`, `allowance` | Float | optional, for reference |
 | `sam_version_ids` | One2many `ie.sam.version` | |
-| `sam` | Float | non-stored: the version in force today |
+| `sam` | Float | non-stored: the approved version in force today; 0 without one |
 | `active` | Boolean | |
 
 **`ie.product.type`** (shaped like timeSSD's Product)
@@ -540,12 +570,21 @@ Skill and grade read the family's grade and flag when they evaluate (§8); credi
 | `sam` | Float (16, 4) | SQL CHECK `sam > 0` |
 | `reason` | Selection | `initial` / `method_change` / `standard_error` |
 | `note` | Text | |
+| `state` | Selection | `requested` (default) / `approved` / `refused`; read-only, index |
+| `requested_by_id` | Many2one `res.users` | whoever last set the SAM or its date; read-only |
+| `decided_by_id`, `decided_at`, `refusal_reason` | | who decided, when, and why it was refused; read-only |
 
-- **Lookup:** `ie.method._ie_sam_at(date)` returns the version with the latest `date_from ≤ date`.
+- **Lookup:** `ie.method._ie_sam_at(date)` returns the **approved** version with the latest `date_from ≤ date`. Without one, a credit's SAM and earned minutes are 0 until a version is approved.
+- **Approval (TD-87),** by SAM approvers, on one or many versions:
+  - **Approve** (`action_ie_approve`): from `requested`; refused as a whole when one of them was requested by the user.
+  - **Refuse** (wizard, a reason required) and **Send back** (`action_ie_reset`, from `approved` or `refused`).
+  - Every action needs a `date_from` that is not closed (below).
+  - **Locked:** a decided version is changed or deleted by nobody; a waiting one by any engineer.
+- **The method** has a chatter: decisions and send-backs are logged there, since a version is a line of the method.
 - **Closed periods (spec DEC-41, TD-72):** a version whose `date_from` is a closed date (§5.4) for any company with an IE start date cannot be created, changed or deleted. A change checks both the old and the new `date_from`. Versions dated in closed periods are history; a correction is a new version.
-- **Re-rating:** creating, changing or deleting a version flags that method's credits booked in open periods for enrichment (§5.6).
+- **Re-rating:** approving a version or sending an approved one back flags that method's credits booked in open periods for enrichment (§5.6).
 - **Credits keep their version:** `mes.credit.ie_sam_version_id` is `ondelete='restrict'`.
-- **Operation times (v0.4 TD-12, TD-74):** when a version is created, changed or deleted, the BoM operations with that method get `time_cycle_manual` = the method's current SAM. The daily job (§5.4) does the same for versions that came into force that day.
+- **Operation times (v0.4 TD-12, TD-74):** when a version is approved or an approved one is sent back, the BoM operations with that method get `time_cycle_manual` = the method's current SAM. The daily job (§5.4) does the same for versions that came into force that day.
 
 ### 5.3 Extensions of core models
 
@@ -554,8 +593,7 @@ Skill and grade read the family's grade and flag when they evaluate (§8); credi
 | `mrp.routing.workcenter` | `ie_method_id` | Many2one `ie.method`, `ondelete='restrict'` | The OB operation's method. Choosing it fills `name` when empty, sets `time_mode` to `manual` and `time_cycle_manual` to the current SAM (TD-74) |
 | `mrp.routing.workcenter` | `ie_family_id`, `ie_machine_type_id` | related | display. The operation's section is `mes_section_id`, from `mes_capture` (§3.3) |
 | `product.product` | `ie_garment_sam` | Float, non-stored | Σ the current SAM of the operations with a method of the variant's BoM (`mrp.bom._bom_find`) that apply to it (`_skip_operation_line`, `odoo/addons/mrp/models/mrp_routing.py:167-179`) (TD-73). Computed with elevated rights, since only MRP and Inventory users read BoMs; shown on both variant forms, the full one and the one a template's *Variants* button opens |
-| `product.template` | `ie_ramp_class` | Selection `R1`–`R3`, tracked | The style's difficulty for runs that start from now on (TD-65, TD-75 amended, spec DEC-13); empty = the default class. A template is the style; the style numbers it names share its BoM |
-| `product.template` | `ie_product_type_id` | Many2one `ie.product.type`, tracked | The style's product type (TD-69); labelled *IE Product Type*, since core's `type` is *Product Type* |
+| `product.template` | `ie_product_type_id` | Many2one `ie.product.type`, tracked | The style's product type (TD-69), IE's only field on a style: a template is the style, and the style numbers it names share its BoM; labelled *IE Product Type*, since core's `type` is *Product Type* |
 | `mrp.workcenter` | `ie_is_line` | Boolean | Marks a sewing line, for reports and domains |
 | `mrp.workcenter` | `ie_config_warning` | Char, non-stored | For lines: set when `costs_hour ≠ 0` (fit-gap R2, TD-64), or `default_capacity ≠ 1` or product capacities exist (`capacity_ids`) (fit-gap R1, TD-74). Shown as a banner; it blocks nothing |
 | `res.company` | `ie_start_date` | Date | The first day of a month. Set by the start action (§5.5) and read-only on screen. Empty: the company is outside IE (TD-72, spec DEC-40) |
@@ -567,7 +605,6 @@ Skill and grade read the family's grade and flag when they evaluate (§8); credi
 | `name` | Char | `YYYY-MM`, stored |
 | `date_from`, `date_to` | Date | The calendar month |
 | `state` | Selection | `open` / `closing` / `closed` |
-| `mode` | Selection | `shadow` / `live`, read-only: `ie.mode` in force on `date_from`, refreshed while the period is open (§9.5) |
 | `closed_by`, `closed_at`, `close_message` | | |
 | `company_id` | Many2one | Unique `(company_id, date_from)` |
 
@@ -597,30 +634,37 @@ Skill and grade read the family's grade and flag when they evaluate (§8); credi
 
 | Code | Type | Start value | Read on (spec §12) |
 |------|------|-------------|--------------------|
-| `ie.mode` | string | `shadow` | period's first day |
 | `ie.theta`, `ie.theta_floor` | float | 0.70, 0.30 | period's first day |
 | `ie.k_def` | float | 1.0 | detection date |
-| `ie.k_learn`, `ie.leeway_cap` | float | 1.20, 2400 | period's first day |
 | `ie.eff_min`, `ie.dr_max` | float | 0.80, 0.015 | period's first day |
 | `ie.min_volume` | float | 600 | period's first day |
-| `ie.window_days`, `ie.inactive_days` | integer | 60, 365 | period's first day. `ie.inactive_days` replaces `ie.fails_to_lose` and `ie.lapse_days` (TD-83), in `ie_base`'s next version; created ones stay, unused |
-| `ie.grades` | json | `[["G4",6,2],["G3",4,1],["G2",2,0]]` | period's first day |
-| `ie.ramp_curves` | json | `{"R0":[],"R1":[0.75,0.90],"R2":[0.5,0.6875,0.875],"R3":[0.40,0.55,0.70,0.85,0.95]}` | run's first day. R0 stays for overrides |
-| `ie.default_class` | string | `R1` | run's first day |
-| `ie.repeat_days`, `ie.return_days` | integer | 90, 365 | run's first day. `ie.repeat_days` is also the start window |
+| `ie.window_days`, `ie.inactive_days` | integer | 60, 365 | period's first day. |
+| `ie.family_grades` | json | `{"a_hj":5,"a_q":2,"c_hj":3}` | period's first day |
+| `ie.grades` | json | `[["G4",6,2,0],["G3",4,1,0],["G2",2,0,1]]` | period's first day. Each row: grade, families, of which Grade A, of which Grade B or A. Rows are tried from G4 down, and a grade may have several rows, so a second way to G2 is one more row |
+| `ie.ramp_curves` | json | `{"R1":[0.75,0.90],"R2":[0.5,0.6875,0.875],"R3":[0.40,0.55,0.70,0.85,0.95]}` | the operation's first day in the run |
+| `ie.repeat_days`, `ie.return_days` | integer | 90, 365 | run's first day. The first also refuses ramps (§9.1); both label runs (§5.7) |
 | `ie.run_break_days` | integer | 2 | the first day of the run a day would continue |
 | `ie.bundle_cap`, `ie.combined_gap_min` | float | 3.0, 2.0 | period's first day |
 
 **Starting IE and creating parameters.** *Industrial Engineering → Configuration → Start IE* (the `ie.start` wizard), for IE managers, for the current company (TD-72):
 - **The first time,** it takes a start date, the first day of a month, writes `res.company.ie_start_date`, and creates the periods from it to the current month (§5.4).
 - **Every time,** it creates the missing codes with their start values, dated on the start date. It never changes an existing parameter.
+- **Set the start date ahead.** Until it comes, the starting values can still be corrected; from that day they are locked (below).
 - **The start date** is set once and shown read-only afterwards.
 - **Then** it books the company's waiting credits (§5.6).
 - **Not at install:** OCA's company rule hides parameters without a company (`oca/server-tools/base_time_parameter/security/security.xml:6-13`), seeding must not fail an install, and IE is switched on per company.
 
-**Editing.**
-- IE managers get access to `base.time.parameter` and its versions, limited by a group rule to `code =like 'ie.%'` (versions: `parameter_id.code =like 'ie.%'`). OCA's company rule still applies.
-- A second group rule, `[(1, '=', 1)]` for `base_time_parameter.group_time_parameter`, keeps every parameter visible to users who hold both groups. Group rules are OR-ed over the user's groups that have one, and a group without a rule widens nothing (`odoo/odoo/addons/base/models/ir_rule.py:142-161`); payroll managers hold `group_time_parameter` (`addons/l10n_vn_payroll/security/l10n_vn_payroll_security.xml:20-24`).
+**Editing (TD-88).** Parameter managers only, for codes starting with `ie.`:
+- **Access:** they read parameters and read, write, create and delete versions, limited by a group rule to `code =like 'ie.%'`. IE managers get read access with the same rule. OCA's company rule still applies.
+- **The second group rule,** `[(1, '=', 1)]` for `base_time_parameter.group_time_parameter`, keeps every parameter visible to users who hold that group too: group rules are OR-ed (`odoo/odoo/addons/base/models/ir_rule.py:142-161`), and payroll managers hold it (`addons/l10n_vn_payroll/security/l10n_vn_payroll_security.xml:20-24`).
+- **The check in code.** That group also has all access rights on parameters (`oca/server-tools/base_time_parameter/security/ir.model.access.csv`). `create`, `write` and `unlink` are therefore extended on both models and, for IE codes and without elevated rights:
+  - refuse a user who is not a parameter manager;
+  - refuse a version whose `date_from`, before or after the change, is today or earlier in the company's time zone, or is not the first day of a month;
+  - refuse creating, renaming, retyping, moving or deleting an IE parameter itself.
+- **Values** (`_ie_check_value`): numbers in their range; `ie.family_grades` with its three numbers; `ie.grades` as rows of a grade and three counts; `ie.ramp_curves` with R1 to R3, each a list of shares above 0 and up to 1 (an R0 left from earlier versions is ignored).
+- **`ie.parameter.change`:** `parameter_id`, `code`, `date_from`, `old_value`, `new_value`, `kind` (`create`, `write`, `unlink`), `user_id`, `date`, `company_id`. Written by the same methods, with elevated rights, for every change including the system's. Never edited or deleted. Menu: *Configuration → Parameter Changes*.
+
+**At the upgrade** (step B): `ie.grades` versions with three values per row gain the fourth (1 for G2, 0 for the others); `ie.family_grades` is created for companies that have started, dated on their start date; the retired parameters are deleted, except `ie.default_class`, which goes with step D (TD-89).
 
 ### 5.6 IE fields on credits (TD-54, TD-70, TD-71, TD-73)
 `ie_base` adds these fields to `mes.credit`. They are plain stored fields, never computed, so closed periods stay frozen.
@@ -631,7 +675,7 @@ Skill and grade read the family's grade and flag when they evaluate (§8); credi
 | `ie_period_id` | Many2one `ie.period` | The booking period; index |
 | `ie_to_enrich` | Boolean | *Waiting*: waiting for the enrichment job; partial index where true |
 | `ie_method_id`, `ie_family_id` | Many2one | From `operation_id.ie_method_id`. Empty: the credit is not IE work and is left out of IE figures |
-| `ie_sam_version_id`, `ie_sam` | Many2one (`ondelete='restrict'`), Float | The version in force on `credit_date`, the day the work was done, also for a late credit |
+| `ie_sam_version_id`, `ie_sam` | Many2one (`ondelete='restrict'`), Float | The approved version in force on `credit_date`, the day the work was done, also for a late credit |
 | `ie_em_gross` | Float (16, 4) | `qty × ie_sam` |
 | `ie_run_id` | Many2one `ie.production.run` | Set by the run builder (§5.7); `ondelete='set null'` |
 | `ie_late` | Boolean, non-stored, searchable | Booked in a later period than its credit date |
@@ -652,14 +696,15 @@ The style is `mes.credit.product_tmpl_id`, which `mes_capture` already stores (T
 - **The flag is set:**
   - by booking (creation, a new `credit_date`);
   - when a credit's worker, operation, start, `credit_date` or `active` changes;
-  - on a method's credits in open periods, when one of its SAM versions changes or its family changes;
+  - on a method's credits in open periods, when one of its SAM versions is approved or sent back, or its family changes;
   - on an operation's credits in open periods, when its method changes;
 
 **Lists for the IE** (*Industrial Engineering → Credits*, IE's own read-only views of credits without the MO, so IE users need no manufacturing rights): all booked credits, with *Late* and *Waiting* filters; credits without a method, so the IE can give their operations one; unbooked credits of companies with a start date.
 
-### 5.7 Production runs and ramp-up (spec §8, TD-75)
+### 5.7 Production runs (spec §8.1, TD-75, TD-86)
+A run is a fact: which style a line made, on which days. It holds no ramp.
 
-**`ie.production.run`** has a chatter.
+**`ie.production.run`**
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -667,38 +712,33 @@ The style is `mes.credit.product_tmpl_id`, which `mes_capture` already stores (T
 | `product_tmpl_id` | Many2one | The style |
 | `date_start`, `date_last` | Date | First and last production day |
 | `day_count` | Integer | |
-| `style_class` | Selection `R1`–`R3` | The style's class, or the default class, when the run is created; kept when the run is rebuilt (TD-75 amended) |
-| `familiarity` | Selection | `new`, `return`, `repeat`, `start` |
-| `earlier_runs` | Integer | The line's earlier runs of the style within the return window |
-| `ramp_class` | Selection `R0`–`R3` | The class applied. Tracked |
-| `class_source` | Selection | `style`, `default`, `override` |
-| `override_reason` | Text | Required for `override`; tracked |
-| `curve` | Json | The applied class's curve in force on `date_start` |
+| `date_previous` | Date | The line's last production day of the style before the run; empty when none is known. The 90-day rule reads it (§9.1) |
+| `familiarity` | Selection | The label: `new`, `return`, `repeat`, `start`. Information only |
 | `day_ids` | One2many | |
 | `company_id` | Many2one | |
 
 Unique `(line_id, product_tmpl_id, date_start)`.
 
-**`ie.production.run.day`:** `run_id`, `date`, `day_number`, `r`. Unique `(run_id, date)`.
+**`ie.production.run.day`:** `run_id`, `date`, `day_number`. Unique `(run_id, date)`.
 
 **Building** (with elevated rights, per line, for all its styles, from the earliest changed `credit_date`, since a run break counts the line's production days of any style (TD-75); dates up to the last `closed` period are never touched; a `closing` period is built, by its close):
 - **A production day** of a line is a `credit_date` with at least one active production credit with a method on that line, booked on that same date (`ie_date = credit_date`). A late credit never makes a production day (spec DEC-41).
 - **Walking the line's production days** in order, each style produced that day either continues a run or starts one:
   - it **continues** the latest run of that line and style when the line had at most `ie.run_break_days` (read on that run's first day) production days without the style since the run's last day;
   - otherwise it **starts** a run.
-- **The class of a new run** (spec §8.2):
-  - **`start`:** the run starts fewer than `ie.repeat_days` days after the company's IE start date: R0.
-  - **`repeat`:** the line's last production day of the style is within `ie.repeat_days` before the run's first day: R0.
-  - **`return`:** otherwise, with `earlier_runs` > 0, the line's earlier runs of the style whose `date_last` is within `ie.return_days` before the run's first day: `style_class` lowered by one per earlier run (R3 → R2 → R1 → R0).
-  - **`new`:** no such run: `style_class`.
-  - **`style_class`** is the template's `ie_ramp_class` (`class_source` `style`), else `ie.default_class` (`default`).
+- **The label of a new run,** the first that applies, with the parameters of its first day:
+  - **`start`:** it starts fewer than `ie.repeat_days` days after the company's IE start date;
+  - **`repeat`:** `date_previous` lies within `ie.repeat_days` before its first day;
+  - **`return`:** within `ie.return_days`;
+  - **`new`:** otherwise.
 
-  Earlier runs include runs in closed periods, which are read only. Parameters and the curve are read on the run's first day.
-- **r** for day n is `curve[n−1]`, or 1 beyond the curve.
-- **Credits get `ie_run_id`:** a credit on a run day gets that run. A late credit gets the run of its line and style that has its `credit_date` as a run day, if any; otherwise none (r = 1).
-- **Rebuilds** start, for each line, at the earliest of the changed credits' dates and the start of the runs they were linked to (a credit can move later or be archived), raised past the last `closed` period. Runs starting earlier keep their records and their earlier days; a run spanning the rebuild date is reset to those days. Runs starting on or after it are set aside, without their days and invisible to the walk, until a run with the same line, style and first day reuses the record, override and chatter included; the rest are deleted. A run that began in a closed period keeps its days there and continues into the open period.
-- **Overrides:** an IE engineer sets `ramp_class` (R0–R3) and `override_reason` through an action; `class_source` becomes `override`. The curve is re-read, and `ie_incentive` triggers the worker-day rebuild, which sets θ again on the run's days in open periods.
-- **Reports:** class mix, familiarity labels and overrides per line and month (a pivot over runs), and the observed-curve report by label (§11).
+  `date_previous` includes runs in closed periods, which are read only.
+- **Credits get `ie_run_id`:** a credit on a run day gets that run. A late credit gets the run of its line and style that has its `credit_date` as a run day, if any; otherwise none.
+- **Rebuilds** start, for each line, at the earliest of the changed credits' dates and the start of the runs they were linked to (a credit can move later or be archived), raised past the last `closed` period. Runs starting earlier keep their records and their earlier days; a run spanning the rebuild date is reset to those days. Runs starting on or after it are set aside, without their days and invisible to the walk, until a run with the same line, style and first day reuses the record; the rest are deleted. A run that began in a closed period keeps its days there and continues into the open period.
+
+**An operation's production days in a run** are the distinct `credit_date` of the run's active production credits with that method, booked on their own date. `ie.production.run._ie_operation_days(method)` reads them from the credits; they are stored for ramps only (§9.1).
+
+**Removed** in step D: the ramp class on styles; on runs `style_class`, `ramp_class`, `class_source`, `override_reason`, `curve` and `earlier_runs`, and the override wizard; `r` on run days.
 
 ---
 
@@ -930,7 +970,7 @@ At the close of period p, with window W = [p's last day − `ie.window_days` + 1
 - **pieces** = Σ `qty` (production only); **defective** = Σ `defective_qty`; **defect rate** = defective ÷ pieces.
 - **Evaluated** when volume ≥ `ie.min_volume`, NAM_f > 0 and pieces > 0. Then **proven** when efficiency ≥ `ie.eff_min` and defect rate ≤ `ie.dr_max`, else **below**. Otherwise **not evaluated**.
 
-**`ie.skill.evaluation`** (one per period × worker × family evaluated or not): `period_id`, `employee_id`, `family_id`, `window_from`, `window_to`, `volume`, `nam`, `em_net`, `efficiency`, `pieces`, `defective`, `defect_rate`, `result` (`proven`, `below`, `not_evaluated`), `family_grade` (a snapshot), `company_id`. Read-only; written by the close.
+**`ie.skill.evaluation`** (one per period × worker × family evaluated or not): `period_id`, `employee_id`, `family_id`, `window_from`, `window_to`, `volume`, `nam`, `em_net`, `efficiency`, `pieces`, `defective`, `defect_rate`, `result` (`proven`, `below`, `not_evaluated`), `family_grade` (the grade used by this close, §5.2, kept as a snapshot; empty for a family without scores), `company_id`. Read-only; written by the close.
 
 ### 8.2 `ie.skill.family`: the current result
 One row per worker × skill-evaluated family ever evaluated: `employee_id`, `family_id`, `result` (`proven`, `below`, `not_yet`), `evaluation_id` (the evaluation it comes from), `result_date`, `company_id`. Unique per worker and family.
@@ -938,7 +978,7 @@ One row per worker × skill-evaluated family ever evaluated: `employee_id`, `fam
 - **Inactivity** (§8.4) sets every row of the worker back to `not_yet`; the evaluations stay as history.
 
 ### 8.3 Grade (spec §9.5–9.7)
-**The profile's grade:** from the worker's `proven` rows whose family is skill-evaluated, with the family grades as snapshotted in their evaluations, by `ie.grades` on the period's first day: tried in order (G4, G3, G2), else G1.
+**The profile's grade:** from the worker's `proven` rows whose family is skill-evaluated now, each with its family's grade **at this close** (`ie.family._ie_grade_on(period's first day)`, §5.2), whether or not the worker was evaluated in it this time (TD-85). `ie.grades` on the period's first day gives the rows, tried from G4 down: the first whose three minimums are met (families, of which Grade A, of which Grade B or A), else G1. A family without scores counts among the families only.
 
 **`ie.worker.period`**, the monthly record, skill part:
 
@@ -949,7 +989,7 @@ One row per worker × skill-evaluated family ever evaluated: `employee_id`, `fam
 | `grade` | Selection `G1`–`G4` | **The approved grade,** which payroll reads. Written by decisions and by the close, never computed, so it freezes at the close |
 | `proposal` | Selection | `upgrade` / `downgrade` / empty: set by the close when `profile_grade` ≠ `grade` |
 | `proposal_grade` | Selection | The grade proposed |
-| `proven_family_ids` | Many2many `ie.family` | The families proven on the period's first day, behind `profile_grade`; for the leeway (§9.2), payroll and the screens |
+| `proven_family_ids` | Many2many `ie.family` | The families proven on the period's first day, behind `profile_grade`; for payroll, the worker's sheet and the reports |
 | `inactive` | Boolean | Set by the close (§8.4) |
 | `decision_ids` | One2many `ie.grade.decision` | |
 | `company_id` | Many2one | |
@@ -980,20 +1020,63 @@ For period p, after `ie_quality`'s step:
 
 ## 9. `ie_incentive`
 
-### 9.1 θ per day (spec §8.4)
+### 9.1 `ie.ramp`: requests and approval (spec §8.2, TD-86)
+It has a chatter.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `line_id`, `product_tmpl_id`, `method_id` | Many2one | The line, the style and the operation, required, index. The method is offered from the style's OB |
+| `curve` | Selection `R1` / `R2` / `R3` | required, tracked |
+| `reason` | Text | required, tracked |
+| `state` | Selection | `requested` (default) / `approved` / `refused`; read-only, tracked, index |
+| `requested_by_id`, `request_date` | Many2one `res.users`, Date | whoever last set the operation or the curve; the local date of the request |
+| `decided_by_id`, `decided_at`, `refusal_reason` | | read-only. A refusal by rule has a reason and no user |
+| `run_id` | Many2one `ie.production.run` | `ondelete='set null'`; empty while the run has not started |
+| `day_ids` | One2many `ie.ramp.day` | `date`, `day_number`, `r`; unique `(ramp_id, date)` |
+| `date_start`, `period_id` | Date, Many2one | the operation's day 1 in the run and its period; empty before it |
+| `recent_style` | Boolean | *Made within 90 Days*: the warning on an approved ramp that breaks the 90-day rule; read-only, tracked |
+| `curve_values` | Json | the curve in force on `date_start` |
+| `estimate` | Float (16, 4) | the threshold minutes it is expected to give away; set at the request, renewed while it waits |
+| `allowance` | Float (16, 4) | what it gave away so far: Σ of its worker-day lines (§9.2) |
+| `company_id` | Many2one | from the line |
+
+**For the approver** (non-stored, on the form): the run's label and `date_previous`; the last date the line did this operation in any style; the earlier requests for the same style and operation on any line, with their decisions and allowance.
+
+**The estimate:** Σ over the curve's days of (θ − max(θ_floor, θ × r)) × the operation's share of the garment SAM × the line's NAM per day.
+- **The share:** Σ SAM of the OB's operations with that method ÷ the garment SAM, from the BoM of the style (§5.3).
+- **The line's NAM per day:** its average over the line's last 10 days with worker-days.
+- Without an OB or worker-days it stays empty and reads *not available*; the request can still be decided.
+
+**Groups:** IE engineers request. *Ramp Approver* (`ie_incentive.group_ie_ramp_approver`, implying IE user, implied by no other) decides: production planning.
+
+**Rules:**
+- **Several at once:** the wizard `ie.ramp.request` takes a line, a style and one row per operation with its own curve and reason, and creates one request per row.
+- **One per operation and run:** creating or approving is refused while another request for the same line, style and method is waiting or approved for the same run, or for the next one. The style's row is touched first, so two users cannot both pass.
+- **Approve and refuse** (`action_ie_approve`; wizard with a reason), from `requested`, by approvers, never on a request of their own. **One request at a time,** from its form, where the facts above are shown: the list has no bulk approval, unlike grants and SAM versions (Peter, 2026-12-26: each operation is a case of its own).
+- **Send back** (`action_ie_reset`), from `approved` or `refused`.
+- **Open periods:** each action is refused once `period_id` is `closing` or `closed`. Before the operation's day 1 there is no period, and nothing to refuse.
+- **Locked:** a decided ramp is changed or deleted by nobody; a waiting one by an engineer.
+- **An approval or a send-back** triggers the worker-day job, so θ follows.
+
+**Attaching and days,** in `ie.worker.day._ie_prepare(periods)` (§6.4) before the workers are rebuilt, so also in the close:
+1. **Attach** each ramp without a run: to the line's run of the style on `request_date`, meaning the latest run started by then with at most `ie.run_break_days` production days of the line since its last day; else to the first run that starts after it.
+2. **The 90-day rule,** when `run.date_start` − `run.date_previous` ≤ `ie.repeat_days` (read on the run's first day):
+   - **`requested`:** becomes `refused`, without a user, reason *The line made this style within 90 days.* When the run is already known, the request itself is refused with the same message;
+   - **`approved`:** stays approved and counts. `recent_style` is set, which shows a warning on the form and puts the ramp in the filter *Approved, Made within 90 Days*. It is cleared when the dates change back.
+
+   Ramps whose day 1 lies in a closed period are left alone.
+3. **Days** of approved ramps: from `_ie_operation_days` (§5.7), numbered from 1; r = `curve_values[n − 1]`, or 1 beyond. Days in closed periods are never touched.
+
+**The close check:** no `requested` ramp whose operation has a production day in the period (§10). A request still waiting for its run does not block.
+
+### 9.2 θ per day (spec §8.4)
 Added to `ie.worker.day`:
-- `theta_day`: max(θ_floor, θ × [Σ s_k r_k + (1 − Σ s_k)]), where s_k is the share of the day's `em_gross` in credits of run k with r < 1 that day. Repair credits count at r = 1. A late credit counts at the r of its run on its `credit_date`, or at 1 without a run (§5.7, spec §8.4). A day without EM_g has θ. Stored as a percentage, like M1 to M8.
+- `theta_day`: max(θ_floor, θ × [Σ s_o r_o + (1 − Σ s_o)]), where s_o is the share of the day's `em_gross` in production credits whose run, method and `credit_date` match a day of an approved ramp with r < 1. Everything else counts at r = 1: other operations, repair credits, a late credit whose date is not one of the ramp's days. A day without EM_g has θ. Stored as a percentage, like M1 to M8.
 - `tm` = `theta_day` × `nam`.
-- `ramp_line_ids` (`ie.worker.day.ramp`): `run_id`, `day_number`, `r`, `share`, `allowance`; one line per run day, since late credits of two days of a run can be booked on one date. `allowance` splits the day's (θ − θ_day) × `nam` over its lines by share × (1 − r).
+- `ramp_line_ids` (`ie.worker.day.ramp`): `ramp_id`, `day_number`, `r`, `share`, `allowance`; one line per ramp day, since late credits of two days can be booked on one date. `allowance` splits the day's (θ − θ_day) × `nam` over its lines by share × (1 − r). The run, line, style, operation and curve are related, stored for grouping.
 - `em_unpaid`: the production earned minutes booked on their own date above `paid_minutes`, on a day that is not provisional (spec §5.1, DEC-46). `ie.period` counts such days.
 
 θ and θ_floor are read on the period's first day (DEC-21a).
-
-### 9.2 Leeway (spec §10.1)
-**`ie.worker.period.family`**, one line per family with EM_g in the period:
-- `family_id`, `proven` (by the period's first day: the period's own `ie.worker.period.proven_family_ids`, not `ie.skill.family`, which `ie_skill`'s step of the same close has already moved on), `em_period`;
-- `em_before`: Σ EM_g in the family dated before the period's first day, production and repair credits;
-- `leeway`: (k_learn − 1) × min(em_period, max(0, cap − em_before)) when the family is skill-evaluated and not proven, else 0.
 
 ### 9.3 Monthly figures
 Added to `ie.worker.period`:
@@ -1003,13 +1086,12 @@ Added to `ie.worker.period`:
 | `paid`, `os`, `nam` | Σ over worker-days |
 | `os_by_code` | Json: {code: minutes} |
 | `em_gross`, `dd`, `em_net` | Σ over worker-days |
-| `leeway` | Σ of the family lines |
-| `im` | `em_net + leeway` |
 | `tm` | Σ of the days' `tm` |
-| `excess` | max(0, `im − tm`) |
-| `m1`, `m2`, `m3` | `em_net ÷ nam`, `im ÷ nam`, `em_gross ÷ paid` |
+| `excess` | max(0, `em_net − tm`) |
+| `m1`, `m3` | `em_net ÷ nam`, `em_gross ÷ paid` |
 | `em_unpaid` | Σ over worker-days |
-| `mode`, `payable` | The period's mode; `payable` = live |
+
+**`ie.worker.period.family`:** one line per family with EM_g in the period: `family_id`, `skill_evaluated`, `proven` (on the period's first day: the record's own `proven_family_ids`), `em_period`. For the worker's sheet and the *Proven Families* filter of the reports. No pay figure reads it.
 
 Minutes with 2 decimals, from unrounded sums. The period's state is `ie_skill`'s `period_state`.
 
@@ -1021,11 +1103,7 @@ Minutes with 2 decimals, from unrounded sums. The period's state is `ie_skill`'s
 - raises "IE period YYYY-MM is not closed" when that period is open or closing;
 - returns an empty record for a worker outside scope in a closed period, whose figures read as 0.
 
-Payroll reads `excess`, `grade` and the other fields. The record holds no money.
-
-### 9.5 Shadow and live
-- **Switching to live** is a new version of `ie.mode` dated on a month's first day.
-- **Both modes** compute everything the same way. Only `payable` differs.
+Payroll reads `excess`, `grade` and the other fields. The record holds no money, and does not say whether the month is paid: that is payroll's decision (spec §11.5).
 
 ---
 
@@ -1037,6 +1115,8 @@ Payroll reads `excess`, `grade` and the other fields. The record holds no money.
 - every earlier period of the company is closed;
 - `attendance_through ≥ date_to` (`ie_time`);
 - no grant dated in the period is `requested` (`ie_time`, TD-77, spec DEC-33 as amended 2026-12-18): *"%(count)s grant requests dated in the period are waiting for approval."*
+- no SAM version dated in the period is `requested` (`ie_base`, TD-87);
+- no ramp whose operation has a production day in the period is `requested` (`ie_incentive`, TD-86).
 
 Open review items do not block the close (spec DEC-33); their count is shown.
 
@@ -1053,8 +1133,9 @@ On an error everything rolls back, the period returns to `open`, and the error g
 **After close:**
 - builders skip the period;
 - grants, defects, repairs, grade decisions and credit changes booked in it are refused;
-- late credits are booked in the first open period, with the SAM and run of their credit date (§5.6, §5.7);
-- SAM versions dated in it cannot be created, changed or deleted (§5.2).
+- late credits are booked in the first open period, with the SAM and the operation's ramp of their credit date (§5.6, §9.2);
+- SAM versions dated in it cannot be created, changed, deleted or decided (§5.2);
+- ramps whose operation started in it cannot be decided or sent back (§9.1).
 
 There is no reopening.
 
@@ -1069,7 +1150,7 @@ There is no reopening.
 | 8.3 | Lost time by code, line and worker | worker-day off-standard lines |
 | 8.4 | Quality (TD-81): the worker and family defect rate in the skill screens (8.11); failed repairs by repairer, grouped in *Repairs*; defects by operation in the follow-up's pivot. Defects by code, checkpoint and line, DHU and the Pareto are QMS's quality report | evaluations; repairs; attributions; QMS |
 | 8.6 | Incentive health: projected excess, share above threshold, ramp days against normal days | monthly records, worker-days |
-| 8.8 | Class mix and overrides (`ie_base`); observed efficiency per run day against the curve | runs; `ie.run.observation` |
+| 8.8 | Runs with their labels (`ie_base`). Ramps: requests by state, style, line, approver and reason, with the allowance against the estimate. Observed efficiency by run day, and by the operation's own day beside the ramp's curve | runs; `ie.ramp`, `ie.worker.day.ramp`; `ie.run.observation` |
 | 8.9 | Grant audit: approved grants by code, requester, approver and line; refused requests by requester; worker-days with grants above paid minutes | grants, worker-days |
 | 8.10 | Idle time by worker, line and day | worker-days |
 | 8.11 | Grade review, skill matrix, decisions | monthly records, evaluations, family results, grade decisions |
@@ -1077,6 +1158,10 @@ There is no reopening.
 | 8.14 | The worker's monthly sheet, printed | monthly records |
 
 Lists, pivots and graphs on stored fields; Excel through the views' export.
+
+**`ie.run.observation` changes its grain** (step E): one row per run, date, worker and **method** instead of family, with `operation_day` (a dense rank of the operation's dates in the run), `ramp_id`, and `curve` from the ramp's day, 100% without one. A run's later days show the line's normal level beside its ramp days. Line and style efficiency (8.13) reads the same rows and gives the same totals.
+
+**No validation reports** (spec §14.2): the values are reviewed by hand from these screens.
 
 ---
 
@@ -1090,8 +1175,11 @@ Lists, pivots and graphs on stored fields; Excel through the views' export.
 | IE user (incl. payroll officers) | — | Read everything in IE |
 | IE line leader | — | Grant requests; repairs |
 | IE grant approver (`ie_time`) | — | Approving, refusing and sending back grants, within paid minutes and the codes' caps (TD-77) |
-| IE engineer | — | Master data, SAM, run overrides, grade decisions (approve, reject with a reason, set by hand). As MRP administrators: methods on OB operations, ramp classes and product types on styles, sections (TD-73) |
-| IE manager | — | All of the above except approving grants; periods and the close; the IE start date and parameters |
+| IE engineer | — | Master data, family scores, entering SAM versions, requesting ramps, grade decisions (approve, reject with a reason, set by hand). As MRP administrators: methods on OB operations, product types on styles, sections (TD-73) |
+| IE SAM approver (`ie_base`) | — | Approving, refusing and sending back SAM versions, never their own (TD-87) |
+| IE ramp approver (`ie_incentive`) | — | Approving, refusing and sending back ramps, never their own (TD-86): production planning |
+| IE parameter manager (`ie_base`) | — | IE parameters, dated ahead (TD-88): a small management group |
+| IE manager | — | Everything an engineer and a line leader can; periods and the close; the IE start date. Reads parameters. The four decisions above and the grants need their own groups |
 | QC user | — | Attributions on their inspections; repairs and their results (TD-78) |
 | MRP manager | Everything a supervisor can (implied); sections | Nothing by itself: production managers who approve grants get *Grant Approver* |
 
@@ -1114,7 +1202,7 @@ Lists, pivots and graphs on stored fields; Excel through the views' export.
 | Unscanned detection | `mes_capture` | `[P 15 min]` |
 | Credit enrichment and runs | `ie_base` | `[P 5 min]` |
 | Next period ahead, waiting bookings, operation times of versions coming into force | `ie_base` | Daily |
-| Bundle minutes, worker-days, monthly records of open periods: a full rebuild (TD-76) | `ie_time` and later | Nightly; hourly once the simulation shows it is quick |
+| Ramps attached and their days, bundle minutes, worker-days, monthly records of open periods: a full rebuild (TD-76, TD-86) | `ie_time` and later | Nightly; hourly once the simulation shows it is quick |
 | Close | `ie_base` | On demand |
 
 Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
@@ -1129,6 +1217,7 @@ Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
 | Worker-days | ≈ 150 | ≈ 4,000 | ≈ 48,000 |
 | Worker-day family lines | ≈ 300 | ≈ 8,000 | ≈ 100,000 |
 | Skill evaluations | | ≈ 750 | ≈ 9,000 |
+| Ramps and their days | a few | tens | hundreds |
 
 - **Indexes:** as in §3.5, §3.6 and §5.6, plus `(ie_period_id)`, `(employee_id, ie_date)`, `(line_id, credit_date)` and the partial index on `ie_to_enrich` on credits.
 - **Uploads:** offline-first means workers never wait for the server, so `workers = 2` limits upload throughput only. The V5 test measures it (§14.3).
@@ -1170,7 +1259,7 @@ Judging runs inside each sync call (§3.7). It is small: one coupon's scans.
 
 ---
 
-## 15. Setup before shadow mode
+## 15. Setup before the start
 Data and configuration, not design:
 - **Badges:** a Badge ID and printed card for every worker who scans; none exist today.
 - **Accounts:** install `auth_totp_mail_enforce` and enforce two-factor login for employees (MES-20); outgoing mail must work, since users without an authenticator app get codes by email.
@@ -1179,17 +1268,17 @@ Data and configuration, not design:
 - **Devices and users:**
   - company-owned devices locked to the app (kiosk or screen pinning), each with a register entry and a token;
   - the factory's fixed public IP in the server-wide allowed networks;
-  - Odoo users for the line leaders who request grants, the production managers who approve them (*Grant Approver*) and the supervisors who work the review list, with two-factor login (MES-20).
+  - Odoo users for the line leaders who request grants, the production managers who approve them (*Grant Approver*), the planners who approve ramps (*Ramp Approver*), the person who approves SAMs (*SAM Approver*, not the engineer who enters them), the parameter managers and the supervisors who work the review list, with two-factor login (MES-20).
   - Caps per worker-day on the off-standard codes where the IE wants them; none are set at the start (spec §5.2).
 - **Optional, outside the module:** an nginx rule limiting `/mes` to the factory address, and a request-rate limit like the one on `/web/login`.
 - **Master data:**
-  - machine types; families on their machine types, with grades; methods with SAM versions; product types on styles;
+  - machine types; families on their machine types, **settled and scored before the start** (spec §3.1), the grading thresholds tried on this list first (OPEN-01); methods with SAM versions, approved in bulk by a second person; product types on styles;
   - sections; BoM operations pointing to methods and naming their sections;
-  - ramp classes (R1–R3, difficulty) on styles;
   - `ie_is_line` on sewing lines, with `costs_hour = 0` and a capacity of 1 (TD-64, TD-74).
-- **Start IE** for the garment company (§5.5): the start date (the first day of the first shadow month), its periods and the IE parameters, with `ie.mode` = shadow. Runs in its first 90 days get no ramp unless the IE overrides them (spec DEC-13).
+- **Start IE** for the garment company (§5.5): the start date, its periods and the IE parameters. **Do it before the start date comes,** since the starting values are locked from that day (TD-88). In the first 90 days the system does not know what the lines made before: the ramp approver judges from their own knowledge (spec §8.2).
 - **Attendance:** imports kept up to date, and `attendance_through` set after each import. *Attendance Complete Through* is set when payroll closes attendance, and the IE period is closed only after that: attendance corrected after the IE close never reaches the closed period. The two are linked by procedure, not in code (2026-12-18).
-- **No initial grades:** every worker starts G1 at the first shadow period; shadow mode gives the evaluations their data (spec §9.8).
+- **No initial grades:** every worker starts G1 in the first period; the first months give the evaluations their data (spec §9.8).
+- **Whether the first months are paid** is payroll's and management's decision (spec §14), not a setting here.
 
 ---
 
@@ -1197,7 +1286,7 @@ Data and configuration, not design:
 
 | Module | Effect |
 |--------|--------|
-| `l10n_vn_payroll` | Its design (Payroll Technical Design v0.7 §10.4) reads `ie_units` and an attainment from `ie_period_record`. IE v1 provides `excess` and the approved grade instead, and no attainment (Peter, 2026-12-10). Payroll's design is updated through payroll's own workflow, which plans around IE (TD-OPEN-12). |
+| `l10n_vn_payroll` | Its design (Payroll Technical Design v0.7 §10.4) reads `ie_units` and an attainment from `ie_period_record`. IE v1 provides `excess` and the approved grade instead, and no attainment (Peter, 2026-12-10). It also has to settle how the grade leads to a pay level, and attainment while a worker learns a new family (spec OPEN-20). Payroll's design is updated through payroll's own workflow, which plans around IE (TD-OPEN-12). |
 | `mrp_bom_conversion_cost` | Unaffected. Valuation from IE's SAM is deferred. |
 | `hr_attendance_day` | Read only, through `_attendance_days` and `hr.attendance` write dates. |
 | `qms_catalog`, `qms_quality_control` | Defect codes, and the failed inspection lines QC attributes (TD-78). |
@@ -1215,11 +1304,11 @@ Data and configuration, not design:
 | TD-OPEN-08 | Who reads monthly records: every IE user, for now (§12). |
 | TD-OPEN-10 | **Closed 2026-12-14:** settled in `docs/modules/mes_terminal.md` (plain classic scripts, IndexedDB stores, generated sounds, routes without extensions, the app at `/mes/`). |
 | TD-OPEN-11 | Ticket paper format and printer (MES OPEN-M3). |
-| TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16). |
+| TD-OPEN-12 | Payroll's read of IE: `excess` and the grade instead of units and attainment (§16); the grade's pay level and learners' attainment (spec OPEN-20). |
 | TD-OPEN-13 | **Closed 2026-12-17:** TD-59 and TD-60 agreed with `ie_time`'s module doc. TD-53, 57, 62, 63 and 64 were agreed on 2026-12-12; TD-54, 55 and 58 on 2026-12-14; TD-61 and TD-65 on 2026-12-15. DEC-21a (parameter dates) and TD-51 agreed on 2026-12-18. |
 | TD-OPEN-18 | **`mes_capture`'s lock (2026-12-18):** `mes.bundle._mes_lock` is a plain `SELECT … FOR UPDATE` (`addons/mes_capture/models/mes_bundle.py:254-259`). Under repeatable read, two syncs carrying the first scan of the same coupon at once may both find no credit, and the second may hit the unique index on active credits (`mes_credit_active_uniq`): its event would be stored as an error instead of retried. Touching the bundle row instead turns the second into a serialization failure, which `mes_capture` step 2.1 re-raises for a retry. A test first; then the change, as a small `mes_capture` step. The same touch would close the remaining gap of TD-77's approval lock. |
-| TD-OPEN-16 | **Watch, shadow mode (2026-12-18):** family shares of credits without bundle minutes. On a mixed day, credits set by hand, moved or late have earned minutes but no bundle minutes, so their family gets earned minutes without a share of NAM, which raises its efficiency. Measured in shadow mode; no spec change. A possible rule, not adopted: such credits count their standard minutes as bundle time for the shares. **Repairs added 2026-12-21:** a worker who sews part of the day and repairs in another family has the same effect, and it is larger for a regular repairer. **2026-12-22:** scanned repairs now have bundle minutes (TD-82); repairs set by hand remain in this watch. |
-| TD-OPEN-19 | **Watch, shadow mode (2026-12-22):** repair time against the SAM (spec OPEN-17). Repair credits' pace (earned ÷ bundle minutes) by operation, against production pace; a repair factor only if the data shows a consistent gap. |
+| TD-OPEN-16 | **Watch, first months (2026-12-18):** family shares of credits without bundle minutes. On a mixed day, credits set by hand, moved or late have earned minutes but no bundle minutes, so their family gets earned minutes without a share of NAM, which raises its efficiency. Measured in the first months; no spec change. A possible rule, not adopted: such credits count their standard minutes as bundle time for the shares. **Repairs added 2026-12-21:** a worker who sews part of the day and repairs in another family has the same effect, and it is larger for a regular repairer. **2026-12-22:** scanned repairs now have bundle minutes (TD-82); repairs set by hand remain in this watch. |
+| TD-OPEN-19 | **Watch, first months (2026-12-22):** repair time against the SAM (spec OPEN-17). Repair credits' pace (earned ÷ bundle minutes) by operation, against production pace; a repair factor only if the data shows a consistent gap. |
 | TD-OPEN-17 | **Watch, simulation (2026-12-18):** bundle groups ending at the cap. Calendar breaks are lunch lines only (`odoo/addons/hr_contract/models/hr_employee.py:225-245`), so a day's last bundle without a finish runs overnight into the cap (spec TC-CAP-08a) and gives its family up to 3 × its standard minutes. The simulation measures the share of groups at the cap. |
 | TD-OPEN-15 | **Closed 2026-12-23** (Peter): adopted as the ramp allowance, on the worker-day's ramp lines (TD-84). Per run, the minutes the ramp gave away, Σ (θ − θ_day) × NAM over its ramp days. |
 | TD-OPEN-14 | **Closed 2026-12-14.** Cancelling an MO cancels its bundles and keeps their credits; the reference set includes bundles of MOs done within the last 7 days (§3.9, §3.11). Was: for `mes_capture` step 2: what cancelling an MO does to bundles that already hold credits (spec §4.1 "a cancelled bundle earns nothing" against refusing to cancel a credited bundle), and whether the reference set includes bundles of done MOs, whose late scans are valid. |
@@ -1232,11 +1321,14 @@ Data and configuration, not design:
 | FLAG-TECH-16 Offline capture, ordering, review list | §3.5–3.8, §4, TD-55 |
 | FLAG-TECH-17 Bundle time and shares | §6.3, §6.4 |
 | FLAG-TECH-18 Attendance | §6.2, §6.4, TD-60 |
-| FLAG-TECH-19 Parameters | §5.5, TD-61 |
+| FLAG-TECH-19 Parameters | §5.5, TD-61, TD-88 |
 | FLAG-TECH-20 Close | §10 |
 | FLAG-TECH-21 Defect limit | §7.1 |
 | FLAG-TECH-22 Payroll read | §9.4 |
 | FLAG-TECH-23 Grant approval | §6.1, TD-77 |
+| FLAG-TECH-24 Ramps per operation | §9.1, §9.2, TD-86 |
+| FLAG-TECH-25 Control | §5.2 (SAM), §5.5 (parameters), TD-87, TD-88 |
+| FLAG-TECH-26 Family grades | §5.2, §8.3, TD-85 |
 | FLAG-TECH-M1 MO split, merge, quantity change | §3.2: cancel, backorder (TD-63). Splitting and merging MOs that have open bundles are refused (`_pre_action_split_merge_hook`). A change of MO quantity is free: bundle quantities stand on their own |
 | FLAG-TECH-M2 Code formats | §3.3, TD-57 |
 | FLAG-TECH-M3 PWA | §4 |
@@ -1285,3 +1377,5 @@ Data and configuration, not design:
 | 1.0 | 2026-12-23 | Before `ie_skill` (Peter; `docs/modules/ie_skill.md`). TD-83, §5.5, §8, §9.2: `ie.inactive_days` 365, a grade by hand counts as activity; decisions made on the current period's record; no `skill_evaluated` snapshot; records stop after inactivity and archived employees get no proposals; the leeway reads the monthly record's proven families, since the close refreshes the current results before the pay step. |
 | 1.0 | 2026-12-23 (before `ie_incentive`) | New TD-84 (Peter; spec DEC-46; `docs/modules/ie_incentive.md`). §5.7, §9.1, §9.3, §10, §11; TD-OPEN-15 closed. Capture monitoring (8.12) deferred, 8.13 and 8.14 added. |
 | 1.0 | 2026-12-26 | §1: `ie_quality`, `ie_skill` and `ie_incentive` done; every v1 module is built. |
+| 1.0 | 2026-12-26 (difficulty, ramps and control) | Spec DEC-11, DEC-13 and DEC-29 revised, DEC-07 and DEC-16 removed, DEC-47 (Peter). **New, proposed:** TD-85 (family scores and the derived grade), TD-86 (`ie.ramp` in `ie_incentive`, per line, style and method), TD-87 (SAM versions by approval), TD-88 (parameters under control), TD-89 (no leeway, no mode).<br>• **Rewritten:** §5.7 (runs as facts, without a class), §9 (ramps, θ per ramped operation, the monthly figures without the leeway); §5.5 *Editing*.<br>• **Changed:** §1 with the steps A to E, §5.1–5.4, §5.6, §8.1, §8.3, §10–13, §15–17; notes on TD-61, 65, 72, 75, 83, 84 and in §0.2. |
+| 1.0 | 2026-12-26 (agreed) | TD-85 to TD-89 agreed (Peter), with one change: an approved ramp that breaks the 90-day rule gets a warning, `recent_style`, instead of a refusal (TD-86, §9.1). |

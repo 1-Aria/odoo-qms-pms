@@ -34,10 +34,6 @@
             <p t-if="not sheet['closed']" class="border p-2 mb-2">
                 <strong>Số liệu tạm tính</strong><t t-if="sheet['through']"> đến hết ngày <t t-out="sheet['through']"/></t>. Tháng này chưa chốt.
             </p>
-            <!-- Trial period: for information only, not used to calculate a bonus. -->
-            <p t-if="not sheet['payable']" class="border p-2 mb-2">
-                <strong>Giai đoạn chạy thử:</strong> số liệu chỉ để tham khảo, chưa dùng để tính thưởng.
-            </p>
             <!-- Some days have output but not enough recorded working time: check your attendance. -->
             <p t-if="sheet['check_attendance']" class="border p-2 mb-2">
                 Có ngày có sản lượng nhưng giờ công ghi nhận bị thiếu. Vui lòng kiểm tra lại chấm công.
@@ -72,12 +68,8 @@
                     <td class="text-end"><span t-out="o.dd" t-options="minutes"/></td>
                 </tr>
                 <tr>
-                    <td>Cộng: hỗ trợ khi làm nhóm công đoạn chưa đạt</td><!-- Plus: support in families not yet proven -->
-                    <td class="text-end"><span t-out="o.leeway" t-options="minutes"/></td>
-                </tr>
-                <tr>
                     <td><strong>Sản lượng được tính</strong></td><!-- Output counted -->
-                    <td class="text-end"><strong t-out="o.im" t-options="minutes"/></td>
+                    <td class="text-end"><strong t-out="o.em_net" t-options="minutes"/></td>
                 </tr>
             </table>
             <!-- Standard minutes = quantity × the operation's standard time. -->
@@ -110,7 +102,6 @@
                         <th>Nhóm công đoạn</th><!-- Family -->
                         <th class="text-end">Sản lượng (phút chuẩn)</th><!-- Output (standard minutes) -->
                         <th>Tay nghề đầu tháng</th><!-- Skill at the start of the month -->
-                        <th class="text-end">Hỗ trợ (phút)</th><!-- Support (minutes) -->
                     </tr>
                     <tr t-foreach="sheet['families']" t-as="family">
                         <td t-out="family['name']"/>
@@ -121,7 +112,6 @@
                             <t t-elif="family['state'] == 'not_yet'">Chưa đạt</t>
                             <t t-else="">Không xét</t>
                         </td>
-                        <td class="text-end"><span t-out="family['leeway']" t-options="minutes"/></td>
                     </tr>
                 </table>
             </t>

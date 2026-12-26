@@ -1,9 +1,8 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 {
     "name": "IE Incentive",
-    "summary": "Industrial engineering bonus: thresholds with ramp-up, learner leeway and the monthly "
-    "excess minutes payroll reads",
-    "version": "18.0.4.0.0",
+    "summary": "Industrial engineering bonus: thresholds, ramps and the monthly excess minutes payroll reads",
+    "version": "18.0.5.0.0",
     "author": "1-Aria",
     "website": "https://github.com/1-Aria/odoo-qms-pms",
     "license": "AGPL-3",

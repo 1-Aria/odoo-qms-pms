@@ -40,14 +40,15 @@ class TestWorkerSheet(IeIncentiveCommon):
         text = self._sheet(record)
         for part in ("THÁNG 10/2026", a.name, "G2", "IE Test Sewing", self.line_1.name):
             self.assertIn(part, text)
-        for value in (12480, 300, 150, 12030, 9000, 40, 360, 9320, 8421, 899):
+        for value in (12480, 300, 150, 12030, 9000, 40, 8960, 8421, 539):
             self.assertIn(self._number(value), text)
         self.assertIn(f"{self._number(70, 1)}%", text)
-        # the families: hemming not proven, with its support
+        self.assertNotIn("hỗ trợ", text.lower())
+        # the families with their skill at the start of the month
         values = record._ie_sheet_values()
         self.assertEqual(
-            {family["name"]: (family["state"], family["leeway"]) for family in values["families"]},
-            {"Seam join": ("proven", 0), "Hemming": ("not_yet", 360)},
+            {family["name"]: family["state"] for family in values["families"]},
+            {"Seam join": "proven", "Hemming": "not_yet"},
         )
         self.assertNotIn("Còn thiếu", text)
         self.assertNotIn("được giảm trong những ngày", text)
@@ -56,14 +57,13 @@ class TestWorkerSheet(IeIncentiveCommon):
         record = self._example()
         text = self._sheet(record)
         self.assertIn("Số liệu tạm tính đến hết ngày 01/10/2026", text)
-        self.assertIn("Giai đoạn chạy thử", text)
+        self.assertNotIn("Giai đoạn chạy thử", text)
         self.assertNotIn("kiểm tra lại chấm công", text)
         # output above paid time, while it can still be corrected
         record.em_unpaid = 24
         self.assertIn("kiểm tra lại chấm công", self._sheet(record))
-        # closed, in live mode: no note left
-        period = self._period(OCT)
-        period.sudo().write({"state": "closed", "mode": "live"})
+        # closed: no note left
+        self._set_state(OCT, "closed")
         text = self._sheet(record)
         self.assertIn("Phiếu này không phải là phiếu lương", text)
         for note in ("Số liệu tạm tính", "Giai đoạn chạy thử", "kiểm tra lại chấm công"):

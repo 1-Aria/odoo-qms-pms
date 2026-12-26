@@ -1,6 +1,6 @@
 - *Bonus → Monthly Records* shows each worker's month, up to yesterday while the month is open. The form shows the
-  figures and the families behind the leeway. In shadow mode they are complete but not payable.
-- Payroll reads closed months only.
+  figures and the families the worker made in the month.
+- Payroll reads closed months only, and decides from which month a bonus is paid.
 - *Time → Worker-Days* shows each day's threshold and threshold minutes. The form's *Ramp* page shows the runs
   that lowered it.
 - Before closing a month, look at *Bonus → Paid Time to Check*: on these days a worker earned more minutes than

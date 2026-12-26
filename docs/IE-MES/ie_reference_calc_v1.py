@@ -32,20 +32,19 @@ import sys
 P1 = {
     "theta": 0.70, "theta_floor": 0.30,          # §8.4
     "k_def": 1.0,                                # §6.3
-    "k_learn": 1.20, "leeway_cap": 2400.0,       # §10.1
     "eff_min": 0.80, "dr_max": 0.015,            # §9.4
     "min_volume": 600.0, "window_days": 60,      # §9.3
     "inactive_days": 365,                        # §9.7
-    "grades": [("G4", 6, 2), ("G3", 4, 1), ("G2", 2, 0)],   # §9.5: (grade, families, of which Grade A)
-    "ramp": {                                    # §8.3: r(d) per run day; r = 1 after the list
-        "R0": [],
+    "family_a": (5, 2), "family_c": 3,           # §3.5: A = H + J >= 5 and Q >= 2; C = H + J <= 3
+    # §9.5: (grade, families, of which Grade A, of which Grade B or A)
+    "grades": [("G4", 6, 2, 0), ("G3", 4, 1, 0), ("G2", 2, 0, 1)],
+    "ramp": {                                    # §8.3: r(d) per day of the operation; r = 1 after the list
         "R1": [0.75, 0.90],
         "R2": [0.500, 0.6875, 0.875],
         "R3": [0.40, 0.55, 0.70, 0.85, 0.95],
     },
-    "default_class": "R1",                       # §8.2
-    "run_break_days": 2, "repeat_days": 90,      # §8.1, §8.2 (the repeat window is also the start window)
-    "return_days": 365,                          # §8.2 (DEC-13 amended 2026-12-15)
+    "run_break_days": 2, "repeat_days": 90,      # §8.1, §8.2 (no ramp within the repeat window)
+    "return_days": 365,                          # §8.1 (labels only)
     "bundle_cap": 3.0, "combined_gap_min": 2.0,  # §9.2
     "repeat_window_s": 30, "undo_window_s": 60,  # §4.2, MES-12
     "identity_timeout_h": 2.0,                   # MES-11
@@ -63,7 +62,7 @@ PS01 = {
     5: ("Side seam", "Seam join", "C", True, 1.20),
     6: ("Sleeve hem", "Hemming", "C", True, 0.90),
     7: ("Bottom hem", "Hemming", "C", True, 0.80),
-    8: ("Buttonhole & button sew", "Buttonholing", "C", False, 1.70),
+    8: ("Buttonhole & button sew", "Buttonholing", None, False, 1.70),
 }
 DAY = 480                       # paid minutes per normal day (fixture F2)
 DAYS = 26                       # working days in the fixture month
@@ -161,57 +160,77 @@ def inactive(days_without_credits, p=P):
     return days_without_credits >= p["inactive_days"]
 
 
+def family_grade(q, h, j, p=P):
+    """§3.5 (DEC-11 revised 2026-12-26): a family's grade from its scores; None without scores."""
+    if None in (q, h, j):
+        return None
+    hj_a, q_a = p["family_a"]
+    if h + j >= hj_a and q >= q_a:
+        return "A"
+    return "C" if h + j <= p["family_c"] else "B"
+
+
 def grade(families, p=P):
     """§9.5, the profile's grade. families: list of (proven, grade, skill_evaluated)."""
     q = [g for ok, g, se in families if ok and se]
-    n, a = len(q), sum(1 for g in q if g == "A")
-    for name, nmin, amin in p["grades"]:
-        if n >= nmin and a >= amin:
+    n, a, ba = len(q), sum(1 for g in q if g == "A"), sum(1 for g in q if g in ("A", "B"))
+    for name, nmin, amin, bamin in p["grades"]:
+        if n >= nmin and a >= amin and ba >= bamin:
             return name
     return "G1"
 
 
-def leeway(em_this, em_before, p=P):
-    """§10.1, for one family not yet proven by the period's first day."""
-    return (p["k_learn"] - 1) * min(em_this, max(0.0, p["leeway_cap"] - em_before))
-
-
-def r_of(cls, day, p=P):
-    curve = p["ramp"][cls]
-    return curve[day - 1] if day <= len(curve) else 1.0
+def r_of(curve, day, p=P):
+    """§8.3: r on the operation's production day in the run; None: no approved ramp."""
+    values = p["ramp"][curve] if curve else []
+    return values[day - 1] if day <= len(values) else 1.0
 
 
 def theta_day(shares, p=P):
-    """§8.4. shares: list of (s_k, r_k) for ramping runs that day."""
+    """§8.4. shares: list of (s_o, r_o) for the ramped operations the worker earned in that day."""
     s = sum(x for x, _ in shares)
     raw = p["theta"] * (sum(x * r for x, r in shares) + (1 - s))
     return max(p["theta_floor"], raw)
 
 
-def excess(im, tm):
-    return max(0.0, im - tm)
+def excess(emn, tm):
+    """§10.3 (no leeway since 2026-12-26)."""
+    return max(0.0, emn - tm)
 
 
-LOWER = {"R3": "R2", "R2": "R1", "R1": "R0", "R0": "R0"}
+def ramp_requestable(days_since_style, p=P):
+    """§8.2: refused by rule when the line made the style within the repeat window.
+
+    days_since_style: days from the line's last production day of the style; None: never, or unknown."""
+    return days_since_style is None or days_since_style > p["repeat_days"]
 
 
-def run_class(style_class, earlier_run_ends=(), days_after_start=None, p=P):
-    """§8.2 (DEC-13 amended 2026-12-15): difficulty lowered by familiarity.
-
-    style_class       the style's class R1-R3, or None for the default class
-    earlier_run_ends  for each earlier run of the style on this line, the days from its
-                      last production day to the new run's first day
-    days_after_start  days from the company's IE start date to the run's first day;
-                      the first repeat_days days (0 to repeat_days - 1) have no ramp
-    """
+def run_label(days_since_style, days_after_start=None, p=P):
+    """§8.1: information for the approver; it decides nothing."""
     if days_after_start is not None and days_after_start < p["repeat_days"]:
-        return "R0"
-    if earlier_run_ends and min(earlier_run_ends) <= p["repeat_days"]:
-        return "R0"
-    cls = style_class or p["default_class"]
-    for _ in [d for d in earlier_run_ends if d <= p["return_days"]]:
-        cls = LOWER[cls]
-    return cls
+        return "start"
+    if days_since_style is None or days_since_style > p["return_days"]:
+        return "new"
+    return "repeat" if days_since_style <= p["repeat_days"] else "return"
+
+
+def ramp_minutes(curve, share, line_nam, p=P):
+    """§8.2: the approver's estimate: the threshold minutes a ramp gives away on an operation with
+    this share of the garment SAM, on a line with this NAM per day."""
+    return sum((p["theta"] - theta_day([(1.0, r)], p)) * share * line_nam for r in p["ramp"][curve])
+
+
+def sam_in_force(versions, date):
+    """§3.3: the latest approved version dated on or before the date; 0 without one.
+    versions: list of (date, SAM, approved)."""
+    dated = [(d, sam) for d, sam, approved in versions if approved and d <= date]
+    return max(dated)[1] if dated else 0.0
+
+
+def parameter_change(date_from, today):
+    """§12.1: a version may be added, corrected or withdrawn only while it lies ahead, on the first
+    day of a month. date_from, today: (year, month, day)."""
+    return date_from > today and date_from[2] == 1
 
 
 def grant_approvable(paid, approved, minutes, cap=None, approved_in_code=0.0):
@@ -388,6 +407,17 @@ def _():
     return {"before": em(100, 1.40), "after": em(100, 1.55), "late": em(100, 1.40)}
 
 
+@case("TC-EM-11")
+def _():
+    def sleeve(approved):
+        return sam_in_force([((2026, 10, 1), 1.40, True), ((2026, 11, 1), 1.55, approved)], (2026, 11, 5))
+    new = [((2026, 11, 1), 0.90, False)]
+    new_approved = [((2026, 11, 1), 0.90, True)]
+    return {"waiting": em(100, sleeve(False)), "approved": em(100, sleeve(True)),
+            "no SAM": em(50, sam_in_force(new, (2026, 11, 5))),
+            "new approved": em(50, sam_in_force(new_approved, (2026, 11, 5)))}
+
+
 # ---- 4. Metrics -------------------------------------------------------------------------
 @case("TC-MET-01")
 def _():
@@ -491,12 +521,12 @@ def _():
 
 @case("TC-SK-09")
 def _():
-    hem = family_result(0.75, 0.010, 2000, 2200, "proven")
-    assert hem == "below"
-    profile = grade([(True, "C", True), (hem == "proven", "C", True)])  # Seam join, Hemming
+    slv = family_result(0.75, 0.010, 2000, 1430, "proven")
+    assert slv == "below"
+    profile = grade([(True, "C", True), (slv == "proven", "B", True)])  # Hemming, Sleeve setting
     assert profile == "G1" and grade_proposal(profile, "G2") == "downgrade"
-    hem = family_result(0.82, 0.010, 2000, 2200, hem)
-    assert grade_proposal(grade([(True, "C", True), (hem == "proven", "C", True)]), "G2") is None
+    slv = family_result(0.82, 0.010, 2000, 1430, slv)
+    assert grade_proposal(grade([(True, "C", True), (slv == "proven", "B", True)]), "G2") is None
     return {}
 
 
@@ -518,14 +548,44 @@ def _():
 def _():
     A = [(True, "C", True), (True, "C", True)]                       # Seam join, Hemming
     B = [(True, "C", True), (False, "B", True)]                      # Hemming; Sleeve setting not yet
+    B_later = [(True, "C", True), (True, "B", True)]
     C = [(True, "A", True), (True, "A", True), (True, "B", True),
          (True, "B", True), (True, "B", True), (True, "C", True),   # Placket, Collar, Sleeve, Pocket, Cuff, Hemming
-         (True, "C", False)]                                         # Buttonholing, not skill-evaluated
+         (True, None, False)]                                        # Buttonholing, not skill-evaluated
     C5 = C[:5] + [C[6]]
     four_one_a = [(True, "A", True), (True, "B", True), (True, "B", True), (True, "C", True)]
-    nse = [(True, "C", False), (True, "C", True)]
-    got = [grade(A), grade(B), grade(C), grade(C5), grade(four_one_a), grade(nse)]
-    assert got == ["G2", "G1", "G4", "G3", "G3", "G1"], got
+    four_one_b = [(True, "B", True)] + [(True, "C", True)] * 3
+    six_c = [(True, "C", True)] * 6
+    nse = [(True, None, False), (True, "C", True)]
+    got = [grade(f) for f in (A, B, B_later, C, C5, four_one_a, four_one_b, six_c, nse)]
+    assert got == ["G1", "G1", "G2", "G4", "G3", "G3", "G2", "G1", "G1"], got
+    return {}
+
+
+@case("TC-SK-15")
+def _():
+    scores = {"Placket setting": (3, 3, 2), "Collar setting": (3, 3, 3), "Sleeve setting": (2, 2, 2),
+              "Seam join": (2, 1, 1), "Hemming": (2, 1, 1)}
+    got = {f: family_grade(*s) for f, s in scores.items()}
+    for __, family, g, skill_evaluated, __ in PS01.values():          # fixture F1 shows the same grades
+        assert (got[family] if skill_evaluated else None) == g, family
+    assert family_grade(1, 3, 3) == "B"                               # hard, but nobody sees a defect
+    assert family_grade(2, 3, 2) == "A" and family_grade(1, 3, 2) == "B"
+    assert family_grade(3, 2, 2) == "B"
+    assert family_grade(3, 1, 1) == family_grade(3, 2, 1) == "C"      # consequence alone lifts nothing
+    return {}
+
+
+@case("TC-SK-16")
+def _():
+    def profile(sleeve):
+        return grade([(True, family_grade(2, 1, 1), True), (True, sleeve, True)])   # Seam join, Sleeve setting
+    assert profile(family_grade(2, 2, 2)) == "G2"
+    rescored = profile(family_grade(2, 2, 1))                         # J from 2 to 1: Grade C
+    assert rescored == "G1" and grade_proposal(rescored, "G2") == "downgrade"
+    december = dict(P, family_c=4)                                    # Grade C threshold from 1 December
+    assert family_grade(2, 2, 2) == "B" and family_grade(2, 2, 2, december) == "C"
+    assert profile(family_grade(None, None, None)) == "G1"            # not scored yet
     return {}
 
 
@@ -535,12 +595,9 @@ def _():
     N = nam(DAYS * DAY, [300, 150])
     g = em(9000, 0.80) + em(1500, 1.20)
     d = dd(50, 0.80)
-    lw = leeway(em(1500, 1.20), 0)
-    im = g - d + lw
     tm = P["theta"] * N
-    return {"NAM": N, "EM_g": g, "DD": d, "EM_n": g - d, "LW": lw, "IM": im,
-            "M1": (g - d) / N * 100, "M2": im / N * 100, "M3": g / (DAYS * DAY) * 100,
-            "TM": tm, "X": excess(im, tm)}
+    return {"NAM": N, "EM_g": g, "DD": d, "EM_n": g - d, "M1": (g - d) / N * 100,
+            "M3": g / (DAYS * DAY) * 100, "TM": tm, "X": excess(g - d, tm)}
 
 
 def month_A():
@@ -554,10 +611,9 @@ def month_A():
 @case("TC-INC-02")
 def _():
     a, N, g, d = month_A()
-    im = g - d
     tm = P["theta"] * N
     return {"A": a, "NAM": N, "EM_g": g, "DD": d, "EM_n": g - d, "M1": (g - d) / N * 100,
-            "IM": im, "TM": tm, "X": excess(im, tm)}
+            "TM": tm, "X": excess(g - d, tm)}
 
 
 @case("TC-INC-03")
@@ -565,46 +621,25 @@ def _():
     N = nam(DAYS * DAY, [200, 100])
     g = em(7000, 0.90) + em(1900, 1.40)
     d = dd(40, 1.40)
-    lw = leeway(em(1900, 1.40), 0)
-    im = g - d + lw
     tm = P["theta"] * N
-    return {"NAM": N, "EM_g": g, "LW": lw, "IM": im, "TM": tm, "X": excess(im, tm),
-            "X without leeway": excess(g - d, tm), "M1": (g - d) / N * 100, "M2": im / N * 100}
+    return {"NAM": N, "EM_g": g, "DD": d, "EM_n": g - d, "TM": tm, "X": excess(g - d, tm),
+            "M1": (g - d) / N * 100}
 
 
 @case("TC-INC-04")
 def _():
     N = nam(DAYS * DAY, [150, 100])
     g = em(1500, 1.80) + em(1600, 1.60) + em(1200, 1.70) + em(700, 1.40)
-    d = dd(10, 1.80)
-    im = g - d
+    n = g - dd(10, 1.80)
     tm = P["theta"] * N
-    return {"NAM": N, "EM_g": g, "IM": im, "TM": tm, "short": tm - im, "X": excess(im, tm)}
-
-
-@case("TC-INC-05")
-def _():
-    return {"leeway": leeway(1500, 2000), "family IM": 1500 + leeway(1500, 2000),
-            "after cap": leeway(1500, 2400)}
-
-
-@case("TC-INC-06")
-def _():
-    th = P["theta"]
-    bar1 = theta_day([(1.0, r_of("R2", 1))])
-    learner_normal = th / P["k_learn"]
-    learner_day1 = bar1 / P["k_learn"]
-    return {"normal margin": (0.80 - th) * 100, "learner normal": learner_normal * 100,
-            "learner normal IM": learner_normal * P["k_learn"] * 100, "bar day1": bar1 * 100,
-            "day1 margin": (0.40 - bar1) * 100, "learner day1": learner_day1 * 100,
-            "learner day1 IM": learner_day1 * P["k_learn"] * 100}
+    return {"NAM": N, "EM_g": g, "EM_n": n, "TM": tm, "short": tm - n, "X": excess(n, tm)}
 
 
 @case("TC-INC-07")
 def _():
     return {"d1": theta_day([(1, r_of("R2", 1))]) * 100, "d2": theta_day([(1, r_of("R2", 2))]) * 100,
             "d3": theta_day([(1, r_of("R2", 3))]) * 100, "d4": theta_day([(1, r_of("R2", 4))]) * 100,
-            "half": theta_day([(0.5, r_of("R2", 1))]) * 100,
+            "other operation": theta_day([]) * 100, "half": theta_day([(0.5, r_of("R2", 1))]) * 100,
             "R3 raw": P["theta"] * r_of("R3", 1) * 100, "R3": theta_day([(1, r_of("R3", 1))]) * 100,
             "mixed": theta_day([(0.3, r_of("R2", 1)), (0.2, r_of("R1", 2))]) * 100}
 
@@ -613,101 +648,118 @@ def _():
 def _():
     n = 465
     ramp_eff = [0.40, 0.55, 0.70]
-    im_normal = DAYS * n * 0.79
-    im_co = (DAYS - 6) * n * 0.79 + 2 * sum(n * e for e in ramp_eff)
+    normal = DAYS * n * 0.79
+    new = (DAYS - 6) * n * 0.79 + 2 * sum(n * e for e in ramp_eff)
     tm_flat = DAYS * P["theta"] * n
     tm_ramp = (DAYS - 6) * P["theta"] * n + 2 * sum(theta_day([(1, r_of("R2", d))]) * n for d in (1, 2, 3))
-    x_n, x_f, x_r = excess(im_normal, tm_flat), excess(im_co, tm_flat), excess(im_co, tm_ramp)
-    return {"IM normal": im_normal, "IM changeovers": im_co, "TM flat": tm_flat, "TM ramp": tm_ramp,
+    x_n, x_f, x_r = excess(normal, tm_flat), excess(new, tm_flat), excess(new, tm_ramp)
+    return {"EM_n normal": normal, "EM_n new styles": new, "TM flat": tm_flat, "TM ramp": tm_ramp,
             "X normal": x_n, "X flat": x_f, "X ramp": x_r,
             "flat change": (x_f / x_n - 1) * 100, "ramp share": x_r / x_n * 100}
 
 
 @case("TC-INC-09")
 def _():
-    ims, n = [250, 450], 480
-    tm = sum(P["theta"] * n for _ in ims)
-    return {"TM": tm, "X": excess(sum(ims), tm),
-            "daily sum": sum(excess(i, P["theta"] * n) for i in ims)}
+    emn, n = [250, 450], 480
+    tm = sum(P["theta"] * n for _ in emn)
+    return {"TM": tm, "X": excess(sum(emn), tm),
+            "daily sum": sum(excess(e, P["theta"] * n) for e in emn)}
 
 
 @case("TC-INC-10")
 def _():
     a, N, g, d = month_A()
+    today = (2026, 11, 10)
+    assert parameter_change((2026, 12, 1), today)
+    assert not parameter_change((2026, 11, 1), today)       # in force: locked
+    assert not parameter_change((2026, 11, 15), today)      # not the first day of a month
+    assert not parameter_change((2026, 12, 15), today)
+    assert not parameter_change((2026, 12, 1), (2026, 12, 1))
     x_nov = excess(g - d, 0.70 * N)
     tm_dec = 0.72 * N
     return {"X Nov": x_nov, "TM Dec": tm_dec, "X Dec": excess(g - d, tm_dec)}
 
 
-# ---- 7. Ramp-up -----------------------------------------------------------------------
+# ---- 7. Runs and ramps -----------------------------------------------------------------
+def bar(curve, day=1, p=P):
+    """The bar of a full day on one operation, in percent."""
+    return theta_day([(1.0, r_of(curve, day, p))], p) * 100
+
+
 @case("TC-CO-01")
 def _():
-    def bar(cls):
-        return theta_day([(1, r_of(cls, 1))]) * 100
-    # style S, class R2: the line's earlier runs given as days since their last production day
-    s = {"first": run_class("R2", []), "after 60": run_class("R2", [60]),
-         "after 120": run_class("R2", [120]), "after year": run_class("R2", [400]),
-         "unset": run_class(None, [])}
-    assert tuple(s.values()) == ("R2", "R0", "R1", "R2", "R1")
-    # style H, class R3
-    h = {"H first": run_class("R3", []), "H one": run_class("R3", [182]),
-         "H two": run_class("R3", [120, 240]), "H three": run_class("R3", [120, 240, 330]),
-         "H year": run_class("R3", [400, 520])}
-    assert tuple(h.values()) == ("R3", "R2", "R1", "R0", "R3")
-    out = {f"bar {k}": bar(c) for k, c in s.items()}
-    out.update({f"bar {k}": bar(c) for k, c in h.items()})
-    return out
+    # Collar attach: R2 requested, waiting, then approved. Placket attach: R1 requested, refused.
+    return {"waiting": bar(None), "collar day 1": bar("R2", 1), "collar day 3": bar("R2", 3),
+            "placket refused": bar(None)}
 
 
 @case("TC-CO-02")
 def _():
-    # Mon, Tue: style S (days 1, 2); Wed, Thu: another style; Fri: S again -> 2 production days
-    # without S, so the run continues and Friday is ramp day 3.
-    gap = 2
-    day = 3 if gap <= P["run_break_days"] else 1
-    cls_new = run_class("R2", [5])   # variant: a 3-day break ends the run; S ran 5 days ago -> R0
-    # Variant, another style's late credit: S Mon, Tue; T Wed, Thu; no production Fri; S Sat.
-    # Sat continues the run (2 production days without S) until a T credit dated Fri arrives:
-    # then 3 production days without S, so Sat starts a new run; S's last day was 4 days before.
-    gap_before, gap_after = 2, 3
-    assert gap_before <= P["run_break_days"] < gap_after
-    sat_before = theta_day([(1, r_of("R2", 3))]) * 100
-    sat_after = theta_day([(1, r_of(run_class("R2", [4]), 1))]) * 100
-    return {"day3 bar": theta_day([(1, r_of("R2", day))]) * 100,
-            "new run bar": theta_day([(1, r_of(cls_new, 1))]) * 100,
-            "sat before": sat_before, "sat after": sat_after}
+    # Mon, Tue: style S; Wed, Thu: another style; Fri: S again -> 2 production days without S.
+    assert 2 <= P["run_break_days"] < 3
+    shoulder = ["Mon", "Tue", "Fri"]            # production days of each operation in the run
+    hem = ["Tue", "Fri"]                        # its first bundle arrives on Tuesday
+    out = {"shoulder Fri": bar("R2", shoulder.index("Fri") + 1),
+           "hem Tue": bar("R2", hem.index("Tue") + 1), "hem Fri": bar("R2", hem.index("Fri") + 1)}
+    # Variants: a 3-day break ends the run. The new run is a repeat, so no ramp can be requested.
+    assert run_label(5) == run_label(4) == "repeat"
+    assert not ramp_requestable(5) and not ramp_requestable(4)
+    out["new run"] = bar(None)
+    return out
+
+
+@case("TC-CO-04")
+def _():
+    assert [ramp_requestable(d) for d in (60, 90, 91, 400, None)] == [False, False, True, True, True]
+    assert [run_label(d) for d in (60, 90, 91, 365, 366, None)] == [
+        "repeat", "repeat", "return", "return", "new", "new"]
+    return {"no request": bar(None)}
+
+
+@case("TC-CO-05")
+def _():
+    # Collar attach: day 1 Fri 30 October, so Mon 2 November is its day 3, on October's curve.
+    # Bottom hem: day 1 Mon 2 November, on the curve dated 1 November.
+    november = dict(P, ramp=dict(P["ramp"], R2=[0.60, 0.80]))
+    return {"collar 2 Nov": bar("R2", 3), "hem 2 Nov": bar("R2", 1, november)}
 
 
 @case("TC-CO-06")
 def _():
-    # IE start date Fri 1 January 2027 (day 0)
-    start_run = run_class("R2", [], days_after_start=19)        # S starts on Line 1 on 20 January
-    later_run = run_class("R2", [], days_after_start=104)       # S starts on Line 2 on 15 April
-    assert (start_run, later_run) == ("R0", "R2")
-    return {"start bar": theta_day([(1, r_of(start_run, 1))]) * 100,
-            "override bar": theta_day([(1, r_of("R2", 1))]) * 100,
-            "later bar": theta_day([(1, r_of(later_run, 1))]) * 100}
+    # IE start date Fri 1 January 2027 (day 0): 20 January is day 19, 15 April is day 104.
+    assert run_label(None, days_after_start=19) == "start"
+    assert run_label(None, days_after_start=104) == "new"
+    assert ramp_requestable(None)
+    return {"not requested": bar(None), "approved": bar("R2", 1)}
 
 
 @case("TC-CO-07")
 def _():
-    # R3 run of S on Line 1: Fri 30 Oct day 1, Sat 31 Oct day 2; October closed.
-    # A credit dated 31 Oct arrives on 3 Nov and is booked on Sun 1 Nov: it counts at day 2's r
+    # R3 on collar attach of S on Line 1: Fri 30 Oct is its day 1, Sat 31 Oct day 2; October closed.
+    # A collar credit dated 31 Oct arrives on 3 Nov and is booked on Sun 1 Nov: it counts at day 2's r
     # and adds no production day, so Mon 2 Nov is day 3.
-    late_day = theta_day([(1, r_of("R3", 2))]) * 100
-    next_day = theta_day([(1, r_of("R3", 3))]) * 100
-    no_run = theta_day([(1, 1.0)]) * 100       # a late credit whose date was not a run day
-    return {"late credit bar": late_day, "2 Nov bar": next_day, "no run bar": no_run}
+    return {"late credit": bar("R3", 2), "2 Nov": bar("R3", 3), "no ramp": bar(None)}
+
+
+@case("TC-CO-08")
+def _():
+    garment = sum(op[4] for op in PS01.values())
+    line = 30 * DAY
+    two = theta_day([(0.5, r_of("R2", 1)), (0.5, r_of("R2", 2))])
+    return {"placket": ramp_minutes("R2", PS01[1][4] / garment, line),
+            "collar": ramp_minutes("R2", PS01[3][4] / garment, line),
+            "every operation": ramp_minutes("R2", 1.0, line),
+            "one worker": (P["theta"] - theta_day([(1.0, r_of("R2", 1))])) * DAY,
+            "two ramps bar": two * 100, "two ramps allowance": (P["theta"] - two) * DAY}
 
 
 # ---- 8. Payroll feed ------------------------------------------------------------------
 @case("TC-PAY-01")
 def _():
     a, N, g, d = month_A()
-    im = g - d
     tm = P["theta"] * N
-    return {"A": a, "NAM": N, "EM_g": g, "DD": d, "EM_n": g - d, "IM": im, "TM": tm,
-            "X": excess(im, tm), "M1": (g - d) / N * 100, "M2": im / N * 100}
+    return {"A": a, "NAM": N, "EM_g": g, "DD": d, "EM_n": g - d, "TM": tm,
+            "X": excess(g - d, tm), "M1": (g - d) / N * 100, "M3": g / a * 100}
 
 
 EXPECTED = {
@@ -727,6 +779,7 @@ EXPECTED = {
     "TC-EM-05": {"DD": "8.5"},
     "TC-EM-06": {"A DD": "3.6", "B repair credit": "3.6", "own repair net": "0.0"},
     "TC-EM-07": {"before": "140.0", "after": "155.0", "late": "140.0"},
+    "TC-EM-11": {"waiting": "140.0", "approved": "155.0", "no SAM": "0", "new approved": "45.0"},
     "TC-EM-10": {"waiting DD": "0", "DD": "3.6", "DD corrected": "2.4"},
     "TC-MET-01": {"M1": "76.4%", "M3": "70.0%", "gross": "77.2%", "M5": "9.4%", "M6": "86.2%",
                   "M7": "89.7%", "M8": "9.4%", "identity": "70.0%"},
@@ -743,33 +796,30 @@ EXPECTED = {
     "TC-SK-04": {"share": "60.0%", "NAM collar": "7,200", "Eff": "62.5%"},
     "TC-SK-05": {"NAM collar": "320", "NAM hem": "160"},
     "TC-SK-07": {"volume": "500"},
-    "TC-INC-01": {"NAM": "12,030", "EM_g": "9,000", "DD": "40", "EM_n": "8,960", "LW": "360", "IM": "9,320",
-                  "M1": "74.5%", "M2": "77.5%", "M3": "72.1%", "TM": "8,421", "X": "899"},
+    "TC-INC-01": {"NAM": "12,030", "EM_g": "9,000", "DD": "40", "EM_n": "8,960", "M1": "74.5%", "M3": "72.1%",
+                  "TM": "8,421", "X": "539"},
     "TC-INC-02": {"A": "13,680", "NAM": "13,280", "EM_g": "10,500", "DD": "36", "EM_n": "10,464",
-                  "M1": "78.8%", "IM": "10,464", "TM": "9,296", "X": "1,168"},
-    "TC-INC-03": {"NAM": "12,180", "EM_g": "8,960", "LW": "480", "IM": "9,384", "TM": "8,526", "X": "858",
-                  "X without leeway": "378", "M1": "73.1%", "M2": "77.0%"},
-    "TC-INC-04": {"NAM": "12,230", "EM_g": "8,280", "IM": "8,262", "TM": "8,561", "short": "299", "X": "0"},
-    "TC-INC-05": {"leeway": "80.0", "family IM": "1,580.0", "after cap": "0"},
-    "TC-INC-06": {"normal margin": "10.0", "learner normal": "58.3%", "learner normal IM": "70.0%",
-                  "bar day1": "35.0%", "day1 margin": "5.0", "learner day1": "29.2%",
-                  "learner day1 IM": "35.0%"},
-    "TC-INC-07": {"d1": "35.0%", "d2": "48.1%", "d3": "61.3%", "d4": "70.0%", "half": "52.5%",
-                  "R3 raw": "28.0%", "R3": "30.0%", "mixed": "58.1%"},
-    "TC-INC-08": {"IM normal": "9,551.1", "IM changeovers": "8,881.5", "TM flat": "8,463.0",
+                  "M1": "78.8%", "TM": "9,296", "X": "1,168"},
+    "TC-INC-03": {"NAM": "12,180", "EM_g": "8,960", "DD": "56", "EM_n": "8,904", "TM": "8,526", "X": "378",
+                  "M1": "73.1%"},
+    "TC-INC-04": {"NAM": "12,230", "EM_g": "8,280", "EM_n": "8,262", "TM": "8,561", "short": "299", "X": "0"},
+    "TC-INC-07": {"d1": "35.0%", "d2": "48.1%", "d3": "61.3%", "d4": "70.0%", "other operation": "70.0%",
+                  "half": "52.5%", "R3 raw": "28.0%", "R3": "30.0%", "mixed": "58.1%"},
+    "TC-INC-08": {"EM_n normal": "9,551.1", "EM_n new styles": "8,881.5", "TM flat": "8,463.0",
                   "TM ramp": "7,852.7", "X normal": "1,088.1", "X flat": "418.5", "X ramp": "1,028.8",
                   "flat change": "-61.5%", "ramp share": "94.6%"},
     "TC-INC-09": {"TM": "672", "X": "28", "daily sum": "114"},
     "TC-INC-10": {"X Nov": "1,168", "TM Dec": "9,561.6", "X Dec": "902.4"},
-    "TC-CO-01": {"bar first": "35.0%", "bar after 60": "70.0%", "bar after 120": "52.5%",
-                 "bar after year": "35.0%", "bar unset": "52.5%", "bar H first": "30.0%",
-                 "bar H one": "35.0%", "bar H two": "52.5%", "bar H three": "70.0%",
-                 "bar H year": "30.0%"},
-    "TC-CO-02": {"day3 bar": "61.3%", "new run bar": "70.0%", "sat before": "61.3%", "sat after": "70.0%"},
-    "TC-CO-06": {"start bar": "70.0%", "override bar": "35.0%", "later bar": "35.0%"},
-    "TC-CO-07": {"late credit bar": "38.5%", "2 Nov bar": "49.0%", "no run bar": "70.0%"},
+    "TC-CO-01": {"waiting": "70.0%", "collar day 1": "35.0%", "collar day 3": "61.3%", "placket refused": "70.0%"},
+    "TC-CO-02": {"shoulder Fri": "61.3%", "hem Tue": "35.0%", "hem Fri": "48.1%", "new run": "70.0%"},
+    "TC-CO-04": {"no request": "70.0%"},
+    "TC-CO-05": {"collar 2 Nov": "61.3%", "hem 2 Nov": "42.0%"},
+    "TC-CO-06": {"not requested": "70.0%", "approved": "35.0%"},
+    "TC-CO-07": {"late credit": "38.5%", "2 Nov": "49.0%", "no ramp": "70.0%"},
+    "TC-CO-08": {"placket": "1,512", "collar": "1,701", "every operation": "9,450", "one worker": "168.0",
+                 "two ramps bar": "41.6%", "two ramps allowance": "136.5"},
     "TC-PAY-01": {"A": "13,680", "NAM": "13,280", "EM_g": "10,500", "DD": "36", "EM_n": "10,464",
-                  "IM": "10,464", "TM": "9,296.00", "X": "1,168.00", "M1": "78.8%", "M2": "78.8%"},
+                  "TM": "9,296.00", "X": "1,168.00", "M1": "78.8%", "M3": "76.8%"},
 }
 
 
